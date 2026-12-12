@@ -10,6 +10,7 @@ const api = {
     ipcRenderer.on('overlay:editing', (_e, editing: boolean) => cb(editing))
   },
   click: (slot: string, kind: SpellKind | 'portrait', alt: boolean) => ipcRenderer.send('overlay:click', slot, kind, alt),
+  toggleEditing: () => ipcRenderer.send('overlay:toggle-edit'),
   drag: (phase: 'start' | 'move' | 'end') => ipcRenderer.send('overlay:drag', phase),
   resize: (delta: number) => ipcRenderer.send('overlay:resize', delta)
 }

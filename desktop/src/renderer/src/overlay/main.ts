@@ -4,6 +4,7 @@ import {
   columns,
   contains,
   formatRemaining,
+  gearRect,
   portraitRect,
   readyCells,
   spellRect,
@@ -17,6 +18,7 @@ const api = window.pingleeOverlay
 
 let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [] }
 let editing = false
+let gearHover = false
 
 // ---- 아이콘 ----
 const images = new Map<string, HTMLImageElement>()
@@ -50,6 +52,34 @@ function drawIcon(img: HTMLImageElement, rect: Rect): void {
   const w = sw * ratio
   const h = sh * ratio
   ctx.drawImage(img, inset, inset, sw, sh, rect.x + (rect.w - w) / 2, rect.y + (rect.h - h) / 2, w, h)
+}
+
+// ---- 설정(톱니) 표시 ----
+/** 톱니바퀴: 평소에는 흐리게, 마우스를 올리면 밝게, 위치 조정 중에는 금색. */
+function drawGear(rect: Rect): void {
+  const cx = rect.x + rect.w / 2
+  const cy = rect.y + rect.h / 2
+  const outer = rect.w / 2
+  const inner = outer * 0.72
+  const teeth = 8
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(cx, cy, outer + 1, 0, Math.PI * 2)
+  ctx.fillStyle = editing ? 'rgba(20, 16, 8, 0.85)' : 'rgba(0, 0, 0, 0.55)'
+  ctx.fill()
+  ctx.beginPath()
+  for (let i = 0; i < teeth * 2; i++) {
+    const r = i % 2 === 0 ? outer * 0.92 : inner
+    const a0 = (i / (teeth * 2)) * Math.PI * 2 - Math.PI / (teeth * 2)
+    const a1 = ((i + 1) / (teeth * 2)) * Math.PI * 2 - Math.PI / (teeth * 2)
+    ctx.arc(cx, cy, r, a0, a1)
+  }
+  ctx.closePath()
+  ctx.moveTo(cx + outer * 0.32, cy)
+  ctx.arc(cx, cy, outer * 0.32, 0, Math.PI * 2, true)
+  ctx.fillStyle = editing ? '#C8AA6E' : gearHover ? 'rgba(240, 230, 210, 0.95)' : 'rgba(200, 190, 170, 0.55)'
+  ctx.fill('evenodd')
+  ctx.restore()
 }
 
 // ---- 그리기 ----
@@ -134,6 +164,7 @@ function draw(): void {
       if (remaining > 0) drawCountdown(rect, remaining)
     })
   })
+  if (frame.rows.length) drawGear(gearRect())
 }
 
 // ---- 입력 ----
@@ -145,6 +176,11 @@ let dragging = false
 
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
+  // 오른쪽 위 톱니: 위치 조정 모드 켜기/끄기 (끌 때 위치 저장)
+  if (contains(gearRect(), localPoint(e).x, localPoint(e).y)) {
+    api.toggleEditing()
+    return
+  }
   if (editing) {
     dragging = true
     api.drag('start')
@@ -162,6 +198,19 @@ canvas.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mousemove', (e) => {
   if (dragging && e.buttons & 1) api.drag('move')
+  // 클릭이 게임으로 통과되는 동안에도 마우스 움직임은 전달된다 (forward: true).
+  const { x, y } = localPoint(e)
+  const hover = contains(gearRect(), x, y)
+  if (hover !== gearHover) {
+    gearHover = hover
+    draw()
+  }
+})
+
+document.addEventListener('mouseleave', () => {
+  if (!gearHover) return
+  gearHover = false
+  draw()
 })
 
 window.addEventListener('mouseup', () => {
@@ -191,6 +240,7 @@ api.onEditing((value) => {
   editing = value
   document.body.classList.toggle('editing', value)
   if (!value) dragging = false
+  draw()
 })
 
 window.addEventListener('resize', draw)

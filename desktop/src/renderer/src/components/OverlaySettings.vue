@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // 설정 화면 '오버레이' 탭. 다른 설정 탭과 같은 모양(제목·설명 + 켜기/끄기 스위치)으로 보여 준다.
-// 이번에 옮긴 기능만 넣었다: 적 스펠 & 궁극기 타이머, 적 궁극기 칸, 캡처에서 숨기기, 위치 편집.
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+// 이번에 옮긴 기능만 넣었다: 적 스펠 & 궁극기 타이머, 적 궁극기 칸, 캡처에서 숨기기.
+// 위치는 게임 안에서 오버레이 오른쪽 위 톱니로 바꾸고, 여기서는 기본 위치로 되돌리기만 한다.
+import { ref, onMounted } from 'vue'
 import { NSwitch } from 'naive-ui'
 import { useT } from '../i18n'
 
@@ -10,7 +11,6 @@ const t = useT()
 const spellOverlay = ref(true)
 const enemyUltimate = ref(true)
 const capture = ref(true)
-const editing = ref(false)
 const moved = ref(false)
 
 async function load(): Promise<void> {
@@ -18,16 +18,10 @@ async function load(): Promise<void> {
   spellOverlay.value = s.features.spell_overlay
   enemyUltimate.value = s.features.enemy_ultimate
   capture.value = s.prefs.capture_protection
-  editing.value = s.editing
   moved.value = s.prefs.position !== null || s.prefs.size !== 1
 }
 
 onMounted(load)
-
-// 탭을 떠나면 위치 편집을 끝낸다 (편집 중에는 오버레이가 클릭을 모두 받으므로).
-onBeforeUnmount(() => {
-  if (editing.value) window.pinglee.setOverlayEditing(false)
-})
 
 async function setSpellOverlay(value: boolean): Promise<void> {
   spellOverlay.value = (await window.pinglee.setOverlayFeatures({ spell_overlay: value })).spell_overlay
@@ -39,11 +33,6 @@ async function setUltimate(value: boolean): Promise<void> {
 
 async function setCapture(value: boolean): Promise<void> {
   capture.value = (await window.pinglee.setOverlayPrefs({ capture_protection: value })).capture_protection
-}
-
-async function setEditing(value: boolean): Promise<void> {
-  editing.value = await window.pinglee.setOverlayEditing(value)
-  if (!editing.value) await load()
 }
 
 async function resetPosition(): Promise<void> {
@@ -82,8 +71,7 @@ async function resetPosition(): Promise<void> {
       <div class="title">{{ t('overlay.layout') }}</div>
       <div class="desc">{{ t('overlay.layoutDesc') }}</div>
     </div>
-    <button v-if="moved && !editing" class="reset" @click="resetPosition">{{ t('overlay.reset') }}</button>
-    <n-switch :value="editing" @update:value="setEditing" />
+    <button class="reset" :disabled="!moved" @click="resetPosition">{{ t('overlay.reset') }}</button>
   </div>
 </template>
 
@@ -110,15 +98,21 @@ async function resetPosition(): Promise<void> {
 }
 .reset {
   flex: 0 0 auto;
-  border: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--shell-text);
   font: inherit;
-  font-size: 12px;
-  text-decoration: underline;
+  font-size: 13px;
   cursor: pointer;
 }
-.reset:hover {
-  color: var(--shell-text);
+.reset:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+.reset:disabled {
+  color: var(--muted);
+  cursor: default;
 }
 </style>

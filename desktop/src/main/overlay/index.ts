@@ -13,6 +13,7 @@ import {
   readyCells,
   contains,
   portraitRect,
+  gearRect,
   windowSize,
   type OverlayFrame,
   type OverlayPlayer,
@@ -239,7 +240,8 @@ function updatePassthrough(bounds: Electron.Rectangle, scale: number): void {
     const cursor = screen.getCursorScreenPoint()
     const x = (cursor.x - bounds.x) / scale
     const y = (cursor.y - bounds.y) / scale
-    interactive = readyCells(frame).some((cell) => contains(cell.rect, x, y))
+    // 멈춘 칸과 오른쪽 위 톱니 위에서만 클릭을 받는다.
+    interactive = contains(gearRect(), x, y) || readyCells(frame).some((cell) => contains(cell.rect, x, y))
   }
   const ignore = !interactive
   if (ignore !== ignoring) {
@@ -383,6 +385,12 @@ ipcMain.on('overlay:drag', (_e, phase: 'start' | 'move' | 'end') => {
     prefs = savePrefs({ position: prefs.position })
   }
   tick()
+})
+
+// 오버레이 오른쪽 위 톱니: 위치 조정 모드 켜기/끄기. 끌 때 위치·크기를 저장한다.
+ipcMain.on('overlay:toggle-edit', () => {
+  if (editing) prefs = savePrefs({ position: prefs.position, size: prefs.size })
+  setEditing(!editing)
 })
 
 ipcMain.on('overlay:resize', (_e, delta: number) => {

@@ -50,6 +50,11 @@ export function spellRect(row: number, column: number): Rect {
   return { x: PAD + 44 + column * 34, y: y + 3, w: 30, h: 30 }
 }
 
+/** 오른쪽 위 설정(톱니) 표시. 누르면 위치 조정 모드를 켜고 끈다. 카드 칸(x<149)과 겹치지 않는다. */
+export function gearRect(): Rect {
+  return { x: CARD_W + 14 - 15, y: 1, w: 14, h: 14 }
+}
+
 export function columns(player: OverlayPlayer): SpellKind[] {
   return player.showUlt ? ['D', 'F', 'R'] : ['D', 'F']
 }
