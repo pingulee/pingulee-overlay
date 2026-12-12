@@ -26,18 +26,19 @@ type Kind = 'D' | 'F' | 'R'
 
 // ---------------- 글자 다듬기 (chat_notifications.py) ----------------
 
-const SPELLS: Record<string, string> = {
-  점멸: 'SummonerFlash', 순간이동: 'SummonerTeleport', 점화: 'SummonerDot', 탈진: 'SummonerExhaust', 달진: 'SummonerExhaust',
-  회복: 'SummonerHeal', 유체화: 'SummonerHaste', 정화: 'SummonerBoost', 방어막: 'SummonerBarrier', 강타: 'SummonerSmite',
-  텔레포트: 'SummonerTeleport', 텔포: 'SummonerTeleport', 해방된순간이동: 'SummonerTeleport', 베리어: 'SummonerBarrier',
-  배리어: 'SummonerBarrier', 힐: 'SummonerHeal', 고스트: 'SummonerHaste', 원시의강타: 'SummonerSmite', 풀려난강타: 'SummonerSmite',
-  강력순간이동: 'SummonerTeleport',
-  闪现: 'SummonerFlash', 閃現: 'SummonerFlash', 传送: 'SummonerTeleport', 傳送: 'SummonerTeleport', 引燃: 'SummonerDot',
-  点燃: 'SummonerDot', 點燃: 'SummonerDot', 虚弱: 'SummonerExhaust', 虛弱: 'SummonerExhaust', 治疗术: 'SummonerHeal',
-  治疗: 'SummonerHeal', 治癒: 'SummonerHeal', 治愈: 'SummonerHeal', 治癒術: 'SummonerHeal', 疾跑: 'SummonerHaste',
-  幽灵疾步: 'SummonerHaste', 幽靈疾步: 'SummonerHaste', 净化: 'SummonerBoost', 淨化: 'SummonerBoost', 净化术: 'SummonerBoost',
-  屏障: 'SummonerBarrier', 光盾: 'SummonerBarrier', 惩戒: 'SummonerSmite', 懲戒: 'SummonerSmite', 鬼步: 'SummonerHaste',
-  重击: 'SummonerSmite', 重擊: 'SummonerSmite', 治療: 'SummonerHeal', 治療術: 'SummonerHeal'
+// 적이 든 스펠을 '님이' 뒤 앞글자만으로 판정한다(OCR 정확도를 위해 전체를 읽지 않는다).
+// 점멸·점화는 둘 다 '점'으로 시작하니 두 글자를 봐야 하고, 나머지는 한 글자면 충분하다.
+// 강타는 정글 강타 승급 이름(원시의 강타 등)도 포함한다. 중국어 클라이언트는 공식 이름 전체를 앞글자로 둔다.
+const SPELL_PREFIX: Record<string, string[]> = {
+  SummonerFlash: ['점멸', '闪现', '閃現'],
+  SummonerDot: ['점화', '点燃', '點燃', '引燃'],
+  SummonerExhaust: ['탈', '虚弱', '虛弱'],
+  SummonerTeleport: ['순', '텔', '传送', '傳送'],
+  SummonerHeal: ['회', '힐', '治疗', '治療', '治愈', '治癒'],
+  SummonerHaste: ['유', '고스트', '疾跑', '幽灵', '幽靈', '鬼步'],
+  SummonerBoost: ['정', '净化', '淨化'],
+  SummonerBarrier: ['방', '베리어', '배리어', '屏障', '光盾'],
+  SummonerSmite: ['강', '원시', '풀려', '쇄도', '惩戒', '懲戒', '重击', '重擊']
 }
 
 const compact = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '')
@@ -142,32 +143,31 @@ class NotificationGate {
       if (!name || !red.has(name)) continue
       const tail = notificationTail(body, name)
       if (tail === null) continue
-      let label: string
-      if (/^[Rr]/.test(tail)) {
-        // 준비됨·쿨타임 안내는 사용 알림이 아니다
-        if (
-          ['준비', '대기중', '재사용대기', '쿨타임', '미습득', 'ready', '冷却', '准备', '就绪', '未学习'].some((w) =>
-            tail.toLowerCase().includes(w)
-          ) ||
-          /\d+(?:\.\d+)?(?:초|秒|s|%)/i.test(tail) ||
-          /^[Rr][-–—:：]?\d/.test(tail)
-        )
-          continue
-        label = 'R'
-      } else if (tail.endsWith('사용') || tail.endsWith('使用')) label = tail.slice(0, -2)
-      else continue
-      let which: Kind | null = null
-      let spell = SPELLS[label]
-      if (spell) {
-        which = canonicalSpellId(enemy.spellD) === spell ? 'D' : canonicalSpellId(enemy.spellF) === spell ? 'F' : null
-      } else {
-        if (/^[Rr]/.test(label) && label.length > 1) label = label.slice(1).replace(/^[-–—:：]+/, '')
-        const ult = compact(ULT_NAMES[enemy.championId] || '')
-        if (!['궁', '궁극기', 'R', 'r', '终极技能', '終極技能', '大招'].includes(label) && label !== ult) continue
-        if (!rAvailable(enemy.championId, enemy.level)) return null
-        spell = 'R'
-        which = 'R'
-      }
+      // 준비됨·쿨타임 안내는 사용 알림이 아니다(숫자가 섞인 줄 포함)
+      if (
+        ['준비', '대기중', '재사용대기', '쿨타임', '미습득', 'ready', '冷却', '准备', '就绪', '未学习'].some((w) =>
+          tail.toLowerCase().includes(w)
+        ) ||
+        /\d+(?:\.\d+)?(?:초|秒|s|%)/i.test(tail) ||
+        /^[Rr][-–—:：]?\d/.test(tail)
+      )
+        continue
+      // '님이' 뒤 앞글자만 본다. 적이 실제로 든 두 스펠과 궁만 후보로 두고, 정해진 앞글자로 시작하면 인정한다.
+      // 예: 초가스가 점멸을 들었고 "초가스님이점멸..." 이면 점멸. "점"만 읽히면 점멸·점화를 못 가르니 넘긴다.
+      const tip = tail
+      const dId = canonicalSpellId(enemy.spellD)
+      const fId = canonicalSpellId(enemy.spellF)
+      const hits = new Set<Kind>()
+      if (dId && (SPELL_PREFIX[dId] || []).some((p: string) => tip.startsWith(p))) hits.add('D')
+      if (fId && (SPELL_PREFIX[fId] || []).some((p: string) => tip.startsWith(p))) hits.add('F')
+      const ultName = compact(ULT_NAMES[enemy.championId] || '')
+      const pfx = (a: string, b: string): boolean => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
+      if (/^[Rr]/.test(tip) || (ultName && pfx(tip, ultName)) || ['궁', '궁극기', '大招', '终极技能', '終極技能'].some((w) => pfx(tip, w)))
+        hits.add('R')
+      if (hits.size !== 1) continue // 못 맞추거나 두 스펠이 앞글자가 같으면(점멸·점화) 넘긴다
+      const which: Kind = [...hits][0]
+      if (which === 'R' && !rAvailable(enemy.championId, enemy.level)) return null
+      const spell = which === 'R' ? 'R' : which === 'D' ? dId : fId
       const key = `${used}|${enemy.slot}|${spell}`
       if (which === null || this.seen.has(key)) return null
       this.seen.add(key)
