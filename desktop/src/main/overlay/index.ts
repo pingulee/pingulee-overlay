@@ -16,6 +16,7 @@ import {
   portraitRect,
   gearRect,
   windowSize,
+  EDIT_TOP,
   type OverlayFrame,
   type OverlayPlayer,
   type SpellKind
@@ -185,6 +186,8 @@ function place(area: Area, scale: number, count: number): Electron.Rectangle {
   if (prefs.position) {
     x = area.x + prefs.position.x * area.width
     y = area.y + prefs.position.y * area.height
+    // 위치 조정 중에는 카드 위에 띠가 붙으므로 창을 그만큼 올려 카드가 제자리에 있게 한다
+    if (editing) y -= EDIT_TOP * scale
   } else {
     // minimap_dock.py: 기본 미니맵(화면 높이의 28.5%) 바로 왼쪽, 아래에서 44.
     const side = area.height * 0.285
@@ -460,7 +463,7 @@ ipcMain.on('overlay:drag', (_e, phase: 'start' | 'move' | 'end') => {
   if (!dragStart) return
   const area = referenceArea(gameArea())
   const x = dragStart.bounds.x + cursor.x - dragStart.x
-  const y = dragStart.bounds.y + cursor.y - dragStart.y
+  const y = dragStart.bounds.y + cursor.y - dragStart.y + EDIT_TOP * currentScale(area)
   prefs.position = { x: (x - area.x) / area.width, y: (y - area.y) / area.height }
   if (phase === 'end') {
     dragStart = null
@@ -469,27 +472,47 @@ ipcMain.on('overlay:drag', (_e, phase: 'start' | 'move' | 'end') => {
   tick()
 })
 
-// 위치 조정 중 오른쪽 아래 손잡이를 끌어 크기 바꾸기. 왼쪽 위는 그대로 두고 가로로 끈 만큼 키운다.
-let gripStart: { x: number; y: number; size: number; width: number; height: number } | null = null
+/** 게임 화면 크기와 사용자 크기를 곱한 그리기 배율 (tick 과 같은 계산) */
+function currentScale(area: Area, size = prefs.size): number {
+  return Math.max(0.5, Math.min(3, area.height / 1080)) * size
+}
 
-ipcMain.on('overlay:grip', (_e, phase: 'start' | 'move' | 'end') => {
+// 위치 조정 중 아래 양쪽 모서리 손잡이를 끌어 크기 바꾸기. 위쪽은 그대로 두고, 반대쪽 옆선을 고정한다.
+let gripStart: {
+  x: number
+  y: number
+  size: number
+  corner: 'left' | 'right'
+  bounds: Electron.Rectangle
+} | null = null
+
+ipcMain.on('overlay:grip', (_e, phase: 'start' | 'move' | 'end', corner: 'left' | 'right' = 'right') => {
   if (!editing || !win) return
   const cursor = screen.getCursorScreenPoint()
+  const area = referenceArea(gameArea())
   if (phase === 'start') {
     const b = win.getBounds()
-    gripStart = { x: cursor.x, y: cursor.y, size: prefs.size, width: b.width, height: b.height }
+    gripStart = { x: cursor.x, y: cursor.y, size: prefs.size, corner: corner === 'left' ? 'left' : 'right', bounds: b }
+    // 기본 위치(미니맵 옆)였다면 지금 자리를 위치로 잡아 둔다
+    if (!prefs.position)
+      prefs.position = { x: (b.x - area.x) / area.width, y: (b.y + EDIT_TOP * currentScale(area) - area.y) / area.height }
     return
   }
   if (!gripStart) return
+  const start = gripStart
+  const dx = start.corner === 'left' ? start.x - cursor.x : cursor.x - start.x
   // 가로·세로 가운데 더 많이 끈 쪽을 따른다
-  const ratio = Math.max(
-    (gripStart.width + cursor.x - gripStart.x) / gripStart.width,
-    (gripStart.height + cursor.y - gripStart.y) / gripStart.height
-  )
-  prefs.size = Math.round(Math.max(0.5, Math.min(2, gripStart.size * ratio)) * 100) / 100
+  const ratio = Math.max((start.bounds.width + dx) / start.bounds.width, (start.bounds.height + cursor.y - start.y) / start.bounds.height)
+  prefs.size = Math.round(Math.max(0.5, Math.min(2, start.size * ratio)) * 100) / 100
+  const scale = currentScale(area)
+  const width = Math.round(windowSize(frame?.rows.length || 1, true).width * scale)
+  // 왼쪽 모서리면 오른쪽 옆선을 고정, 위쪽(카드 윗선)은 그대로
+  const x = start.corner === 'left' ? start.bounds.x + start.bounds.width - width : start.bounds.x
+  const top = start.bounds.y + EDIT_TOP * currentScale(area, start.size)
+  prefs.position = { x: (x - area.x) / area.width, y: (top - area.y) / area.height }
   if (phase === 'end') {
     gripStart = null
-    prefs = savePrefs({ size: prefs.size })
+    prefs = savePrefs({ size: prefs.size, position: prefs.position })
   }
   tick()
 })

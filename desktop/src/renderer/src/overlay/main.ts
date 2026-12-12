@@ -7,6 +7,8 @@ import {
   gearRect,
   saveRect,
   gripRect,
+  EDIT_TOP,
+  type Corner,
   SAVE_TEXT,
   portraitRect,
   readyCells,
@@ -127,6 +129,9 @@ function draw(): void {
   ctx.imageSmoothingQuality = 'high'
 
   const passed = (Date.now() - frame.at) / 1000
+  // 위치 조정 중에는 위에 톱니·저장 띠가 붙으므로 카드를 그만큼 내려 그린다
+  ctx.save()
+  if (editing) ctx.translate(0, EDIT_TOP)
   frame.rows.forEach((player, row) => {
     // 초상화: 둥글게 자르고 금색 테두리
     const portrait = portraitRect(row)
@@ -168,25 +173,36 @@ function draw(): void {
       if (remaining > 0) drawCountdown(rect, remaining)
     })
   })
-  if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
+  ctx.restore()
+  if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect(editing))
   if (editing && frame.rows.length) {
-    drawSave(saveRect(frame.rows.length))
-    drawGrip(gripRect(frame.rows.length))
+    drawSave(saveRect())
+    drawGrip(gripRect(frame.rows.length, 'left'), 'left')
+    drawGrip(gripRect(frame.rows.length, 'right'), 'right')
   }
 }
 
-/** 위치 조정 중 오른쪽 아래 크기 조절 손잡이: 대각선 금색 줄 세 개 */
-function drawGrip(rect: Rect): void {
+/** 손잡이가 있는 모서리 */
+function gripAt(x: number, y: number): Corner | null {
+  if (!editing || !frame.rows.length) return null
+  if (contains(gripRect(frame.rows.length, 'left'), x, y)) return 'left'
+  if (contains(gripRect(frame.rows.length, 'right'), x, y)) return 'right'
+  return null
+}
+
+/** 위치 조정 중 아래 모서리 크기 조절 손잡이: 모서리 쪽 대각선 금색 줄 세 개 */
+function drawGrip(rect: Rect, corner: Corner): void {
   ctx.save()
   ctx.strokeStyle = '#C8AA6E'
   ctx.lineWidth = 1.6
   ctx.lineCap = 'round'
-  const right = rect.x + rect.w - 2
+  const edge = corner === 'right' ? rect.x + rect.w - 2 : rect.x + 2
+  const sign = corner === 'right' ? -1 : 1
   const bottom = rect.y + rect.h - 2
   for (const d of [4, 8, 12]) {
     ctx.beginPath()
-    ctx.moveTo(right - d, bottom)
-    ctx.lineTo(right, bottom - d)
+    ctx.moveTo(edge + sign * d, bottom)
+    ctx.lineTo(edge, bottom - d)
     ctx.stroke()
   }
   ctx.restore()
@@ -214,23 +230,26 @@ function localPoint(e: MouseEvent): { x: number; y: number } {
 
 let dragging = false
 let resizing = false
+let gripCorner: Corner = 'right'
 
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
   // 오른쪽 위 톱니: 위치 조정 모드 켜기/끄기 (끌 때 위치 저장)
   const p = localPoint(e)
-  if ((frame.gear || editing) && contains(gearRect(), p.x, p.y)) {
+  if ((frame.gear || editing) && contains(gearRect(editing), p.x, p.y)) {
     api.toggleEditing()
     return
   }
-  // 위치 조정 중 오른쪽 아래 손잡이: 끌어서 크기 바꾸기
-  if (editing && frame.rows.length && contains(gripRect(frame.rows.length), p.x, p.y)) {
+  // 위치 조정 중 아래 양쪽 모서리 손잡이: 끌어서 크기 바꾸기
+  const corner = gripAt(p.x, p.y)
+  if (corner) {
     resizing = true
-    api.grip('start')
+    gripCorner = corner
+    api.grip('start', corner)
     return
   }
-  // 위치 조정 중 저장 버튼
-  if (editing && frame.rows.length && contains(saveRect(frame.rows.length), p.x, p.y)) {
+  // 위치 조정 중 오른쪽 위 저장 버튼
+  if (editing && frame.rows.length && contains(saveRect(), p.x, p.y)) {
     api.toggleEditing()
     return
   }
@@ -251,11 +270,14 @@ canvas.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mousemove', (e) => {
   if (dragging && e.buttons & 1) api.drag('move')
-  if (resizing && e.buttons & 1) api.grip('move')
+  if (resizing && e.buttons & 1) api.grip('move', gripCorner)
   // 클릭이 게임으로 통과되는 동안에도 마우스 움직임은 전달된다 (forward: true).
   const { x, y } = localPoint(e)
-  const hover = contains(gearRect(), x, y)
-  const overSave = editing && frame.rows.length > 0 && contains(saveRect(frame.rows.length), x, y)
+  const hover = contains(gearRect(editing), x, y)
+  const overSave = editing && frame.rows.length > 0 && contains(saveRect(), x, y)
+  // 손잡이 위에서는 크기 조절 커서
+  const corner = resizing ? gripCorner : gripAt(x, y)
+  canvas.style.cursor = corner === 'left' ? 'nesw-resize' : corner === 'right' ? 'nwse-resize' : ''
   if (hover !== gearHover || overSave !== saveHover) {
     gearHover = hover
     saveHover = overSave
@@ -272,7 +294,7 @@ document.addEventListener('mouseleave', () => {
 window.addEventListener('mouseup', () => {
   if (resizing) {
     resizing = false
-    api.grip('end')
+    api.grip('end', gripCorner)
   }
   if (!dragging) return
   dragging = false

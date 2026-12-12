@@ -13,7 +13,7 @@ const api = {
   toggleEditing: () => ipcRenderer.send('overlay:toggle-edit'),
   drag: (phase: 'start' | 'move' | 'end') => ipcRenderer.send('overlay:drag', phase),
   resize: (delta: number) => ipcRenderer.send('overlay:resize', delta),
-  grip: (phase: 'start' | 'move' | 'end') => ipcRenderer.send('overlay:grip', phase)
+  grip: (phase: 'start' | 'move' | 'end', corner: 'left' | 'right' = 'right') => ipcRenderer.send('overlay:grip', phase, corner)
 }
 
 contextBridge.exposeInMainWorld('pingleeOverlay', api)
