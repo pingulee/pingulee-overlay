@@ -15,7 +15,7 @@ import { homedir } from 'os'
 import * as win32 from './win32'
 import { chatContext, markFromChat } from './index'
 import { canonicalSpellId } from './livedata'
-import { rAvailable, EXCLUDED_ULTIMATES } from './timer'
+import { rAvailable } from './timer'
 import { ULT_NAMES } from './ultNames'
 import { native } from '../native'
 
@@ -176,7 +176,6 @@ class NotificationGate {
     return null
   }
 }
-void EXCLUDED_ULTIMATES
 
 // ---------------- 이미지 처리 ----------------
 
