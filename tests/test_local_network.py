@@ -96,6 +96,15 @@ for operation in [lambda: socket.getaddrinfo('remote.invalid', 443),
                                 capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_riot_match_history_server_allowed_only_inside_sgp_block(self):
+        import network_policy
+        with self.assertRaises(PermissionError):
+            network_policy._audit('socket.getaddrinfo', ('apne1-red.pp.sgp.pvp.net', 443))
+        with network_policy.sgp_connection():
+            network_policy._audit('socket.getaddrinfo', ('apne1-red.pp.sgp.pvp.net', 443))
+            with self.assertRaises(PermissionError):
+                network_policy._audit('socket.getaddrinfo', ('evil.example.com', 443))
+
     def test_sources_have_no_license_or_old_product_server(self):
         # 라이선스 확인, heartbeat, 예전 제품 서버 주소가 소스에 남아 있으면 안 된다.
         for path in (ROOT / 'src').rglob('*.py'):

@@ -108,7 +108,7 @@ class CompanionModels(unittest.TestCase):
    def get(self,url,**kwargs):
     calls.append((url,kwargs));return Response()
   rows=fetch_queue_matches(Client(),puuid,2400,http=Http())
-  self.assertEqual(rows,[dict(champion_id=99,win=True,kills=3,deaths=1,assists=7,queue_id=2400,mode='KIWI',created=5)])
+  self.assertEqual(rows,[dict(game_id=1,mates=['other'],champion_id=99,win=True,kills=3,deaths=1,assists=7,queue_id=2400,mode='KIWI',created=5)])
   url,kwargs=calls[0]
   self.assertEqual(url,'https://apne1-red.pp.sgp.pvp.net/match-history-query/v1/products/lol/player/'+puuid+'/SUMMARY')
   self.assertEqual(kwargs['params']['tag'],'q_2400')

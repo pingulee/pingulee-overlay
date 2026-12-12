@@ -213,6 +213,23 @@ class PlayerCard(QFrame):
         layout.addSpacing(2);layout.addWidget(self.history_scroll,1);layout.addWidget(self.empty,1)
         self.history_signature=None;self.update_player(player)
 
+    def set_premade(self,color):
+        """Akari처럼 프리메이드면 테두리와 오른쪽 위 작은 삼각형을 그 묶음 색으로."""
+        if color==getattr(self,'premade_color',None):return
+        self.premade_color=color
+        self.setStyleSheet(f'QFrame#playerCard {{border:1px solid {color};}}' if color else '')
+        self.update()
+
+    def paintEvent(self,event):
+        super().paintEvent(event)
+        color=getattr(self,'premade_color',None)
+        if not color:return
+        from PySide6.QtGui import QPolygonF
+        from PySide6.QtCore import QPointF
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing);painter.setPen(Qt.NoPen);painter.setBrush(QColor(color))
+        w=self.width();size=10
+        painter.drawPolygon(QPolygonF([QPointF(w-size-1,1),QPointF(w-1,1),QPointF(w-1,size+1)]));painter.end()
+
     def copy_name(self):
         text=self.player.get('copy_name')
         if text:
@@ -712,7 +729,7 @@ class CompanionWindow(QMainWindow):
         while self.host_layout.count():
             item=self.host_layout.takeAt(0)
             if item.widget():item.widget().deleteLater()
-        self.team_headers={}
+        self.team_headers={};self.premade_holders={};self.premade_badges={}
         team_name={'ORDER':tr('Blue Team'),'CHAOS':tr('Red Team'),'LOBBY':tr('Lobby')}
         dot_color={'ORDER':'#40c1ff','CHAOS':'#ff3333'}
         for team,keys in self.teams.items():
@@ -725,8 +742,10 @@ class CompanionWindow(QMainWindow):
             title=QLabel(team_name.get(team,team));title.setObjectName('akariTeam');header.addWidget(title);header.addSpacing(12)
             rate=QLabel();rate.setObjectName('akariTeamRate');header.addWidget(rate)
             bar=QFrame();bar.setFixedSize(1,12);bar.setStyleSheet('background:rgba(255,255,255,0.15);');header.addSpacing(8);header.addWidget(bar,0,Qt.AlignVCenter);header.addSpacing(8)
-            kda=QLabel();kda.setObjectName('akariTeamKda');header.addWidget(kda);header.addStretch(1)
+            kda=QLabel();kda.setObjectName('akariTeamKda');header.addWidget(kda)
+            badges=QHBoxLayout();badges.setSpacing(4);header.addSpacing(10);header.addLayout(badges);header.addStretch(1)
             self.team_headers[team]=(rate,kda)
+            self.premade_holders=getattr(self,'premade_holders',{});self.premade_holders[team]=badges
             box.addLayout(header)
             grid_host=QWidget();grid=QGridLayout(grid_host);grid.setContentsMargins(0,0,0,0);grid.setHorizontalSpacing(4);grid.setVerticalSpacing(8)
             for index,player_key in enumerate(keys):
@@ -763,6 +782,32 @@ class CompanionWindow(QMainWindow):
             ratio=wins/games if games else 0
             rate.setText(f'{round(ratio*100)}%');rate.setStyleSheet('color:#4cc69d' if ratio>=.5 else 'color:#ff6161')
             kda.setText(f'{(kills+assists)/max(1,deaths):.2f}')
+        self.update_premades()
+
+    PREMADE_COLORS=('#e3e300','#ff9c3a','#5fd1ff','#ff6bd6')
+
+    def update_premades(self):
+        """듀오·프리메이드: 카드 테두리와 오른쪽 위 삼각형을 같은 색으로, 팀 머리글에 'Premade N'."""
+        from companion_model import premade_groups
+        groups=premade_groups(getattr(self,'teams',{}) or {},getattr(self,'players',{}) or {})
+        colors={}
+        counts={}
+        for index,(team,keys) in enumerate(groups):
+            color=self.PREMADE_COLORS[len([g for g in groups[:index]])%len(self.PREMADE_COLORS)]
+            for key in keys:colors[key]=color
+            counts.setdefault(team,[]).append((len(keys),color))
+        for key,card in getattr(self,'cards',{}).items():
+            card.set_premade(colors.get(key))
+        for team,badges in getattr(self,'premade_badges',{}).items():
+            for label in badges:label.deleteLater()
+        self.premade_badges={}
+        for team,holder in getattr(self,'premade_holders',{}).items():
+            labels=[]
+            for size,color in counts.get(team,[]):
+                label=QLabel(tr('Premade')+' '+str(size));label.setObjectName('premadeBadge')
+                label.setStyleSheet(f'background:{color};color:#000000;border-radius:3px;padding:0 5px;font-size:11px;')
+                holder.addWidget(label);labels.append(label)
+            self.premade_badges[team]=labels
 
     def resizeEvent(self,event):
         super().resizeEvent(event)

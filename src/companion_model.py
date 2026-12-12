@@ -187,10 +187,44 @@ def sgp_rows(data,puuid):
         info=game.get('json') or {}
         participant=next((p for p in info.get('participants') or [] if p.get('puuid')==puuid),None)
         if not info or participant is None:continue
-        rows.append(dict(champion_id=participant.get('championId'),win=participant.get('win'),
+        # 같은 팀이던 사람들 (듀오·프리메이드 추정용)
+        mates=[p.get('puuid') for p in info.get('participants') or [] if p.get('teamId')==participant.get('teamId') and p.get('puuid') and p.get('puuid')!=puuid]
+        rows.append(dict(game_id=info.get('gameId'),mates=mates,champion_id=participant.get('championId'),win=participant.get('win'),
             kills=participant.get('kills'),deaths=participant.get('deaths'),assists=participant.get('assists'),
             queue_id=info.get('queueId'),mode=info.get('gameMode'),created=info.get('gameCreation')))
     return rows
+
+
+PREMADE_THRESHOLD=3
+
+
+def premade_groups(teams,players,threshold=PREMADE_THRESHOLD):
+    """League Akari 방식: 최근 전적에서 같은 팀으로 threshold판 이상 함께 한 사람끼리 묶는다 (겹치는 묶음은 합친다).
+    teams: {팀: [키...]}, players: {키: 플레이어}. 돌려주는 값: [(팀, [키...]), ...]"""
+    groups=[]
+    for team,keys in teams.items():
+        members=[(k,players.get(k) or {}) for k in keys]
+        members=[(k,p) for k,p in members if p.get('puuid')]
+        together={}
+        for i,(ka,pa) in enumerate(members):
+            for kb,pb in members[i+1:]:
+                games=set()
+                for owner,other in ((pa,pb),(pb,pa)):
+                    for match in owner.get('matches') or []:
+                        if other['puuid'] in (match.get('mates') or []):games.add(match['game_id'] if match.get('game_id') is not None else id(match))
+                if len(games)>=threshold:together[(ka,kb)]=len(games)
+        merged=[]
+        for a,b in together:
+            hit=[g for g in merged if a in g or b in g]
+            group={a,b}.union(*hit) if hit else {a,b}
+            merged=[g for g in merged if g not in hit]+[group]
+        order={k:i for i,k in enumerate(keys)}
+        groups+=[(team,sorted(g,key=order.get)) for g in merged]
+    return groups
+
+
+import threading as _threading
+SGP_SLOTS=_threading.BoundedSemaphore(3)  # 동시에 3명까지만
 
 
 def fetch_queue_matches(client,puuid,queue_id,count=20,http=None):
@@ -205,9 +239,18 @@ def fetch_queue_matches(client,puuid,queue_id,count=20,http=None):
     if http is None:
         import requests
         http=requests
-    response=http.get(server+'/match-history-query/v1/products/lol/player/'+puuid+'/SUMMARY',
-                      params=dict(startIndex=0,count=count,tag='q_'+str(queue_id)),
-                      headers={'Authorization':'Bearer '+token},timeout=8)
+    from network_policy import sgp_connection
+    import time
+    response=None
+    for attempt in range(3):
+        with SGP_SLOTS,sgp_connection():
+            response=http.get(server+'/match-history-query/v1/products/lol/player/'+puuid+'/SUMMARY',
+                              params=dict(startIndex=0,count=count,tag='q_'+str(queue_id)),
+                              headers={'Authorization':'Bearer '+token},timeout=8)
+        # 10명을 한꺼번에 물으면 잠깐 거절(429)될 수 있다. 조금 쉬었다가 다시.
+        if getattr(response,'status_code',0) in (429,500,502,503):
+            time.sleep(1.0+attempt);continue
+        break
     if getattr(response,'status_code',0)!=200:return None
     return sgp_rows(response.json(),puuid)
 

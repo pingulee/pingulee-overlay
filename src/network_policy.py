@@ -41,6 +41,22 @@ def discord_connection():
         _approved.discord=previous
 
 
+@contextmanager
+def sgp_connection():
+    """Riot 전적 서버(SGP, *.pp.sgp.pvp.net 443): 진행 중 게임의 다른 플레이어 전적. League Akari와 같은 서버."""
+    previous=getattr(_approved,'sgp',False)
+    _approved.sgp=True
+    try:
+        yield
+    finally:
+        _approved.sgp=previous
+
+
+def _sgp_host(host):
+    if isinstance(host,bytes):host=host.decode('ascii','ignore')
+    return isinstance(host,str) and host.endswith('.pp.sgp.pvp.net')
+
+
 DISCORD_HOSTS=('discord.com',b'discord.com','cdn.discordapp.com',b'cdn.discordapp.com')
 
 
@@ -66,7 +82,7 @@ def _audit(event, args):
         address = args[1]
         if isinstance(address,tuple) and address[0]=='127.0.0.1' and address[1]==getattr(_approved,'client_port',None):
             return
-        if (getattr(_approved,'opgg',False) or getattr(_approved,'github',False) or getattr(_approved,'discord',False)) and isinstance(address,tuple) and str(address[1])=='443':
+        if (getattr(_approved,'opgg',False) or getattr(_approved,'github',False) or getattr(_approved,'discord',False) or getattr(_approved,'sgp',False)) and isinstance(address,tuple) and str(address[1])=='443':
             return
         if not isinstance(address, tuple) or not _local_endpoint(*address[:2]):
             raise PermissionError('Only the local LoL API (127.0.0.1:2999) is allowed.')
@@ -78,6 +94,8 @@ def _audit(event, args):
         if getattr(_approved,'github',False) and args[0] in ('api.github.com',b'api.github.com') and str(args[1])=='443':
             return
         if getattr(_approved,'discord',False) and args[0] in DISCORD_HOSTS and str(args[1])=='443':
+            return
+        if getattr(_approved,'sgp',False) and _sgp_host(args[0]) and str(args[1])=='443':
             return
         if not _local_endpoint(args[0], args[1]):
             raise PermissionError('External host resolution is disabled.')
