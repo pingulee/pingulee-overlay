@@ -23,6 +23,11 @@ export const themeOverrides = computed<GlobalThemeOverrides>(() => ({
     primaryColorPressed: '#9333ea',
     borderRadius: '8px',
     fontFamily: "'Pretendard', 'Malgun Gothic', system-ui, sans-serif"
+  },
+  // Python 판 ToggleSwitch 와 같은 색 (켜짐 초록, 꺼짐 회색)
+  Switch: {
+    railColorActive: '#22c55e',
+    railColor: isDark.value ? '#3a3e48' : '#c9ccd4'
   }
 }))
 

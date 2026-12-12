@@ -4,6 +4,7 @@ import { NSelect, NSwitch } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import ClientList from '../components/ClientList.vue'
 import { profile, avatar, logout } from '../auth'
+import { performance } from '../lcu'
 
 const props = defineProps<{
   lang: Lang
@@ -39,7 +40,10 @@ watch(tray, (v) => {
   localStorage.setItem('pinglee.tray', String(v))
   window.pinglee.setMinimizeToTray(v)
 })
-watch(autostart, (v) => localStorage.setItem('pinglee.autostart', String(v)))
+watch(autostart, (v) => {
+  localStorage.setItem('pinglee.autostart', String(v))
+  window.pinglee.setAutostart(v)
+})
 </script>
 
 <template>
@@ -116,6 +120,14 @@ watch(autostart, (v) => localStorage.setItem('pinglee.autostart', String(v)))
             <div class="desc">{{ t('settings.trayDesc') }}</div>
           </div>
           <n-switch v-model:value="tray" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('settings.performance') }}</div>
+            <div class="desc">{{ t('settings.performanceDesc') }}</div>
+          </div>
+          <n-switch v-model:value="performance" />
         </div>
       </template>
 
@@ -223,16 +235,16 @@ watch(autostart, (v) => localStorage.setItem('pinglee.autostart', String(v)))
   flex: 0 0 auto;
   height: 34px;
   padding: 0 16px;
-  border: 1px solid var(--shell-border);
+  border: 0;
   border-radius: 8px;
-  background: transparent;
-  color: #e5484d;
+  background: #f0143c;
+  color: #fff;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 .signout:hover {
-  background: rgba(229, 72, 77, 0.12);
+  background: #d0102f;
 }
 </style>

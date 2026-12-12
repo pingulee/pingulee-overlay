@@ -19,6 +19,52 @@ export interface DiscordState {
   error?: string
 }
 
+export interface RankEntry {
+  tier: string
+  division: string
+  lp: number
+  wins: number
+  losses: number
+}
+
+export interface LcuStatus {
+  connected: boolean
+  phase: string | null
+  me: {
+    name: string
+    tag: string
+    level: number | null
+    region: string
+    icon: string | null
+    puuid: string
+  } | null
+  solo: RankEntry | null
+  flex: RankEntry | null
+}
+
+export interface MatchRow {
+  gameId: number
+  created: number
+  duration: number
+  queue: string
+  result: 'win' | 'loss' | 'remake'
+  championIcon: string | null
+  level: number | null
+  spellIcons: (string | null)[]
+  itemIcons: (string | null)[]
+  keystoneIcon: string | null
+  kills: number
+  deaths: number
+  assists: number
+  cs: number
+}
+
+export interface MatchHistory {
+  connected: boolean
+  matches: MatchRow[]
+  more: boolean
+}
+
 const api = {
   minimize: () => ipcRenderer.send('window:minimize'),
   toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
@@ -35,7 +81,12 @@ const api = {
   discordLogin: (doneText: string): Promise<DiscordState> => ipcRenderer.invoke('discord:login', doneText),
   discordLogout: (): Promise<boolean> => ipcRenderer.invoke('discord:logout'),
   setMinimizeToTray: (value: boolean) => ipcRenderer.send('app:set-minimize-to-tray', value),
-  setTrayLabels: (labels: { open: string; quit: string }) => ipcRenderer.send('app:tray-labels', labels)
+  setTrayLabels: (labels: { open: string; quit: string }) => ipcRenderer.send('app:tray-labels', labels),
+  setAutostart: (value: boolean) => ipcRenderer.send('app:set-autostart', value),
+  lcuStatus: (): Promise<LcuStatus> => ipcRenderer.invoke('lcu:status'),
+  lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
+    ipcRenderer.invoke('lcu:matches', begin, count),
+  lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value)
 }
 
 contextBridge.exposeInMainWorld('pinglee', api)

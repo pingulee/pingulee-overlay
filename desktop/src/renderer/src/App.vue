@@ -5,10 +5,12 @@ import { naiveTheme, themeOverrides, themeName, setTheme } from './theme'
 import { lang, setLang, LANGUAGES, useT } from './i18n'
 import TitleControls from './components/TitleControls.vue'
 import SettingsView from './views/SettingsView.vue'
-import ClientList from './components/ClientList.vue'
+import OngoingView from './views/OngoingView.vue'
+import MatchHistoryView from './views/MatchHistoryView.vue'
 import LoginView from './views/LoginView.vue'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
+import { startPolling } from './lcu'
 
 const t = useT()
 const tab = ref<'history' | 'ongoing' | 'settings'>('history')
@@ -39,6 +41,7 @@ onMounted(async () => {
   window.pinglee.onMaximizedChange((v) => (maximized.value = v))
   syncTrayLabels()
   await refresh()
+  startPolling()
 })
 </script>
 
@@ -79,13 +82,9 @@ onMounted(async () => {
 
       <!-- 본문 -->
       <main class="body">
-        <section v-if="tab === 'history'" class="center-empty">
-          <ClientList :intro="t('client.intro')" :none="t('client.none')" />
-        </section>
+        <MatchHistoryView v-if="tab === 'history'" />
 
-        <section v-else-if="tab === 'ongoing'" class="center-empty">
-          <p class="muted">{{ t('ongoing.none') }}</p>
-        </section>
+        <OngoingView v-else-if="tab === 'ongoing'" />
 
         <SettingsView
           v-else
@@ -124,8 +123,8 @@ onMounted(async () => {
 .logo {
   font-family: 'Comfortaa', sans-serif;
   font-weight: 700;
-  font-size: 18px;
-  letter-spacing: 0.5px;
+  font-size: 15px;
+  letter-spacing: 0.3px;
 }
 .ver {
   font-size: 11px;
@@ -152,15 +151,32 @@ onMounted(async () => {
 .tab.active {
   color: var(--shell-text);
 }
+.tab {
+  height: 100%;
+}
+/* Blitz 처럼: 막대는 헤더 맨 아래에 붙고, 위쪽 끝이 둥글며, 위로 은은한 빛이 퍼진다. */
+.tab.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70%;
+  background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(168, 85, 247, 0.28), transparent 75%);
+  pointer-events: none;
+}
 .tab.active::after {
   content: '';
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 8px;
-  height: 2px;
-  border-radius: 2px;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
   background: #a855f7;
+  box-shadow:
+    0 0 8px 1px rgba(168, 85, 247, 0.75),
+    0 -2px 16px rgba(168, 85, 247, 0.45);
 }
 .spacer {
   flex: 1;

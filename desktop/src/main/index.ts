@@ -3,6 +3,7 @@ import { join } from 'path'
 import { spawn, execFile } from 'child_process'
 import { existsSync } from 'fs'
 import { loadProfile, login, signOut, avatarDataUrl, type DiscordProfile } from './discord'
+import * as lcu from './lcu'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -190,7 +191,12 @@ ipcMain.handle('discord:logout', () => {
 ipcMain.on('app:set-minimize-to-tray', (_e, value: boolean) => {
   minimizeToTray = value
 })
-ipcMain.on('app:tray-labels', (_e, labels: { open: string; quit: string }) => {
+// 시작 시 실행: Windows 로그인 항목 등록. 개발 실행(electron.exe)은 등록하지 않는다.
+ipcMain.on('app:set-autostart', (_e, value: boolean) => {
+  if (!app.isPackaged) return
+  app.setLoginItemSettings({ openAtLogin: Boolean(value), path: process.execPath })
+})
+ipcMain.on('app:tray-labels',(_e, labels: { open: string; quit: string }) => {
   if (labels?.open && labels?.quit) {
     trayLabels = labels
     updateTrayMenu()
@@ -200,6 +206,11 @@ ipcMain.on('app:tray-labels', (_e, labels: { open: string; quit: string }) => {
 app.on('before-quit', () => {
   isQuitting = true
 })
+
+// ---- LCU(롤 클라이언트) IPC ----
+ipcMain.handle('lcu:status', () => lcu.status())
+ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHistory(begin, count))
+ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
 app.whenReady().then(() => {
   createWindow()
