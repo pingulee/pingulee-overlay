@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 설정 화면 '오버레이' 탭. 다른 설정 탭과 같은 모양(제목·설명 + 켜기/끄기 스위치)으로 보여 준다.
-// 적 스펠 & 궁극기 타이머, 적 궁극기 칸, 아군 궁극기, 골드 비교, 증강 등급(Python 판 feature_overlay.py).
+// 적 스펠 & 궁극기 타이머, 아군 궁극기, 골드 비교, 증강 등급(Python 판 feature_overlay.py).
 // 캡처에서 숨기기는 '스트리머 모드'라는 이름으로 프로그램 탭에 있다.
 // 위치는 게임 안에서 오버레이 오른쪽 위 톱니로 바꾸고, 여기서는 기본 위치로 되돌리기만 한다.
 import { ref, onMounted, onBeforeUnmount } from 'vue'
@@ -18,7 +18,6 @@ import {
 const t = useT()
 
 const spellOverlay = ref(true)
-const enemyUltimate = ref(true)
 const allyUltimate = ref(true)
 const itemValue = ref(true)
 const augmentTiers = ref(true)
@@ -27,7 +26,6 @@ const moved = ref(false)
 async function load(): Promise<void> {
   const s = await window.pinglee.overlaySettings()
   spellOverlay.value = s.features.spell_overlay
-  enemyUltimate.value = s.features.enemy_ultimate
   allyUltimate.value = s.features.ally_ultimate
   itemValue.value = s.features.item_value
   augmentTiers.value = s.features.augment_tiers
@@ -60,10 +58,6 @@ function chatStatus(s: ChatLearnState): string {
 
 async function setSpellOverlay(value: boolean): Promise<void> {
   spellOverlay.value = (await window.pinglee.setOverlayFeatures({ spell_overlay: value })).spell_overlay
-}
-
-async function setUltimate(value: boolean): Promise<void> {
-  enemyUltimate.value = (await window.pinglee.setOverlayFeatures({ enemy_ultimate: value })).enemy_ultimate
 }
 
 async function setFeature(key: 'ally_ultimate' | 'item_value' | 'augment_tiers', value: boolean): Promise<void> {
@@ -109,14 +103,6 @@ async function resetPosition(): Promise<void> {
       <div class="desc">{{ t('overlay.spellDesc') }}</div>
     </div>
     <n-switch :value="spellOverlay" @update:value="setSpellOverlay" />
-  </div>
-
-  <div v-if="spellOverlay" class="row child">
-    <div class="label">
-      <div class="title">{{ t('overlay.ultimate') }}</div>
-      <div class="desc">{{ t('overlay.ultimateDesc') }}</div>
-    </div>
-    <n-switch :value="enemyUltimate" @update:value="setUltimate" />
   </div>
 
   <div v-if="spellOverlay" class="row child">

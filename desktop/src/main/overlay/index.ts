@@ -101,7 +101,8 @@ function buildFrame(scale: number): OverlayFrame {
         spellD: state.spellD,
         spellF: state.spellF,
         remaining: { D: state.spellRemaining('D', t), F: state.spellRemaining('F', t), R: state.ultRemaining(t) },
-        showUlt: features.enemy_ultimate && rAvailable(state.championId, state.level),
+        // 적 궁극기 칸은 스펠 체크기와 늘 함께 보인다(따로 끄는 설정 없앰)
+        showUlt: rAvailable(state.championId, state.level),
         ultIcon: ultIcon(state.championId),
         cosmic: state.cosmic
       })

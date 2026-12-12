@@ -11,7 +11,7 @@ export interface OverlayPlayer {
   spellF: string
   /** 남은 시간(초). 0 이면 쓸 수 있음. */
   remaining: Record<SpellKind, number>
-  /** R 칸을 그릴지 (enemy_ultimate 설정 + 궁을 배운 챔피언). */
+  /** R 칸을 그릴지 (궁을 배운 챔피언). */
   showUlt: boolean
   ultIcon: string
   cosmic: boolean
