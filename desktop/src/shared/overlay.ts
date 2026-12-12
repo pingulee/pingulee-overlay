@@ -42,19 +42,8 @@ export interface Rect {
   h: number
 }
 
-export const SAVE_H = 22
-/** 위치 조정 중 카드 위에 더하는 띠(톱니·저장 버튼 자리). 카드는 이만큼 아래로 내려 그린다. */
-export const EDIT_TOP = SAVE_H + 6
-
-/** 위치 조정 중에는 카드 위에 톱니·저장 버튼 띠를 더한다. */
-export function windowSize(count: number, editing = false): { width: number; height: number } {
-  return { width: CARD_W + 14, height: 14 + count * (CARD_H + GAP) - GAP + (editing ? EDIT_TOP : 0) }
-}
-
-/** 위치 조정 중 오른쪽 위, 톱니 바로 왼쪽의 저장 버튼 */
-export function saveRect(): Rect {
-  const gear = gearRect(true)
-  return { x: gear.x - 4 - 60, y: (EDIT_TOP - SAVE_H) / 2, w: 60, h: SAVE_H }
+export function windowSize(count: number, _editing = false): { width: number; height: number } {
+  return { width: CARD_W + 14, height: 14 + count * (CARD_H + GAP) - GAP }
 }
 
 export type Corner = 'left' | 'right'
@@ -64,8 +53,6 @@ export function gripRect(count: number, corner: Corner): Rect {
   const size = windowSize(count, true)
   return { x: corner === 'right' ? size.width - 18 : 2, y: size.height - 18, w: 16, h: 16 }
 }
-
-export const SAVE_TEXT = { ko: '저장', en: 'Save', zh: '保存' } as const
 
 export function portraitRect(row: number): Rect {
   const y = PAD + row * (CARD_H + GAP)
@@ -77,9 +64,9 @@ export function spellRect(row: number, column: number): Rect {
   return { x: PAD + 44 + column * 34, y: y + 3, w: 30, h: 30 }
 }
 
-/** 오른쪽 위 설정(톱니) 표시. 누르면 위치 조정 모드를 켜고 끈다. 카드 칸(x<149)과 겹치지 않는다. */
-export function gearRect(editing = false): Rect {
-  return { x: CARD_W + 14 - 15, y: editing ? (EDIT_TOP - 14) / 2 : 1, w: 14, h: 14 }
+/** 오른쪽 위 모서리 설정(톱니) 표시. 누르면 위치 조정 모드를 켜고, 조정 중에는 체크 표시가 되어 누르면 저장하고 끝낸다. */
+export function gearRect(): Rect {
+  return { x: CARD_W + 14 - 14, y: 0, w: 14, h: 14 }
 }
 
 export function columns(player: OverlayPlayer): SpellKind[] {

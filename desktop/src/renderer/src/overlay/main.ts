@@ -5,11 +5,8 @@ import {
   contains,
   formatRemaining,
   gearRect,
-  saveRect,
   gripRect,
-  EDIT_TOP,
   type Corner,
-  SAVE_TEXT,
   portraitRect,
   readyCells,
   spellRect,
@@ -24,7 +21,6 @@ const api = window.pingleeOverlay
 let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
 let editing = false
 let gearHover = false
-let saveHover = false
 
 // ---- 아이콘 ----
 const images = new Map<string, HTMLImageElement>()
@@ -66,6 +62,25 @@ function drawGear(rect: Rect): void {
   const cx = rect.x + rect.w / 2
   const cy = rect.y + rect.h / 2
   const outer = rect.w / 2
+  if (editing) {
+    // 위치 조정 중: 금색 동그라미 안 체크 표시. 누르면 위치·크기를 저장하고 끝낸다
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(cx, cy, outer, 0, Math.PI * 2)
+    ctx.fillStyle = gearHover ? '#E2C88E' : '#C8AA6E'
+    ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(cx - outer * 0.48, cy + outer * 0.02)
+    ctx.lineTo(cx - outer * 0.12, cy + outer * 0.38)
+    ctx.lineTo(cx + outer * 0.5, cy - outer * 0.34)
+    ctx.lineWidth = 1.8
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = '#1A1408'
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
   const inner = outer * 0.72
   const teeth = 8
   ctx.save()
@@ -129,9 +144,6 @@ function draw(): void {
   ctx.imageSmoothingQuality = 'high'
 
   const passed = (Date.now() - frame.at) / 1000
-  // 위치 조정 중에는 위에 톱니·저장 띠가 붙으므로 카드를 그만큼 내려 그린다
-  ctx.save()
-  if (editing) ctx.translate(0, EDIT_TOP)
   frame.rows.forEach((player, row) => {
     // 초상화: 둥글게 자르고 금색 테두리
     const portrait = portraitRect(row)
@@ -173,10 +185,8 @@ function draw(): void {
       if (remaining > 0) drawCountdown(rect, remaining)
     })
   })
-  ctx.restore()
-  if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect(editing))
+  if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
   if (editing && frame.rows.length) {
-    drawSave(saveRect())
     drawGrip(gripRect(frame.rows.length, 'left'), 'left')
     drawGrip(gripRect(frame.rows.length, 'right'), 'right')
   }
@@ -208,21 +218,6 @@ function drawGrip(rect: Rect, corner: Corner): void {
   ctx.restore()
 }
 
-/** 위치 조정 중 저장 버튼: 누르면 위치·크기를 저장하고 조정 모드를 끝낸다(톱니와 같음). */
-function drawSave(rect: Rect): void {
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5)
-  ctx.fillStyle = saveHover ? '#D8BC80' : '#C8AA6E'
-  ctx.fill()
-  ctx.font = 'bold 12px "Segoe UI", sans-serif'
-  ctx.fillStyle = '#1A1408'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(SAVE_TEXT[frame.lang] ?? SAVE_TEXT.en, rect.x + rect.w / 2, rect.y + rect.h / 2 + 0.5)
-  ctx.restore()
-}
-
 // ---- 입력 ----
 function localPoint(e: MouseEvent): { x: number; y: number } {
   return { x: e.clientX / frame.scale, y: e.clientY / frame.scale }
@@ -236,7 +231,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
   // 오른쪽 위 톱니: 위치 조정 모드 켜기/끄기 (끌 때 위치 저장)
   const p = localPoint(e)
-  if ((frame.gear || editing) && contains(gearRect(editing), p.x, p.y)) {
+  if ((frame.gear || editing) && contains(gearRect(), p.x, p.y)) {
     api.toggleEditing()
     return
   }
@@ -246,11 +241,6 @@ canvas.addEventListener('mousedown', (e) => {
     resizing = true
     gripCorner = corner
     api.grip('start', corner)
-    return
-  }
-  // 위치 조정 중 오른쪽 위 저장 버튼
-  if (editing && frame.rows.length && contains(saveRect(), p.x, p.y)) {
-    api.toggleEditing()
     return
   }
   if (editing) {
@@ -273,14 +263,12 @@ window.addEventListener('mousemove', (e) => {
   if (resizing && e.buttons & 1) api.grip('move', gripCorner)
   // 클릭이 게임으로 통과되는 동안에도 마우스 움직임은 전달된다 (forward: true).
   const { x, y } = localPoint(e)
-  const hover = contains(gearRect(editing), x, y)
-  const overSave = editing && frame.rows.length > 0 && contains(saveRect(), x, y)
+  const hover = contains(gearRect(), x, y)
   // 손잡이 위에서는 크기 조절 커서
   const corner = resizing ? gripCorner : gripAt(x, y)
   canvas.style.cursor = corner === 'left' ? 'nesw-resize' : corner === 'right' ? 'nwse-resize' : ''
-  if (hover !== gearHover || overSave !== saveHover) {
+  if (hover !== gearHover) {
     gearHover = hover
-    saveHover = overSave
     draw()
   }
 })
