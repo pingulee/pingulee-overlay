@@ -96,13 +96,13 @@ def scoreboard_order(players):
 
 
 def scoreboard_gold(raw):
-    """탭 점수판 줄별 아이템 가치 비교. 왼쪽은 항상 내 팀이다."""
+    """탭 점수판 줄별 아이템 가치 비교. 게임 점수판은 내 진영과 상관없이 왼쪽이 블루(ORDER), 오른쪽이 레드(CHAOS)다."""
     players=raw.get('allPlayers') or []
     own=next((p for p in players if identity(p) and identity(p)==identity(raw.get('activePlayer') or {})),None)
     if own is None:
         return None
-    left=scoreboard_order([p for p in players if p.get('team')==own.get('team')])
-    right=scoreboard_order([p for p in players if p.get('team')!=own.get('team')])
+    left=scoreboard_order([p for p in players if p.get('team')=='ORDER'])
+    right=scoreboard_order([p for p in players if p.get('team')!='ORDER'])
     values=lambda team:[inventory_value(p.get('items')) for p in team]
     lv,rv=values(left),values(right)
     rows=[]
@@ -113,7 +113,7 @@ def scoreboard_gold(raw):
     totals=None
     if lv and rv and all(v is not None for v in lv+rv):
         totals=dict(left=sum(lv),right=sum(rv),difference=sum(lv)-sum(rv))
-    return dict(left_side=own.get('team'),rows=rows,totals=totals)
+    return dict(left_side='ORDER',own_side=own.get('team'),rows=rows,totals=totals)
 
 
 def own_trinket(raw):

@@ -76,8 +76,10 @@ def draw_coin(painter,cx,cy,factor):
 def draw_scoreboard_gold(painter,board,width,height):
     """Blitz와 같은 크기·위치 (1080p 기준 값, 사용자 Blitz 스크린샷에서 측정)."""
     factor=height/1080
-    left=BLUE if board.get('left_side')=='ORDER' else RED
-    right=RED if left is BLUE else BLUE
+    # 색은 진영이 아니라 유불리: 내 팀이 앞서면 파랑, 뒤지면 빨강. 화살표는 앞선 쪽(점수판 왼쪽/오른쪽)을 가리킨다.
+    mine_left=board.get('own_side',board.get('left_side'))==board.get('left_side','ORDER')
+    left=BLUE if mine_left else RED
+    right=RED if mine_left else BLUE
     for (x,y),row in zip(scoreboard_points(width,height,len(board['rows'])),board['rows']):
         if row is None:continue
         marker_y=y-6*factor

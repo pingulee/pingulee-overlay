@@ -33,14 +33,14 @@ class ModesAndItems(unittest.TestCase):
   raw['allPlayers'][1]['position']='NONE'
   self.assertEqual(len(item_comparisons(raw)),1)
 
- def test_scoreboard_gold_puts_own_team_left_in_scoreboard_order(self):
+ def test_scoreboard_gold_keeps_blue_side_left_and_marks_own_side(self):
   item=lambda price:[{'price':price,'count':1,'slot':0}]
   players=[{'riotId':'적'+str(i),'team':'ORDER','items':item(100*i)} for i in range(5)]
   players+=[{'riotId':'나' if i==0 else '아군'+str(i),'team':'CHAOS','items':item(300)} for i in range(5)]
   board=scoreboard_gold({'allPlayers':players,'activePlayer':{'riotId':'나'}})
-  self.assertEqual(board['left_side'],'CHAOS')
-  self.assertEqual([r['difference'] for r in board['rows']],[300,200,100,0,-100])
-  self.assertEqual(board['totals'],{'left':1500,'right':1000,'difference':500})
+  self.assertEqual((board['left_side'],board['own_side']),('ORDER','CHAOS'))
+  self.assertEqual([r['difference'] for r in board['rows']],[-300,-200,-100,0,100])
+  self.assertEqual(board['totals'],{'left':1000,'right':1500,'difference':-500})
   players[0]['items']=[{'price':None}]
   board=scoreboard_gold({'allPlayers':players,'activePlayer':{'riotId':'나'}})
   self.assertIsNone(board['rows'][0]);self.assertIsNone(board['totals'])
