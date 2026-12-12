@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChangelogPanel from './components/ChangelogPanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { NConfigProvider } from 'naive-ui'
 import { naiveTheme, themeOverrides, themeName, setTheme } from './theme'
@@ -15,6 +16,7 @@ import './updates'
 import { settingsPage } from './navigation'
 
 const t = useT()
+const notesOpen = ref(false)
 const tab = ref<'history' | 'ongoing' | 'settings'>('history')
 const maximized = ref(false)
 
@@ -98,6 +100,12 @@ onMounted(async () => {
             </button>
           </nav>
           <div class="spacer" />
+          <button class="notes-btn no-drag" :title="t('notes.title')" @click="notesOpen = true">
+            <svg viewBox="0 0 24 24" width="19" height="19">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+              <path d="M14 3v5h5M9 13h6M9 17h6M9 9h1" />
+            </svg>
+          </button>
           <button class="account no-drag" :title="profile?.name || ''" @click="openAccount">
             <img v-if="avatar" :src="avatar" class="account-avatar" alt="" />
             <span v-else class="account-avatar account-fallback" />
@@ -121,6 +129,7 @@ onMounted(async () => {
           @update-theme="setTheme"
         />
         </main>
+        <ChangelogPanel v-if="notesOpen" @close="notesOpen = false" />
       </template>
     </div>
   </n-config-provider>
@@ -221,6 +230,31 @@ onMounted(async () => {
 }
 .spacer {
   flex: 1;
+}
+.notes-btn {
+  width: 32px;
+  height: 32px;
+  margin-right: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.notes-btn:hover {
+  background: var(--row-hover);
+}
+.notes-btn path {
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.notes-btn:hover path {
+  stroke: var(--shell-text);
 }
 .account {
   display: flex;
