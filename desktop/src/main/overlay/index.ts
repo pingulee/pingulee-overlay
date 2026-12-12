@@ -8,6 +8,7 @@ import { join } from 'path'
 import { fetchAllGameData, parse, SpellLoadouts, type LcaSnapshot } from './livedata'
 import { TimerEngine, rAvailable, ultIcon } from './timer'
 import * as win32 from './win32'
+import { settings as automationSettings } from '../automation/shared'
 import { loadFeatures, saveFeatures, loadPrefs, savePrefs, type Features, type OverlayPrefs } from './settings'
 import {
   readyCells,
@@ -41,7 +42,7 @@ let lastMyTeam = ''
 let snapshot: LcaSnapshot | null = null
 const manualCosmic = new Map<string, boolean>()
 
-let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [] }
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
 let ignoring: boolean | null = null
 let lastBounds = ''
 let lastForeground: number | bigint = 0
@@ -107,7 +108,7 @@ function buildFrame(scale: number): OverlayFrame {
     }
   }
   if (!rows.length && editing) rows.push(...sampleRows())
-  return { at: now, scale, rows }
+  return { at: now, scale, rows, gear: false, editing, lang: automationSettings.lang }
 }
 
 /** 게임이 없을 때 위치 편집용으로 보여 줄 견본 카드. */
@@ -175,7 +176,7 @@ function referenceArea(game: Area | null): Area {
 }
 
 function place(area: Area, scale: number, count: number): Electron.Rectangle {
-  const size = windowSize(count)
+  const size = windowSize(count, editing)
   const width = Math.round(size.width * scale)
   const height = Math.round(size.height * scale)
   let x: number
@@ -217,6 +218,15 @@ function tick(): void {
     win.setBounds(bounds)
     lastBounds = key
   }
+  // 마우스가 오버레이 근처(사방 40px)에 오면 톱니를 보여 준다
+  const cursor = screen.getCursorScreenPoint()
+  const near = 40 * scale
+  frame.gear =
+    editing ||
+    (cursor.x >= bounds.x - near &&
+      cursor.x <= bounds.x + bounds.width + near &&
+      cursor.y >= bounds.y - near &&
+      cursor.y <= bounds.y + bounds.height + near)
   send('overlay:frame', frame)
   if (!shown) {
     win.showInactive()
@@ -242,7 +252,7 @@ function updatePassthrough(bounds: Electron.Rectangle, scale: number): void {
     const x = (cursor.x - bounds.x) / scale
     const y = (cursor.y - bounds.y) / scale
     // 멈춘 칸과 오른쪽 위 톱니 위에서만 클릭을 받는다.
-    interactive = contains(gearRect(), x, y) || readyCells(frame).some((cell) => contains(cell.rect, x, y))
+    interactive = (frame.gear && contains(gearRect(), x, y)) || readyCells(frame).some((cell) => contains(cell.rect, x, y))
   }
   const ignore = !interactive
   if (ignore !== ignoring) {

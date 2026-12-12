@@ -22,6 +22,12 @@ export interface OverlayFrame {
   at: number
   scale: number
   rows: OverlayPlayer[]
+  /** 마우스가 오버레이 근처에 있어 오른쪽 위 톱니를 보여 줄지 */
+  gear: boolean
+  /** 위치 조정 중이면 아래에 저장 버튼을 그린다 */
+  editing: boolean
+  /** 앱 언어(저장 버튼 글자) */
+  lang: 'ko' | 'en' | 'zh'
 }
 
 export const CARD_W = 150
@@ -36,9 +42,20 @@ export interface Rect {
   h: number
 }
 
-export function windowSize(count: number): { width: number; height: number } {
-  return { width: CARD_W + 14, height: 14 + count * (CARD_H + GAP) - GAP }
+export const SAVE_H = 22
+
+/** 위치 조정 중에는 카드 아래에 저장 버튼 자리를 더한다. */
+export function windowSize(count: number, editing = false): { width: number; height: number } {
+  return { width: CARD_W + 14, height: 14 + count * (CARD_H + GAP) - GAP + (editing ? SAVE_H + 6 : 0) }
 }
+
+/** 위치 조정 중 카드 아래 오른쪽의 저장 버튼 */
+export function saveRect(count: number): Rect {
+  const top = 14 + count * (CARD_H + GAP) - GAP + 2
+  return { x: CARD_W + 14 - 70 - PAD, y: top, w: 70, h: SAVE_H }
+}
+
+export const SAVE_TEXT = { ko: '저장', en: 'Save', zh: '保存' } as const
 
 export function portraitRect(row: number): Rect {
   const y = PAD + row * (CARD_H + GAP)
@@ -75,9 +92,10 @@ export function readyCells(frame: OverlayFrame, now = Date.now()): { slot: strin
   return cells
 }
 
-/** Python _fmt_time(auto)에서 끝의 s 를 뗀 것: 60초 미만 "45", 이상 "4:14". */
+/** Python _fmt_time(auto)에서 끝의 s 를 뗀 것: 60초 미만 "45", 이상 "4:14". 0 은 보이지 않는다. */
 export function formatRemaining(remaining: number): string {
-  const s = Math.round(remaining)
+  // 게임처럼 올림한다(반올림하면 마지막 0.5초 동안 0 이 떴다 사라진다).
+  const s = Math.max(1, Math.ceil(remaining))
   if (remaining < 60) return String(s)
   const m = Math.floor(s / 60)
   return `${m}:${String(s - m * 60).padStart(2, '0')}`

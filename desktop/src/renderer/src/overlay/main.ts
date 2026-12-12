@@ -5,6 +5,8 @@ import {
   contains,
   formatRemaining,
   gearRect,
+  saveRect,
+  SAVE_TEXT,
   portraitRect,
   readyCells,
   spellRect,
@@ -16,9 +18,10 @@ const canvas = document.getElementById('overlay') as HTMLCanvasElement
 const ctx = canvas.getContext('2d')!
 const api = window.pingleeOverlay
 
-let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [] }
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
 let editing = false
 let gearHover = false
+let saveHover = false
 
 // ---- 아이콘 ----
 const images = new Map<string, HTMLImageElement>()
@@ -164,7 +167,23 @@ function draw(): void {
       if (remaining > 0) drawCountdown(rect, remaining)
     })
   })
-  if (frame.rows.length) drawGear(gearRect())
+  if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
+  if (editing && frame.rows.length) drawSave(saveRect(frame.rows.length))
+}
+
+/** 위치 조정 중 저장 버튼: 누르면 위치·크기를 저장하고 조정 모드를 끝낸다(톱니와 같음). */
+function drawSave(rect: Rect): void {
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5)
+  ctx.fillStyle = saveHover ? '#D8BC80' : '#C8AA6E'
+  ctx.fill()
+  ctx.font = 'bold 12px "Segoe UI", sans-serif'
+  ctx.fillStyle = '#1A1408'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(SAVE_TEXT[frame.lang] ?? SAVE_TEXT.en, rect.x + rect.w / 2, rect.y + rect.h / 2 + 0.5)
+  ctx.restore()
 }
 
 // ---- 입력 ----
@@ -177,7 +196,13 @@ let dragging = false
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
   // 오른쪽 위 톱니: 위치 조정 모드 켜기/끄기 (끌 때 위치 저장)
-  if (contains(gearRect(), localPoint(e).x, localPoint(e).y)) {
+  const p = localPoint(e)
+  if ((frame.gear || editing) && contains(gearRect(), p.x, p.y)) {
+    api.toggleEditing()
+    return
+  }
+  // 위치 조정 중 저장 버튼
+  if (editing && frame.rows.length && contains(saveRect(frame.rows.length), p.x, p.y)) {
     api.toggleEditing()
     return
   }
@@ -201,8 +226,10 @@ window.addEventListener('mousemove', (e) => {
   // 클릭이 게임으로 통과되는 동안에도 마우스 움직임은 전달된다 (forward: true).
   const { x, y } = localPoint(e)
   const hover = contains(gearRect(), x, y)
-  if (hover !== gearHover) {
+  const overSave = editing && frame.rows.length > 0 && contains(saveRect(frame.rows.length), x, y)
+  if (hover !== gearHover || overSave !== saveHover) {
     gearHover = hover
+    saveHover = overSave
     draw()
   }
 })
