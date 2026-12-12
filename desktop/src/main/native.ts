@@ -19,6 +19,15 @@ export interface NativeApi {
     regions: { x: number; y: number; w: number; h: number; scale?: number; multi?: boolean }[],
     langs: string[]
   ): Promise<{ green: number; lines: { text: string; x: number; y: number; w: number; h: number }[] }[]>
+  /** 화면 영역을 scale 배로 찍어 BGRA 픽셀로 돌려준다. */
+  capture(x: number, y: number, w: number, h: number, scale: number): { width: number; height: number; data: Buffer } | null
+  /** BGRA 이미지를 언어마다 읽는다(단어 좌표 포함). */
+  ocrImage(
+    data: Buffer,
+    width: number,
+    height: number,
+    langs: string[]
+  ): Promise<{ lang: string; lines: { text: string; words: { text: string; x: number; y: number; w: number; h: number }[] }[] }[]>
 }
 
 let cached: NativeApi | null | undefined

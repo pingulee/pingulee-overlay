@@ -9,6 +9,12 @@ export interface ClientEntry {
   icon?: string | null
 }
 
+export type ChatLearnState =
+  | { state: 'idle'; learned: boolean; manual: boolean }
+  | { state: 'learning'; secondsLeft: number; lines: number }
+  | { state: 'done'; lines: number }
+  | { state: 'failed'; reason: 'no-game' | 'no-chat' | 'no-ocr' }
+
 export interface InGameSendConfig {
   enabled: boolean
   interval: number
@@ -112,6 +118,7 @@ export interface MatchRow {
   created: number
   duration: number
   queue: string
+  queueId: number
   result: 'win' | 'loss' | 'remake'
   championIcon: string | null
   level: number | null
@@ -186,6 +193,16 @@ const api = {
   setOngoingWindow: (v: { enabled: boolean; shortcut: string | null }): Promise<boolean> =>
     ipcRenderer.invoke('ongoing-window:configure', v),
   hideOngoingWindow: (): void => ipcRenderer.send('ongoing-window:hide'),
+  // 채팅창 학습 (main/overlay/chatOcr.ts)
+  chatOcrState: (): Promise<ChatLearnState> => ipcRenderer.invoke('chat-ocr:state'),
+  learnChat: (): Promise<void> => ipcRenderer.invoke('chat-ocr:learn'),
+  cancelLearnChat: (): Promise<void> => ipcRenderer.invoke('chat-ocr:cancel'),
+  resetChatRegion: (): Promise<ChatLearnState> => ipcRenderer.invoke('chat-ocr:reset'),
+  onChatLearn: (cb: (s: ChatLearnState) => void): (() => void) => {
+    const listener = (_e: unknown, s: ChatLearnState): void => cb(s)
+    ipcRenderer.on('chat-ocr:learn', listener)
+    return () => ipcRenderer.removeListener('chat-ocr:learn', listener)
+  },
   // 게임 채팅 보내기 (main/inGameSend.ts)
   setInGameSend: (c: InGameSendConfig): Promise<string[]> => ipcRenderer.invoke('in-game-send:configure', c),
   inGameSendSummary: (target: 'friendly' | 'enemy' | 'all'): Promise<string[]> =>

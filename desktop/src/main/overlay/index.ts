@@ -380,6 +380,35 @@ export function stopOverlay(): void {
   if (overlay && !overlay.isDestroyed()) overlay.destroy()
 }
 
+// ---------------- 채팅 알림 (chatOcr.ts) ----------------
+
+/** 채팅 OCR 이 쓰는 지금 게임 상태. 스펠 추적이 꺼져 있거나 게임이 없으면 null. */
+export function chatContext(): {
+  gameTime: number
+  enemies: { slot: string; championId: string; name: string; level: number; spellD: string | null; spellF: string | null }[]
+} | null {
+  const snap = snapshot
+  if (!snap || !snap.spellTrackingEnabled || !features.spell_overlay) return null
+  const enemies = snap.players
+    .filter((p) => p.team && p.team !== snap.myTeam && p.championId)
+    .map((p) => ({ slot: p.slot, championId: p.championId, name: p.championName, level: p.level, spellD: p.spellD, spellF: p.spellF }))
+  return enemies.length ? { gameTime: snap.gameTime, enemies } : null
+}
+
+/** 채팅 알림으로 확인한 적 스펠·궁 사용을 age 초 전으로 표시한다(Python ChatOcr.apply). 이미 2초 안에 표시했으면 그대로 둔다. */
+export function markFromChat(slot: string, kind: SpellKind, age: number): boolean {
+  const player = engine.players.get(slot)
+  if (!player || !snapshot?.spellTrackingEnabled) return false
+  const at = Date.now() / 1000 - age
+  if (kind === 'R' && !rAvailable(player.championId, player.level)) return false
+  const previous = kind === 'R' ? player.ultUsedAt : kind === 'D' ? player.spellDUsedAt : player.spellFUsedAt
+  if (previous !== null && previous >= at - 2) return false
+  if (kind === 'R') engine.markUlt(slot, at)
+  else engine.markSpell(slot, kind, at)
+  tick()
+  return true
+}
+
 // ---------------- 클릭 ----------------
 
 function markUsed(slot: string, kind: SpellKind): boolean {

@@ -292,3 +292,206 @@ napi_value OcrRegions(napi_env env, napi_callback_info info) {
   napi_queue_async_work(env, job->work);
   return promise;
 }
+
+// ---------------------------------------------------------------------------
+// 채팅 OCR 용: 픽셀을 JS 로 넘겨 색 처리(빨간 글자 확인 등)를 하고, 처리한 이미지를 다시 읽는다.
+//   capture(x, y, w, h, scale) → { width, height, data: Buffer(BGRA) }
+//   ocrImage(data, width, height, langs) → Promise<[{ lang, lines: [{ text, words: [{ text, x, y, w, h }] }] }]>
+
+namespace {
+
+struct Word {
+  std::string text;
+  double x = 0, y = 0, w = 0, h = 0;
+};
+struct ImgLine {
+  std::string text;
+  std::vector<Word> words;
+};
+struct LangResult {
+  std::string lang;
+  std::vector<ImgLine> lines;
+};
+struct ImageJob {
+  std::vector<uint8_t> pixels;
+  int w = 0, h = 0;
+  std::vector<std::wstring> langs;
+  std::vector<LangResult> results;
+  std::string error;
+  napi_deferred deferred = nullptr;
+  napi_async_work work = nullptr;
+};
+
+void EnsureApartment() {
+  static thread_local bool apartment = false;
+  if (apartment) return;
+  try {
+    init_apartment(apartment_type::multi_threaded);
+  } catch (...) {
+  }
+  apartment = true;
+}
+
+void ExecuteImage(napi_env, void* data) {
+  ImageJob* job = static_cast<ImageJob*>(data);
+  try {
+    EnsureApartment();
+    winrt::Windows::Storage::Streams::Buffer buffer(static_cast<uint32_t>(job->pixels.size()));
+    memcpy(buffer.data(), job->pixels.data(), job->pixels.size());
+    buffer.Length(static_cast<uint32_t>(job->pixels.size()));
+    SoftwareBitmap bitmap = SoftwareBitmap::CreateCopyFromBuffer(buffer, BitmapPixelFormat::Bgra8, job->w, job->h,
+                                                                  BitmapAlphaMode::Premultiplied);
+    for (const auto& tag : job->langs) {
+      winrt::Windows::Globalization::Language language{hstring(tag)};
+      if (!OcrEngine::IsLanguageSupported(language)) continue;
+      auto engine = OcrEngine::TryCreateFromLanguage(language);
+      if (!engine) continue;
+      LangResult lr;
+      lr.lang = Utf8(tag);
+      OcrResult ocr = engine.RecognizeAsync(bitmap).get();
+      for (const auto& line : ocr.Lines()) {
+        ImgLine out;
+        out.text = Utf8(line.Text());
+        for (const auto& word : line.Words()) {
+          auto r = word.BoundingRect();
+          out.words.push_back({Utf8(word.Text()), r.X, r.Y, r.Width, r.Height});
+        }
+        lr.lines.push_back(std::move(out));
+      }
+      job->results.push_back(std::move(lr));
+    }
+    bitmap.Close();
+    if (job->results.empty()) job->error = "no-ocr-language";
+  } catch (const hresult_error& e) {
+    job->error = Utf8(e.message());
+  } catch (...) {
+    job->error = "ocr-failed";
+  }
+}
+
+napi_value Str(napi_env env, const std::string& s) {
+  napi_value v;
+  napi_create_string_utf8(env, s.c_str(), s.size(), &v);
+  return v;
+}
+
+void CompleteImage(napi_env env, napi_status, void* data) {
+  ImageJob* job = static_cast<ImageJob*>(data);
+  if (!job->error.empty()) {
+    napi_value err;
+    napi_create_error(env, nullptr, Str(env, job->error), &err);
+    napi_reject_deferred(env, job->deferred, err);
+  } else {
+    napi_value list;
+    napi_create_array_with_length(env, job->results.size(), &list);
+    for (size_t i = 0; i < job->results.size(); i++) {
+      const auto& lr = job->results[i];
+      napi_value item, lines;
+      napi_create_object(env, &item);
+      napi_set_named_property(env, item, "lang", Str(env, lr.lang));
+      napi_create_array_with_length(env, lr.lines.size(), &lines);
+      for (size_t j = 0; j < lr.lines.size(); j++) {
+        napi_value line, words;
+        napi_create_object(env, &line);
+        napi_set_named_property(env, line, "text", Str(env, lr.lines[j].text));
+        napi_create_array_with_length(env, lr.lines[j].words.size(), &words);
+        for (size_t k = 0; k < lr.lines[j].words.size(); k++) {
+          const auto& w = lr.lines[j].words[k];
+          napi_value word;
+          napi_create_object(env, &word);
+          napi_set_named_property(env, word, "text", Str(env, w.text));
+          SetNumber(env, word, "x", w.x);
+          SetNumber(env, word, "y", w.y);
+          SetNumber(env, word, "w", w.w);
+          SetNumber(env, word, "h", w.h);
+          napi_set_element(env, words, static_cast<uint32_t>(k), word);
+        }
+        napi_set_named_property(env, line, "words", words);
+        napi_set_element(env, lines, static_cast<uint32_t>(j), line);
+      }
+      napi_set_named_property(env, item, "lines", lines);
+      napi_set_element(env, list, static_cast<uint32_t>(i), item);
+    }
+    napi_resolve_deferred(env, job->deferred, list);
+  }
+  napi_delete_async_work(env, job->work);
+  delete job;
+}
+
+std::vector<std::wstring> ReadLangs(napi_env env, napi_value arr) {
+  std::vector<std::wstring> out;
+  uint32_t n = 0;
+  napi_get_array_length(env, arr, &n);
+  for (uint32_t i = 0; i < n && i < 4; i++) {
+    napi_value v;
+    napi_get_element(env, arr, i, &v);
+    size_t len = 0;
+    napi_get_value_string_utf16(env, v, nullptr, 0, &len);
+    std::u16string s(len + 1, u'\0');
+    napi_get_value_string_utf16(env, v, s.data(), len + 1, &len);
+    s.resize(len);
+    out.emplace_back(reinterpret_cast<const wchar_t*>(s.data()), len);
+  }
+  return out;
+}
+
+}  // namespace
+
+napi_value CaptureScreen(napi_env env, napi_callback_info info) {
+  size_t argc = 5;
+  napi_value argv[5];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  double v[5] = {0, 0, 0, 0, 1};
+  for (size_t i = 0; i < argc && i < 5; i++) napi_get_value_double(env, argv[i], &v[i]);
+  Region r;
+  r.x = static_cast<int>(v[0]);
+  r.y = static_cast<int>(v[1]);
+  r.w = static_cast<int>(v[2]);
+  r.h = static_cast<int>(v[3]);
+  r.scale = (std::max)(1, (std::min)(6, static_cast<int>(v[4])));
+  int w = 0, h = 0;
+  std::vector<uint8_t> pixels;
+  napi_value result;
+  napi_get_null(env, &result);
+  if (!Capture(r, w, h, pixels)) return result;
+  napi_create_object(env, &result);
+  napi_value buf;
+  void* dst = nullptr;
+  napi_create_buffer_copy(env, pixels.size(), pixels.data(), &dst, &buf);
+  SetNumber(env, result, "width", w);
+  SetNumber(env, result, "height", h);
+  napi_set_named_property(env, result, "data", buf);
+  return result;
+}
+
+napi_value OcrImage(napi_env env, napi_callback_info info) {
+  size_t argc = 4;
+  napi_value argv[4];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc < 4) {
+    napi_throw_type_error(env, nullptr, "data, width, height, langs 가 필요합니다");
+    return nullptr;
+  }
+  ImageJob* job = new ImageJob();
+  void* data = nullptr;
+  size_t len = 0;
+  napi_get_buffer_info(env, argv[0], &data, &len);
+  double w = 0, h = 0;
+  napi_get_value_double(env, argv[1], &w);
+  napi_get_value_double(env, argv[2], &h);
+  job->w = static_cast<int>(w);
+  job->h = static_cast<int>(h);
+  if (job->w <= 0 || job->h <= 0 || len < static_cast<size_t>(job->w) * job->h * 4 || job->w > 9000 || job->h > 9000) {
+    delete job;
+    napi_throw_range_error(env, nullptr, "이미지 크기가 맞지 않습니다");
+    return nullptr;
+  }
+  job->pixels.assign(static_cast<uint8_t*>(data), static_cast<uint8_t*>(data) + static_cast<size_t>(job->w) * job->h * 4);
+  job->langs = ReadLangs(env, argv[3]);
+  napi_value promise, name;
+  napi_create_promise(env, &job->deferred, &promise);
+  napi_create_string_utf8(env, "pinglee-ocr-image", NAPI_AUTO_LENGTH, &name);
+  napi_create_async_work(env, nullptr, name, ExecuteImage, CompleteImage, job, &job->work);
+  napi_queue_async_work(env, job->work);
+  return promise;
+}

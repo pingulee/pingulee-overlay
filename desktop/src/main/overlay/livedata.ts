@@ -23,6 +23,8 @@ export interface LcaPlayer {
   team: string
   isSelf: boolean
   position: string
+  /** 게임 언어로 된 챔피언 이름(채팅 알림 확인용) */
+  championName: string
 }
 
 export interface LcaSnapshot {
@@ -240,7 +242,8 @@ export function parse(data: Json): LcaSnapshot {
       spellF: spellId(spells.summonerSpellTwo),
       team,
       isSelf: self,
-      position: p.position || ''
+      position: p.position || '',
+      championName: String(p.championName || '')
     }
     players.push(player)
     const cosmic = cosmicConfirmed(p.runes, self ? activePlayer.fullRunes : null)
