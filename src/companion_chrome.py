@@ -81,7 +81,8 @@ class HoverIconButton(QPushButton):
 
     def paintEvent(self,event):
         from PySide6.QtWidgets import QStyleOptionButton,QStyle
-        option=QStyleOptionButton();self.initStyleOption(option);icon=option.icon;option.icon=QIcon();option.text=''
+        icon=QIcon(self.icon())  # option.icon은 아래에서 비우므로 따로 복사해 둔다
+        option=QStyleOptionButton();self.initStyleOption(option);option.icon=QIcon();option.text=''
         painter=QPainter(self);self.style().drawControl(QStyle.CE_PushButton,option,painter,self)
         if icon.isNull():painter.end();return
         size=self.iconSize();scale=1+0.12*self._lift
@@ -278,12 +279,13 @@ class ShellFrame(QFrame):
 
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
-        rect=QRectF(self.rect()).adjusted(.5,.5,-.5,-.5)
+        rect=QRectF(self.rect()).adjusted(1,1,-1,-1)  # 2px 선의 가운데
         maximized=self.window().isMaximized()
         radius=0 if maximized else self.RADIUS
         path=QPainterPath();path.addRoundedRect(rect,radius,radius)
         painter.fillPath(path,QColor('#141416'))
-        painter.setPen(QPen(QColor('#34353b'),1));painter.drawPath(path);painter.end()
+        # Blitz·Akari처럼 굵고 반투명한 테두리 (밝은 회색 16%)
+        painter.setPen(QPen(QColor(255,255,255,40),2));painter.drawPath(path);painter.end()
 
 
 def disable_native_corners(window):
@@ -351,7 +353,7 @@ class WindowChrome(QObject):
         window.setAttribute(Qt.WA_TranslucentBackground,True)
         central=window.takeCentralWidget()
         shell=ShellFrame();shell.setObjectName('appShell')
-        wrapper=QVBoxLayout(shell);wrapper.setContentsMargins(1,1,1,1);wrapper.setSpacing(0)
+        wrapper=QVBoxLayout(shell);wrapper.setContentsMargins(2,2,2,2);wrapper.setSpacing(0)
         self.header=self.build_header();wrapper.addWidget(self.header)
         line=QFrame();line.setObjectName('headerLine');wrapper.addWidget(line)
         wrapper.addWidget(central)

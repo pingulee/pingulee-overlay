@@ -129,7 +129,12 @@ def fake_match(i,result,queue):
 fake=dict(connected=True,name='핑구리',tag='손풀기',level=200,xp=62,icon=None,solo=dict(tier='EMERALD',division='I',lp=86,wins=141,losses=136),flex=None,
  solo_points=points,matches=[fake_match(0,'loss',450),fake_match(1,'win',420),fake_match(2,'loss',420),fake_match(3,'remake',420)],more=True)
 w.resize(1360,900);w.show();app.processEvents()
-w.show_page('history');w.history_page.show_data(fake,now=now)
+w.show_page('history');w.history_page.show_data(dict(connected=False),now=now)
+for _ in range(6):app.processEvents()
+from match_history_page import StartupPane
+assert w.history_page.findChildren(StartupPane) and not w.history_page.header.isVisible() and not w.history_page.tabs_host.isVisible()
+w.grab().save(str(root/'build/history-startup-preview.png'))
+w.history_page.show_data(fake,now=now)
 for _ in range(6):app.processEvents()
 assert w._chrome.history.property('active') and not w._chrome.titlebar.isVisible()
 from match_history_page import MatchCard,DayGroup

@@ -175,6 +175,82 @@ def level_ring_avatar(icon, xp, size=52):
     return canvas
 
 
+class StartupPane(QWidget):
+    """클라이언트에 연결되지 않았을 때: 큰 펭귄 로고, pingulee, 버전, 설치된 Riot 클라이언트 (누르면 롤 실행)."""
+    def __init__(self):
+        super().__init__()
+        from paths import resource_root
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        logo = QLabel()
+        logo.setAlignment(Qt.AlignCenter)
+        image = QPixmap(str(resource_root() / 'assets/pingulee.png'))
+        if not image.isNull():
+            image = image.scaled(240, 240, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            image.setDevicePixelRatio(2)
+            logo.setPixmap(image)
+        column.addWidget(logo)
+        column.addSpacing(14)
+        name = QLabel('pingulee')
+        name.setAlignment(Qt.AlignCenter)
+        # 창 전체 스타일의 글자 크기를 이기려면 스타일시트로 지정해야 한다.
+        name.setStyleSheet('color:#ececf0;background:transparent;font-family:"Comfortaa";font-size:32px;font-weight:700;')
+        column.addWidget(name)
+        try:
+            from version import LOCAL_VERSION
+            version_text = 'v' + LOCAL_VERSION.split('-')[0]
+        except Exception:
+            version_text = ''
+        version = QLabel(version_text)
+        version.setAlignment(Qt.AlignCenter)
+        version.setStyleSheet('color:rgba(255,255,255,0.45);font-size:13px;background:transparent;')
+        column.addSpacing(6)
+        column.addWidget(version)
+        column.addSpacing(44)
+        import client_install
+        path = client_install.riot_client_path()
+        if path:
+            column.addWidget(self.client_row('Riot Client', path), 0, Qt.AlignHCenter)
+        else:
+            hint = QLabel(tr('Not connected to the client'))
+            hint.setAlignment(Qt.AlignCenter)
+            hint.setStyleSheet('color:rgba(255,255,255,0.55);font-size:13px;background:transparent;')
+            column.addWidget(hint)
+
+    def client_row(self, title, path):
+        from PySide6.QtWidgets import QFileIconProvider
+        from PySide6.QtCore import QFileInfo
+        import client_install
+        row = QPushButton()
+        row.setObjectName('clientRow')
+        row.setCursor(Qt.PointingHandCursor)
+        row.setFixedSize(260, 50)
+        row.setToolTip(path)
+        row.setStyleSheet('QPushButton#clientRow {background:transparent;border:0;border-radius:8px;text-align:left;}'
+                          'QPushButton#clientRow:hover {background:rgba(255,255,255,0.06);}')
+        line = QHBoxLayout(row)
+        line.setContentsMargins(10, 6, 10, 6)
+        line.setSpacing(12)
+        icon = QLabel()
+        icon.setPixmap(QFileIconProvider().icon(QFileInfo(path)).pixmap(24, 24))
+        icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        line.addWidget(icon)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        name = QLabel(title)
+        name.setStyleSheet('color:#ececf0;font-size:13px;font-weight:700;background:transparent;')
+        where = QLabel()
+        where.setStyleSheet('color:rgba(255,255,255,0.5);font-size:12px;font-family:Consolas;background:transparent;')
+        where.setText(where.fontMetrics().elidedText(path, Qt.ElideRight, 190))
+        for label in (name, where):
+            label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+            text.addWidget(label)
+        line.addLayout(text, 1)
+        row.clicked.connect(lambda: client_install.launch_league(path))
+        return row
+
+
 class ProfileHeader(QWidget):
     """Blitz 프로필 머리글: 44px 원형 아이콘 + 아래 레벨 알약, 굵은 이름 + 흐린 #태그. 뒤에 은은한 보라 빛."""
     def __init__(self):
@@ -579,6 +655,10 @@ class MatchHistoryPage(QWidget):
         layout.setSpacing(0)
         self.header = ProfileHeader()
         layout.addWidget(self.header)
+        self.tabs_host = QWidget()
+        tabs_column = QVBoxLayout(self.tabs_host)
+        tabs_column.setContentsMargins(0, 0, 0, 0)
+        tabs_column.setSpacing(0)
         tabs = QHBoxLayout()
         tabs.setContentsMargins(24, 14, 24, 0)
         tabs.setSpacing(0)
@@ -590,13 +670,14 @@ class MatchHistoryPage(QWidget):
             tabs.addWidget(button)
             self.tab_buttons[key] = button
         tabs.addStretch(1)
-        layout.addLayout(tabs)
+        tabs_column.addLayout(tabs)
         line_holder = QHBoxLayout()
         line_holder.setContentsMargins(24, 0, 24, 0)
         line = QFrame()
         line.setObjectName('tabLine')
         line_holder.addWidget(line)
-        layout.addLayout(line_holder)
+        tabs_column.addLayout(line_holder)
+        layout.addWidget(self.tabs_host)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
@@ -690,10 +771,15 @@ class MatchHistoryPage(QWidget):
             self.body_layout.addStretch(1)
             return
         if not data or not data.get('connected'):
-            self.header.set_profile({})
-            self.note(tr('Not connected to the client'))
+            # League Akari 시작 화면: 프로필·탭을 숨기고 로고, 이름, 버전, 설치된 클라이언트(누르면 실행)
+            self.header.hide()
+            self.tabs_host.hide()
             self.body_layout.addStretch(1)
+            self.body_layout.addWidget(StartupPane(), 0, Qt.AlignHCenter)
+            self.body_layout.addStretch(2)
             return
+        self.header.show()
+        self.tabs_host.show()
         self.header.set_profile(data)
         if self.tab == 'overview':
             self.render_overview(now)
