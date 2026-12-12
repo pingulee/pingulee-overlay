@@ -1,12 +1,10 @@
 <script setup lang="ts">
-// 설정 > 자동화 페이지: 게임 흐름 / 자동 픽·밴 / 챔피언 자동 설정 / 기타.
+// 설정 > 자동화 페이지: 게임 흐름 / 기타.
 // 기능은 League Akari(MIT, Copyright (c) 2026 Hanxven) views/automation 을 핑구리 스타일로 옮긴 것이다.
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { NSwitch, NInputNumber, NSelect, NInput } from 'naive-ui'
 import { useT } from '../../i18n'
 import { auto } from '../../automation'
-import AutoSelectEditor from './AutoSelectEditor.vue'
-import ChampConfigEditor from './ChampConfigEditor.vue'
 import InviteFriends from './InviteFriends.vue'
 import type { AutoRuntimeState } from '../../../../preload/automation'
 import './auto.css'
@@ -256,21 +254,6 @@ function saveReply(): void {
       </div>
       <n-switch v-model:value="auto.aramTeamSideVisible" :disabled="!auto.aramTeamSide" />
     </div>
-
-    <!-- 자동 픽·밴 -->
-    <div class="group">{{ t('automation.group.select') }}</div>
-    <AutoSelectEditor :runtime="runtime" />
-
-    <!-- 챔피언 자동 설정 -->
-    <div class="group">{{ t('automation.group.champConfig') }}</div>
-    <div class="row">
-      <div class="label">
-        <div class="title">{{ t('automation.champConfig') }}</div>
-        <div class="desc">{{ t('automation.champConfigDesc') }}</div>
-      </div>
-      <n-switch v-model:value="auto.champConfig" />
-    </div>
-    <ChampConfigEditor />
 
     <!-- 기타 -->
     <div class="group">{{ t('automation.group.misc') }}</div>

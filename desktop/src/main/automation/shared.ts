@@ -2,7 +2,7 @@
  * 자동화 공용: 설정 모양, 기본값, 채팅으로 보내는 문구(ko/en/zh), LCU 채팅 도우미.
  *
  * 자동화 기능 전체는 League Akari(https://github.com/Hanxven/LeagueAkari, MIT 라이선스,
- * Copyright (c) 2026 Hanxven)의 auto-gameflow / auto-select / auto-champ-config / auto-misc 를
+ * Copyright (c) 2026 Hanxven)의 auto-gameflow / auto-misc 를
  * 핑구리 구조(mobx 대신 주기적 조회)에 맞춰 옮긴 것이다.
  */
 import * as lcu from '../lcu'
@@ -17,41 +17,6 @@ export type HonorStrategy =
   | 'opt-out'
 
 export type RematchStrategy = 'never' | 'fixed-duration' | 'estimated-duration'
-export type PickBanStrategy = 'just-show' | 'show-and-lock-in' | 'lock-in-immediately'
-
-/** 포지션별 챔피언 우선순위 (default 는 포지션이 없는 큐) */
-export type PositionChampions = Record<string, number[]>
-
-export interface PickConfig {
-  enabled: boolean
-  champions: PositionChampions
-  delaySeconds: number
-  ignoreIntent: boolean
-  strategy: PickBanStrategy
-  showIntent: boolean
-  benchSelectFirstAvailableChampion: boolean
-  benchSwapAccumulatedDelaySeconds: number
-  benchHandleTradeEnabled: boolean
-}
-
-export interface BanConfig {
-  enabled: boolean
-  champions: PositionChampions
-  strategy: PickBanStrategy
-  delaySeconds: number
-}
-
-export interface RunesConfig {
-  primaryStyleId: number
-  subStyleId: number
-  selectedPerkIds: number[]
-}
-
-export interface SpellsConfig {
-  spell1Id: number
-  spell2Id: number
-}
-
 export interface AutomationSettings {
   lang: Lang
   // 게임 흐름
@@ -73,39 +38,10 @@ export interface AutomationSettings {
   invitationStrategies: Record<string, string>
   aramTeamSide: boolean
   aramTeamSideVisible: boolean
-  // 자동 픽·밴 (모드 묶음 id → 설정)
-  pickConfig: Record<string, PickConfig>
-  banConfig: Record<string, BanConfig>
-  // 챔피언 자동 설정 (챔피언 id → 모드 키 → 설정)
-  champConfig: boolean
-  runes: Record<string, Record<string, RunesConfig | null>>
-  spells: Record<string, Record<string, SpellsConfig | null>>
   // 기타
   autoReply: boolean
   autoReplyOnAway: boolean
   autoReplyText: string
-}
-
-export function emptyPositions(): PositionChampions {
-  return { default: [], top: [], jungle: [], middle: [], bottom: [], utility: [] }
-}
-
-export function emptyPick(): PickConfig {
-  return {
-    enabled: false,
-    champions: emptyPositions(),
-    delaySeconds: 0,
-    ignoreIntent: false,
-    strategy: 'show-and-lock-in',
-    showIntent: false,
-    benchSelectFirstAvailableChampion: false,
-    benchSwapAccumulatedDelaySeconds: 2.9,
-    benchHandleTradeEnabled: false
-  }
-}
-
-export function emptyBan(): BanConfig {
-  return { enabled: false, champions: emptyPositions(), strategy: 'show-and-lock-in', delaySeconds: 0 }
 }
 
 export const DEFAULT_SETTINGS: AutomationSettings = {
@@ -128,11 +64,6 @@ export const DEFAULT_SETTINGS: AutomationSettings = {
   invitationStrategies: {},
   aramTeamSide: false,
   aramTeamSideVisible: false,
-  pickConfig: {},
-  banConfig: {},
-  champConfig: false,
-  runes: {},
-  spells: {},
   autoReply: false,
   autoReplyOnAway: false,
   autoReplyText: ''
@@ -140,37 +71,6 @@ export const DEFAULT_SETTINGS: AutomationSettings = {
 
 export const settings: AutomationSettings = { ...DEFAULT_SETTINGS }
 
-/** 큐(모드) 묶음: Akari 내장 auto-select 묶음과 같다. */
-export interface SelectGroup {
-  groupId: string
-  isCustom: boolean
-  targetGameModes: { gameMode: string; queueTypes: string[] }[]
-  positions: string[]
-  additionalPicks: number[]
-}
-
-export const SELECT_GROUPS: SelectGroup[] = [
-  { groupId: 'ranked', isCustom: false, targetGameModes: [{ gameMode: 'CLASSIC', queueTypes: ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'] }], positions: ['top', 'jungle', 'middle', 'bottom', 'utility'], additionalPicks: [] },
-  { groupId: 'normal', isCustom: false, targetGameModes: [{ gameMode: 'CLASSIC', queueTypes: ['NORMAL'] }], positions: ['default'], additionalPicks: [] },
-  { groupId: 'aram', isCustom: false, targetGameModes: [{ gameMode: 'ARAM', queueTypes: ['*'] }, { gameMode: 'KIWI', queueTypes: ['*'] }], positions: ['default'], additionalPicks: [] },
-  { groupId: 'cherry', isCustom: false, targetGameModes: [{ gameMode: 'CHERRY', queueTypes: ['*'] }], positions: ['default'], additionalPicks: [-3] },
-  { groupId: 'urf', isCustom: false, targetGameModes: [{ gameMode: 'URF', queueTypes: ['*'] }], positions: ['default'], additionalPicks: [] },
-  { groupId: 'oneforall', isCustom: false, targetGameModes: [{ gameMode: 'ONEFORALL', queueTypes: ['*'] }], positions: ['default'], additionalPicks: [] },
-  { groupId: 'ultbook', isCustom: false, targetGameModes: [{ gameMode: 'ULTBOOK', queueTypes: ['*'] }], positions: ['default'], additionalPicks: [] },
-  { groupId: 'bot', isCustom: false, targetGameModes: [{ gameMode: 'SWIFTPLAY', queueTypes: ['RIOTSCRIPT_BOT'] }], positions: ['default'], additionalPicks: [] },
-  {
-    groupId: 'custom',
-    isCustom: true,
-    targetGameModes: [
-      { gameMode: 'CLASSIC', queueTypes: ['NORMAL'] },
-      { gameMode: 'PRACTICETOOL', queueTypes: ['NORMAL'] }
-    ],
-    positions: ['top', 'jungle', 'middle', 'bottom', 'utility'],
-    additionalPicks: []
-  }
-]
-
-// ---- 채팅 문구 ----
 type Texts = Record<string, string>
 const TEXT: Record<Lang, Texts> = {
   ko: {
@@ -184,17 +84,6 @@ const TEXT: Record<Lang, Texts> = {
     'aram.1': '우리 팀은 블루(왼쪽 아래) 진영입니다',
     'aram.2': '우리 팀은 레드(오른쪽 위) 진영입니다',
     'invite.sent': '{name} 님에게 초대를 보냈습니다',
-    'sel.error-pick': '자동 픽 실패 ({champion}): {reason}',
-    'sel.error-intent': '자동 선택 표시 실패 ({champion}): {reason}',
-    'sel.error-ban': '자동 밴 실패 ({champion}): {reason}',
-    'sel.bench-swap': '{seconds}초 뒤 {champion}(으)로 교체합니다',
-    'sel.accept-champion-swap': '{seconds}초 뒤 {champion} 교환 요청을 수락합니다',
-    'sel.decline-champion-swap': '{seconds}초 뒤 {champion} 교환 요청을 거절합니다',
-    'sel.show-ban': '{seconds}초 뒤 {champion}을(를) 밴 후보로 표시합니다',
-    'sel.complete-ban': '{seconds}초 뒤 {champion}을(를) 밴합니다',
-    'sel.show-pick': '{seconds}초 뒤 {champion}을(를) 표시합니다',
-    'sel.complete-pick': '{seconds}초 뒤 {champion}을(를) 잠급니다',
-    'sel.intent-pick': '{seconds}초 뒤 {champion}을(를) 미리 선택합니다',
     'cc.spells': '{name} 소환사 주문을 [{spell1}] [{spell2}](으)로 바꿨습니다',
     'cc.spellsPos': '{name} - {position} 소환사 주문을 [{spell1}] [{spell2}](으)로 바꿨습니다',
     'cc.spellsError': '{name} 소환사 주문을 바꾸지 못했습니다',
@@ -220,17 +109,6 @@ const TEXT: Record<Lang, Texts> = {
     'aram.1': 'Your team is on the blue side (bottom left)',
     'aram.2': 'Your team is on the red side (top right)',
     'invite.sent': 'Invitation sent to {name}',
-    'sel.error-pick': 'Auto pick failed ({champion}): {reason}',
-    'sel.error-intent': 'Auto intent failed ({champion}): {reason}',
-    'sel.error-ban': 'Auto ban failed ({champion}): {reason}',
-    'sel.bench-swap': 'Will swap to {champion} in {seconds} seconds',
-    'sel.accept-champion-swap': 'Will accept the swap request for {champion} in {seconds} seconds',
-    'sel.decline-champion-swap': 'Will decline the swap request for {champion} in {seconds} seconds',
-    'sel.show-ban': 'Will show ban {champion} in {seconds} seconds',
-    'sel.complete-ban': 'Will ban {champion} in {seconds} seconds',
-    'sel.show-pick': 'Will show {champion} in {seconds} seconds',
-    'sel.complete-pick': 'Will lock in {champion} in {seconds} seconds',
-    'sel.intent-pick': 'Will pre-select {champion} in {seconds} seconds',
     'cc.spells': '{name} summoner spells set to [{spell1}] [{spell2}]',
     'cc.spellsPos': '{name} - {position} summoner spells set to [{spell1}] [{spell2}]',
     'cc.spellsError': 'Failed to set summoner spells for {name}',
@@ -256,17 +134,6 @@ const TEXT: Record<Lang, Texts> = {
     'aram.1': '我方位于蓝色方（左下）',
     'aram.2': '我方位于红色方（右上）',
     'invite.sent': '已向 {name} 发送邀请',
-    'sel.error-pick': '自动选用失败（{champion}）：{reason}',
-    'sel.error-intent': '自动预选失败（{champion}）：{reason}',
-    'sel.error-ban': '自动禁用失败（{champion}）：{reason}',
-    'sel.bench-swap': '{seconds} 秒后交换为 {champion}',
-    'sel.accept-champion-swap': '{seconds} 秒后接受 {champion} 的交换请求',
-    'sel.decline-champion-swap': '{seconds} 秒后拒绝 {champion} 的交换请求',
-    'sel.show-ban': '{seconds} 秒后亮出禁用 {champion}',
-    'sel.complete-ban': '{seconds} 秒后禁用 {champion}',
-    'sel.show-pick': '{seconds} 秒后亮出 {champion}',
-    'sel.complete-pick': '{seconds} 秒后锁定 {champion}',
-    'sel.intent-pick': '{seconds} 秒后预选 {champion}',
     'cc.spells': '{name} 的召唤师技能已设为 [{spell1}] [{spell2}]',
     'cc.spellsPos': '{name} - {position} 的召唤师技能已设为 [{spell1}] [{spell2}]',
     'cc.spellsError': '无法设置 {name} 的召唤师技能',
