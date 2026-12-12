@@ -90,7 +90,8 @@ class DropdownPopup(QFrame):
             line = QHBoxLayout(row)
             line.setContentsMargins(12, 0, 10, 0)
             text = QLabel(label)
-            text.setStyleSheet('background:transparent;color:inherit;font-size:13px;')
+            # Qt 스타일시트는 color:inherit를 지원하지 않아 검정으로 떨어진다. 색을 직접 지정한다.
+            text.setStyleSheet('background:transparent;color:%s;font-size:13px;' % ('#ffffff' if index == dropdown.index else '#e6e6ea'))
             text.setAttribute(Qt.WA_TransparentForMouseEvents, True)
             line.addWidget(text, 1)
             if index == dropdown.index and check is not None:
