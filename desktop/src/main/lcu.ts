@@ -144,6 +144,56 @@ export async function post(endpoint: string): Promise<boolean> {
   }
 }
 
+export interface LcuResponse<T = unknown> {
+  ok: boolean
+  status: number // 0 이면 연결 안 됨
+  data: T | null
+}
+
+/** 메서드와 JSON 본문을 받는 범용 호출 (도구 탭에서 PUT·PATCH·DELETE 등에 쓴다). */
+export async function request<T = unknown>(method: string, endpoint: string, body?: unknown): Promise<LcuResponse<T>> {
+  if (disconnected) return { ok: false, status: 0, data: null }
+  const lock = await ensureLock()
+  if (!lock) return { ok: false, status: 0, data: null }
+  const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf-8')
+  return new Promise((resolve) => {
+    const req = httpsRequest(
+      {
+        host: '127.0.0.1',
+        port: lock.port,
+        path: endpoint,
+        method,
+        agent,
+        timeout: 15000,
+        headers: {
+          Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64'),
+          Accept: 'application/json',
+          ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {})
+        }
+      },
+      (res) => {
+        const chunks: Buffer[] = []
+        res.on('data', (c) => chunks.push(c))
+        res.on('end', () => {
+          const status = res.statusCode || 0
+          const text = Buffer.concat(chunks).toString('utf-8')
+          let data: T | null = null
+          try {
+            data = text ? (JSON.parse(text) as T) : null
+          } catch {
+            data = null
+          }
+          resolve({ ok: status >= 200 && status < 300, status, data })
+        })
+      }
+    )
+    req.on('error', () => resolve({ ok: false, status: 0, data: null }))
+    req.on('timeout', () => req.destroy(new Error('timeout')))
+    if (payload) req.write(payload)
+    req.end()
+  })
+}
+
 async function getBinary(endpoint: string): Promise<Buffer | null> {
   if (disconnected) return null
   const lock = await ensureLock()

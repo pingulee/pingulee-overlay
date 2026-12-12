@@ -179,7 +179,10 @@ const api = {
     ipcRenderer.invoke('overlay:set-features', changes),
   setOverlayPrefs: (changes: Partial<OverlayPrefs>): Promise<OverlayPrefs> =>
     ipcRenderer.invoke('overlay:set-prefs', changes),
-  setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value)
+  setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value),
+  // 도구 탭: 액션 이름과 인자를 보내고 { ok, data } / { ok: false, error } 를 받는다 (src/main/toolkit.ts)
+  toolkit: (action: string, ...args: unknown[]): Promise<{ ok: boolean; data?: any; error?: string }> =>
+    ipcRenderer.invoke('toolkit:call', action, ...args)
 }
 
 contextBridge.exposeInMainWorld('pinglee', api)

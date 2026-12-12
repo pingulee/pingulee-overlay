@@ -4,6 +4,7 @@ import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import { settingsPage } from '../navigation'
 import OverlaySettings from '../components/OverlaySettings.vue'
+import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance, status } from '../lcu'
 import { autoAccept, acceptDelay } from '../automation'
@@ -298,6 +299,8 @@ watch(autostart, (v) => {
             {{ t('client.adjust') }}
           </button>
         </div>
+        <!-- UX 다시 시작·끄기·띄우기, 클라이언트 종료 (Akari toolkit 이식) -->
+        <ClientUxSettings />
       </template>
 
       <template v-else-if="page === 'automation'">

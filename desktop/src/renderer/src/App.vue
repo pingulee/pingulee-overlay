@@ -8,6 +8,7 @@ import TitleControls from './components/TitleControls.vue'
 import SettingsView from './views/SettingsView.vue'
 import OngoingView from './views/OngoingView.vue'
 import MatchHistoryView from './views/MatchHistoryView.vue'
+import ToolkitView from './views/ToolkitView.vue'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
 import { startPolling, status as lcuStatus } from './lcu'
@@ -17,7 +18,7 @@ import { settingsPage } from './navigation'
 
 const t = useT()
 const notesOpen = ref(false)
-const tab = ref<'history' | 'ongoing' | 'settings'>('history')
+const tab = ref<'history' | 'ongoing' | 'toolkit' | 'settings'>('history')
 const maximized = ref(false)
 
 const historyLabel = computed(() => {
@@ -31,6 +32,7 @@ const tabs = computed(() => [
   // 클라이언트에 로그인돼 있으면 '닉네임#태그', 아니면 '전적'
   { key: 'history', label: historyLabel.value, disabled: false },
   { key: 'ongoing', label: t.value('nav.ongoing'), disabled: !lcuStatus.value.connected },
+  { key: 'toolkit', label: t.value('nav.toolkit'), disabled: !lcuStatus.value.connected },
   { key: 'settings', label: t.value('nav.settings'), disabled: false }
 ])
 
@@ -38,7 +40,7 @@ const tabs = computed(() => [
 watch(
   () => lcuStatus.value.connected,
   (connected) => {
-    if (!connected && tab.value === 'ongoing') tab.value = 'history'
+    if (!connected && (tab.value === 'ongoing' || tab.value === 'toolkit')) tab.value = 'history'
   }
 )
 
@@ -119,6 +121,8 @@ onMounted(async () => {
         <MatchHistoryView v-if="tab === 'history'" />
 
         <OngoingView v-else-if="tab === 'ongoing'" />
+
+        <ToolkitView v-else-if="tab === 'toolkit'" />
 
         <SettingsView
           v-else

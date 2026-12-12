@@ -1,0 +1,89 @@
+<script setup lang="ts">
+// 도구 탭: 왼쪽 메뉴(설정 화면과 같은 모양)로 페이지를 나눈다.
+// League Akari(MIT, Copyright (c) 2026 Hanxven)의 toolkit 화면을 핑구리 스타일로 옮긴 것.
+import { computed } from 'vue'
+import { useT } from '../i18n'
+import { toolkitPage, type ToolkitPage } from '../toolkit'
+import LobbyTools from '../components/toolkit/LobbyTools.vue'
+import ProgressTools from '../components/toolkit/ProgressTools.vue'
+import MiscTools from '../components/toolkit/MiscTools.vue'
+import SpectateTools from '../components/toolkit/SpectateTools.vue'
+import ClaimTools from '../components/toolkit/ClaimTools.vue'
+import LootTools from '../components/toolkit/LootTools.vue'
+import FriendTools from '../components/toolkit/FriendTools.vue'
+import ToolkitOverlays from '../components/toolkit/ToolkitOverlays.vue'
+import '../components/toolkit/toolkit.css'
+
+const t = useT()
+const pages: ToolkitPage[] = ['lobby', 'progress', 'misc', 'spectate', 'claim', 'loot', 'friends']
+const navItems = computed(() => pages.map((key) => ({ key, label: t.value('tk.page.' + key) })))
+</script>
+
+<template>
+  <div class="toolkit">
+    <aside class="nav">
+      <button
+        v-for="item in navItems"
+        :key="item.key"
+        class="nav-item"
+        :class="{ active: toolkitPage === item.key }"
+        @click="toolkitPage = item.key"
+      >
+        {{ item.label }}
+      </button>
+    </aside>
+
+    <div class="content tk">
+      <LobbyTools v-if="toolkitPage === 'lobby'" />
+      <ProgressTools v-else-if="toolkitPage === 'progress'" />
+      <MiscTools v-else-if="toolkitPage === 'misc'" />
+      <SpectateTools v-else-if="toolkitPage === 'spectate'" />
+      <ClaimTools v-else-if="toolkitPage === 'claim'" />
+      <LootTools v-else-if="toolkitPage === 'loot'" />
+      <FriendTools v-else />
+    </div>
+    <ToolkitOverlays />
+  </div>
+</template>
+
+<style scoped>
+.toolkit {
+  display: flex;
+  height: 100%;
+}
+.nav {
+  width: 230px;
+  flex: 0 0 auto;
+  background: var(--nav-bg);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nav-item {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.nav-item:hover {
+  background: var(--row-hover);
+  color: var(--shell-text);
+}
+.nav-item.active {
+  background: var(--row-hover);
+  color: var(--shell-text);
+  font-weight: 600;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px;
+  overflow: auto;
+}
+</style>
