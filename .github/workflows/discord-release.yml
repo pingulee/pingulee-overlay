@@ -1,0 +1,89 @@
+name: Discord release announcement
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify channel or publish patch notes
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          DISCORD_CHANNEL: '1580235230332194827'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urlsplit
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          webhook = os.environ.get("DISCORD_WEBHOOK", "")
+          endpoint = urlsplit(webhook)
+          if (endpoint.scheme != "https" or endpoint.netloc != "discord.com"
+                  or not endpoint.path.startswith("/api/webhooks/")
+                  or endpoint.query or endpoint.fragment):
+              raise SystemExit("Discord webhook configuration is missing or invalid.")
+
+          def discord(payload=None):
+              url = webhook if payload is None else webhook + "?wait=true"
+              body = None if payload is None else json.dumps(payload).encode("utf-8")
+              request = Request(url, data=body, headers={
+                  "User-Agent": "DiscordBot (https://github.com/pingulee/pingulee-overlay, 1.0)",
+                  "Content-Type": "application/json",
+              })
+              try:
+                  with build_opener(NoRedirect).open(request, timeout=20) as response:
+                      return json.load(response)
+              except HTTPError as error:
+                  raise SystemExit(f"Discord returned HTTP {error.code}.") from None
+              except URLError:
+                  raise SystemExit("Discord connection failed.") from None
+
+          expected_channel = os.environ["DISCORD_CHANNEL"]
+          if discord()["channel_id"] != expected_channel:
+              raise SystemExit("Discord webhook does not point to the program channel.")
+
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+              print("Discord program channel verified. No message posted.")
+              raise SystemExit(0)
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
+              event = json.load(file)
+          release = event["release"]
+          if event["action"] != "published" or release["draft"]:
+              raise SystemExit(0)
+
+          tag = release["tag_name"]
+          name = (release["name"] or tag).strip() or tag
+          notes = (release["body"] or "").strip() or "GitHub 릴리스에 등록된 패치노트가 없습니다."
+          # Reserve space below Discord's UTF-16 description limit for the heading and link.
+          if len(notes.encode("utf-16-le")) > 7400:
+              notes = notes.encode("utf-16-le")[:7400].decode("utf-16-le", errors="ignore")
+              notes = notes.rstrip() + "\n\n… 전체 패치노트는 GitHub에서 확인할 수 있습니다."
+          kind = "사전 릴리스" if release["prerelease"] else "릴리스"
+          result = discord({
+              "allowed_mentions": {"parse": []},
+              "embeds": [{
+                  "title": f"Pingulee Overlay · {name}"[:125],
+                  "description": f"**패치노트**\n\n{notes}\n\n[GitHub 릴리스 보기]({release['html_url']})",
+                  "url": release["html_url"],
+                  "color": 0xA6A2FF,
+                  "footer": {"text": f"{kind} · {tag}"[:250]},
+              }],
+          })
+          if result["channel_id"] != expected_channel:
+              raise SystemExit("Unexpected Discord message channel.")
+          print(f"Discord message posted: {result['id']}")
+          PY
