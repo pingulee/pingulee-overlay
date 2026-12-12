@@ -215,7 +215,7 @@ function tick(): void {
     win.setBounds(bounds)
     lastBounds = key
   }
-  win.webContents.send('overlay:frame', frame)
+  send('overlay:frame', frame)
   if (!shown) {
     win.showInactive()
     win.setAlwaysOnTop(true, 'screen-saver')
@@ -245,6 +245,17 @@ function updatePassthrough(bounds: Electron.Rectangle, scale: number): void {
   if (ignore !== ignoring) {
     win.setIgnoreMouseEvents(ignore, { forward: true })
     ignoring = ignore
+  }
+}
+
+/** 오버레이 화면에 보낸다. 화면이 다시 뜨는 중이면(렌더 프레임이 없으면) 건너뛴다. */
+function send(channel: string, value: unknown): void {
+  const contents = win && !win.isDestroyed() ? win.webContents : null
+  if (!contents || contents.isDestroyed() || contents.isLoading() || contents.isCrashed()) return
+  try {
+    contents.send(channel, value)
+  } catch {
+    // 다음 tick 에 다시 보낸다.
   }
 }
 
@@ -283,6 +294,11 @@ function createOverlayWindow(): BrowserWindow {
   overlay.setContentProtection(prefs.capture_protection)
   if (process.env['ELECTRON_RENDERER_URL']) overlay.loadURL(process.env['ELECTRON_RENDERER_URL'] + '/overlay.html')
   else overlay.loadFile(join(__dirname, '../renderer/overlay.html'))
+  // 오버레이 화면이 죽으면 다시 띄운다.
+  overlay.webContents.on('render-process-gone', () => {
+    if (!overlay.isDestroyed()) setTimeout(() => !overlay.isDestroyed() && overlay.webContents.reload(), 1000)
+  })
+  overlay.webContents.on('did-finish-load', () => send('overlay:editing', editing))
   overlay.on('closed', () => {
     if (win === overlay) win = null
   })
@@ -378,7 +394,7 @@ ipcMain.on('overlay:resize', (_e, delta: number) => {
 
 function setEditing(value: boolean): void {
   editing = value
-  win?.webContents.send('overlay:editing', editing)
+  send('overlay:editing', editing)
   tick()
 }
 
