@@ -42,7 +42,7 @@ let lastMyTeam = ''
 let snapshot: LcaSnapshot | null = null
 const manualCosmic = new Map<string, boolean>()
 
-let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, size: 1, lang: 'ko' }
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
 let ignoring: boolean | null = null
 let lastBounds = ''
 let lastForeground: number | bigint = 0
@@ -108,7 +108,7 @@ function buildFrame(scale: number): OverlayFrame {
     }
   }
   if (!rows.length && editing) rows.push(...sampleRows())
-  return { at: now, scale, rows, gear: false, editing, size: prefs.size, lang: automationSettings.lang }
+  return { at: now, scale, rows, gear: false, editing, lang: automationSettings.lang }
 }
 
 /** 게임이 없을 때 위치 편집용으로 보여 줄 견본 카드. */
@@ -439,6 +439,31 @@ ipcMain.on('overlay:drag', (_e, phase: 'start' | 'move' | 'end') => {
   tick()
 })
 
+// 위치 조정 중 오른쪽 아래 손잡이를 끌어 크기 바꾸기. 왼쪽 위는 그대로 두고 가로로 끈 만큼 키운다.
+let gripStart: { x: number; y: number; size: number; width: number; height: number } | null = null
+
+ipcMain.on('overlay:grip', (_e, phase: 'start' | 'move' | 'end') => {
+  if (!editing || !win) return
+  const cursor = screen.getCursorScreenPoint()
+  if (phase === 'start') {
+    const b = win.getBounds()
+    gripStart = { x: cursor.x, y: cursor.y, size: prefs.size, width: b.width, height: b.height }
+    return
+  }
+  if (!gripStart) return
+  // 가로·세로 가운데 더 많이 끈 쪽을 따른다
+  const ratio = Math.max(
+    (gripStart.width + cursor.x - gripStart.x) / gripStart.width,
+    (gripStart.height + cursor.y - gripStart.y) / gripStart.height
+  )
+  prefs.size = Math.round(Math.max(0.5, Math.min(2, gripStart.size * ratio)) * 100) / 100
+  if (phase === 'end') {
+    gripStart = null
+    prefs = savePrefs({ size: prefs.size })
+  }
+  tick()
+})
+
 // 오버레이 오른쪽 위 톱니: 위치 조정 모드 켜기/끄기. 끌 때 위치·크기를 저장한다.
 ipcMain.on('overlay:toggle-edit', () => {
   if (editing) prefs = savePrefs({ position: prefs.position, size: prefs.size })
@@ -470,9 +495,7 @@ ipcMain.handle('overlay:set-prefs', (_e, changes: Partial<OverlayPrefs>) => {
   const allowed: Partial<OverlayPrefs> = {}
   if (typeof changes.capture_protection === 'boolean') allowed.capture_protection = changes.capture_protection
   if (changes.position === null) allowed.position = null
-  // 설정 화면의 크기 슬라이더(0.5~2배)
-  if (typeof changes.size === 'number' && Number.isFinite(changes.size))
-    allowed.size = Math.round(Math.max(0.5, Math.min(2, changes.size)) * 100) / 100
+  if (changes.size === 1) allowed.size = 1
   prefs = savePrefs(allowed)
   applyCaptureProtection()
   tick()

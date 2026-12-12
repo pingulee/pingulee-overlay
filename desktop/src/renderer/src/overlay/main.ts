@@ -6,7 +6,7 @@ import {
   formatRemaining,
   gearRect,
   saveRect,
-  sizeRects,
+  gripRect,
   SAVE_TEXT,
   portraitRect,
   readyCells,
@@ -19,7 +19,7 @@ const canvas = document.getElementById('overlay') as HTMLCanvasElement
 const ctx = canvas.getContext('2d')!
 const api = window.pingleeOverlay
 
-let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, size: 1, lang: 'ko' }
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
 let editing = false
 let gearHover = false
 let saveHover = false
@@ -171,33 +171,24 @@ function draw(): void {
   if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
   if (editing && frame.rows.length) {
     drawSave(saveRect(frame.rows.length))
-    drawSize(frame.rows.length)
+    drawGrip(gripRect(frame.rows.length))
   }
 }
 
-/** 위치 조정 중 크기 줄이기(−)·키우기(+) 버튼과 지금 배율 */
-function drawSize(count: number): void {
-  const r = sizeRects(count)
+/** 위치 조정 중 오른쪽 아래 크기 조절 손잡이: 대각선 금색 줄 세 개 */
+function drawGrip(rect: Rect): void {
   ctx.save()
-  for (const [rect, text] of [[r.minus, '−'], [r.plus, '+']] as [Rect, string][]) {
+  ctx.strokeStyle = '#C8AA6E'
+  ctx.lineWidth = 1.6
+  ctx.lineCap = 'round'
+  const right = rect.x + rect.w - 2
+  const bottom = rect.y + rect.h - 2
+  for (const d of [4, 8, 12]) {
     ctx.beginPath()
-    ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5)
-    ctx.fillStyle = 'rgba(20, 16, 8, 0.85)'
-    ctx.fill()
-    ctx.lineWidth = 1
-    ctx.strokeStyle = '#C8AA6E'
+    ctx.moveTo(right - d, bottom)
+    ctx.lineTo(right, bottom - d)
     ctx.stroke()
-    ctx.font = 'bold 15px "Segoe UI", sans-serif'
-    ctx.fillStyle = '#E8D9B5'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(text, rect.x + rect.w / 2, rect.y + rect.h / 2)
   }
-  ctx.font = 'bold 11px "Segoe UI", sans-serif'
-  ctx.fillStyle = '#E8D9B5'
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(Math.round(frame.size * 100) + '%', r.label.x, r.label.y + r.label.h / 2)
   ctx.restore()
 }
 
@@ -222,6 +213,7 @@ function localPoint(e: MouseEvent): { x: number; y: number } {
 }
 
 let dragging = false
+let resizing = false
 
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
@@ -231,11 +223,11 @@ canvas.addEventListener('mousedown', (e) => {
     api.toggleEditing()
     return
   }
-  // 위치 조정 중 크기 버튼
-  if (editing && frame.rows.length) {
-    const r = sizeRects(frame.rows.length)
-    if (contains(r.minus, p.x, p.y)) return api.resize(-0.1)
-    if (contains(r.plus, p.x, p.y)) return api.resize(0.1)
+  // 위치 조정 중 오른쪽 아래 손잡이: 끌어서 크기 바꾸기
+  if (editing && frame.rows.length && contains(gripRect(frame.rows.length), p.x, p.y)) {
+    resizing = true
+    api.grip('start')
+    return
   }
   // 위치 조정 중 저장 버튼
   if (editing && frame.rows.length && contains(saveRect(frame.rows.length), p.x, p.y)) {
@@ -259,6 +251,7 @@ canvas.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mousemove', (e) => {
   if (dragging && e.buttons & 1) api.drag('move')
+  if (resizing && e.buttons & 1) api.grip('move')
   // 클릭이 게임으로 통과되는 동안에도 마우스 움직임은 전달된다 (forward: true).
   const { x, y } = localPoint(e)
   const hover = contains(gearRect(), x, y)
@@ -277,6 +270,10 @@ document.addEventListener('mouseleave', () => {
 })
 
 window.addEventListener('mouseup', () => {
+  if (resizing) {
+    resizing = false
+    api.grip('end')
+  }
   if (!dragging) return
   dragging = false
   api.drag('end')
@@ -302,7 +299,7 @@ api.onFrame((next) => {
 api.onEditing((value) => {
   editing = value
   document.body.classList.toggle('editing', value)
-  if (!value) dragging = false
+  if (!value) dragging = resizing = false
   draw()
 })
 
