@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { AUTOMATION_TEXT } from './automationText'
 import { toolkitKo, toolkitEn, toolkitZh } from './i18nToolkit'
+import { playerKo, playerEn, playerZh } from './i18n-player'
 
 export type Lang = 'ko' | 'en' | 'zh'
 
@@ -435,11 +436,11 @@ const zh: Dict = {
   'rank.flex': '灵活'
 }
 
-// 도구 탭 문구는 i18nToolkit.ts, 설정 > 자동화 화면 문구는 automationText.ts 에 따로 둔다.
+// 도구 탭 문구는 i18nToolkit.ts, 플레이어 화면은 i18n-player.ts, 설정 > 자동화 화면은 automationText.ts 에 따로 둔다.
 const tables: Record<Lang, Dict> = {
-  ko: { ...ko, ...toolkitKo },
-  en: { ...en, ...toolkitEn },
-  zh: { ...zh, ...toolkitZh }
+  ko: { ...ko, ...toolkitKo, ...playerKo },
+  en: { ...en, ...toolkitEn, ...playerEn },
+  zh: { ...zh, ...toolkitZh, ...playerZh }
 }
 for (const l of ['ko', 'en', 'zh'] as Lang[]) Object.assign(tables[l], AUTOMATION_TEXT[l])
 

@@ -91,7 +91,13 @@ async function ensureLock(): Promise<Lock | null> {
   return lock
 }
 
-function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status: number; body: Buffer }> {
+function rawGet(
+  lock: Lock,
+  endpoint: string,
+  method = 'GET',
+  payload?: string,
+  timeoutMs = 4000
+): Promise<{ status: number; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       {
@@ -100,9 +106,12 @@ function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status:
         path: endpoint,
         method,
         agent,
-        timeout: 4000,
+        timeout: timeoutMs,
         headers: {
-          Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64')
+          Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64'),
+          ...(payload !== undefined
+            ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+            : {})
         }
       },
       (res) => {
@@ -113,16 +122,18 @@ function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status:
     )
     req.on('error', reject)
     req.on('timeout', () => req.destroy(new Error('timeout')))
+    if (payload !== undefined) req.write(payload)
     req.end()
   })
 }
 
-export async function get<T = unknown>(endpoint: string): Promise<T | null> {
+/** timeoutMs: 오래 걸리는 조회(예: 다른 플레이어 전적 100판)는 늘려서 부른다. */
+export async function get<T = unknown>(endpoint: string, timeoutMs = 4000): Promise<T | null> {
   if (disconnected) return null
   const lock = await ensureLock()
   if (!lock) return null
   try {
-    const res = await rawGet(lock, endpoint)
+    const res = await rawGet(lock, endpoint, 'GET', undefined, timeoutMs)
     if (res.status !== 200) return null
     return JSON.parse(res.body.toString('utf-8')) as T
   } catch {
@@ -205,6 +216,20 @@ export async function request<T = unknown>(method: string, endpoint: string, bod
   }
 }
 
+/** JSON 본문을 보내는 POST(조회용, 예: 닉네임#태그 → 소환사). 2xx 이면 응답 JSON, 아니면 null. */
+export async function postJson<T = unknown>(endpoint: string, body: unknown): Promise<T | null> {
+  if (disconnected) return null
+  const lock = await ensureLock()
+  if (!lock) return null
+  try {
+    const res = await rawGet(lock, endpoint, 'POST', JSON.stringify(body))
+    if (res.status < 200 || res.status >= 300) return null
+    return JSON.parse(res.body.toString('utf-8')) as T
+  } catch {
+    return null
+  }
+}
+
 async function getBinary(endpoint: string): Promise<Buffer | null> {
   if (disconnected) return null
   const lock = await ensureLock()
@@ -256,7 +281,7 @@ async function assetDataUrl(endpoint: string, cacheName: string): Promise<string
     }
   }
   const url = buf ? `data:${mime(ext)};base64,` + buf.toString('base64') : null
-  dataUrlCache.set(endpoint, url)
+  if (url) dataUrlCache.set(endpoint, url) // 못 받은 아이콘은 다음에 다시 시도
   return url
 }
 
@@ -296,11 +321,18 @@ const DATA_SOURCES: Record<keyof DataMaps, string> = {
   style: '/lol-game-data/assets/v1/perkstyles.json'
 }
 
-async function loadDataMaps(): Promise<DataMaps> {
+let dataMapsLoading: Promise<DataMaps> | null = null
+export async function loadDataMaps(): Promise<DataMaps> {
   if (dataMaps) return dataMaps
+  // 여러 곳에서 동시에 불러도 한 번만 읽는다.
+  dataMapsLoading ??= readDataMaps().finally(() => (dataMapsLoading = null))
+  return dataMapsLoading
+}
+
+async function readDataMaps(): Promise<DataMaps> {
   const maps: DataMaps = { item: {}, spell: {}, perk: {}, style: {} }
   for (const kind of Object.keys(DATA_SOURCES) as (keyof DataMaps)[]) {
-    const value = await get<unknown>(DATA_SOURCES[kind])
+    const value = await get<unknown>(DATA_SOURCES[kind], 15000)
     const rows = Array.isArray(value)
       ? value
       : value && typeof value === 'object' && 'styles' in value
@@ -312,7 +344,8 @@ async function loadDataMaps(): Promise<DataMaps> {
       if (path) maps[kind][Number(row.id)] = path
     }
   }
-  dataMaps = maps
+  // 하나라도 못 읽었으면(클라이언트가 바쁠 때 등) 캐시하지 않고 다음에 다시 읽는다.
+  if (Object.values(maps).every((m) => Object.keys(m).length)) dataMaps = maps
   return maps
 }
 
@@ -325,7 +358,7 @@ export async function loadQueues(): Promise<Record<number, string>> {
   for (const q of value || []) {
     if (q && q.id != null) map[Number(q.id)] = (q.name as string) || (q.shortName as string) || ''
   }
-  queueNames = map
+  if (Object.keys(map).length) queueNames = map
   return map
 }
 

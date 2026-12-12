@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { automationApi } from './automation'
+import { playersApi } from './players'
 
 export interface ClientEntry {
   kind: 'tcls' | 'wegame' | 'riot'
@@ -185,7 +186,9 @@ const api = {
   setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value),
   // 도구 탭: 액션 이름과 인자를 보내고 { ok, data } / { ok: false, error } 를 받는다 (src/main/toolkit.ts)
   toolkit: (action: string, ...args: unknown[]): Promise<{ ok: boolean; data?: any; error?: string }> =>
-    ipcRenderer.invoke('toolkit:call', action, ...args)
+    ipcRenderer.invoke('toolkit:call', action, ...args),
+  // 플레이어 검색·전적·메모 (players.ts)
+  players: playersApi
 }
 
 contextBridge.exposeInMainWorld('pinglee', api)

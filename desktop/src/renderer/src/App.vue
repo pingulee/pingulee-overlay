@@ -9,6 +9,9 @@ import SettingsView from './views/SettingsView.vue'
 import OngoingView from './views/OngoingView.vue'
 import MatchHistoryView from './views/MatchHistoryView.vue'
 import ToolkitView from './views/ToolkitView.vue'
+import PlayerView from './views/PlayerView.vue'
+import PlayerTabsBar from './components/PlayerTabsBar.vue'
+import { activePlayer, showMyHistory } from './players'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
 import { startPolling, status as lcuStatus } from './lcu'
@@ -53,8 +56,11 @@ function openAccount(): void {
 // 헤더 탭: '설정'을 누르면 프로그램 페이지부터
 function openTab(key: typeof tab.value): void {
   if (key === 'settings') settingsPage.value = 'program'
+  activePlayer.value = null // 플레이어 탭을 보고 있었으면 닫지 않고 일반 탭으로
   tab.value = key
 }
+// 플레이어 검색·카드에서 나를 열면 내 전적 탭으로
+watch(showMyHistory, () => openTab('history'))
 
 function syncTrayLabels(): void {
   window.pinglee.setTrayLabels({ open: t.value('tray.open'), quit: t.value('tray.quit') })
@@ -94,13 +100,14 @@ onMounted(async () => {
               v-for="item in tabs"
               :key="item.key"
               class="tab"
-              :class="{ active: tab === item.key }"
+              :class="{ active: tab === item.key && !activePlayer }"
               :disabled="item.disabled"
               @click="openTab(item.key as typeof tab)"
             >
               {{ item.label }}
             </button>
           </nav>
+          <PlayerTabsBar class="no-drag" />
           <div class="spacer" />
           <button class="notes-btn no-drag" :title="t('notes.title')" @click="notesOpen = true">
             <svg viewBox="0 0 24 24" width="19" height="19">
@@ -118,7 +125,13 @@ onMounted(async () => {
 
       <!-- 본문 -->
       <main class="body">
-        <MatchHistoryView v-if="tab === 'history'" />
+        <!-- 열어 둔 플레이어 탭은 화면 상태(불러온 전적 등)를 기억한다 -->
+        <KeepAlive :max="8">
+          <PlayerView v-if="activePlayer" :key="activePlayer" :puuid="activePlayer" />
+        </KeepAlive>
+
+        <template v-if="activePlayer" />
+        <MatchHistoryView v-else-if="tab === 'history'" />
 
         <OngoingView v-else-if="tab === 'ongoing'" />
 
