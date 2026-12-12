@@ -262,7 +262,7 @@ class WindowChrome(QObject):
         top.addSpacing(8)
         self.controls_holder=QWidget();self.controls_holder.setFixedSize(46*3,40);top.addWidget(self.controls_holder)
         rows.addWidget(first)
-        # 2줄: 내 프로필 | 전적 · 진행 중인 게임 · 오버레이 · 설정
+        # 2줄: 전적 · 진행 중인 게임 · 설정 (오버레이 설정은 설정 패널 안에)
         second=QWidget();second.setFixedHeight(42)
         nav=QHBoxLayout(second);nav.setContentsMargins(10,0,14,0);nav.setSpacing(0)
         self.profile=QWidget();self.profile.setObjectName('profileRow');self.profile.setFixedHeight(32);self.profile.setAttribute(Qt.WA_StyledBackground,True)
@@ -274,7 +274,6 @@ class WindowChrome(QObject):
         self.profile.hide();nav.addSpacing(4)
         self.history=NavTab(lambda:self.window.show_page('history'));nav.addWidget(self.history)
         self.ongoing=NavTab(lambda:self.window.show_page('ongoing'));nav.addWidget(self.ongoing)
-        self.overlay_tab=NavTab(lambda:self.window.open_settings('overlay'));nav.addWidget(self.overlay_tab)
         self.preferences=NavTab(lambda:self.window.open_settings('app'));nav.addWidget(self.preferences)
         nav.addStretch(1)
         rows.addWidget(second)
@@ -386,7 +385,7 @@ class WindowChrome(QObject):
         if getattr(self,'account_html','').startswith('<span style="color:rgba(255,255,255,0.6)">'):
             self.account_html='<span style="color:rgba(255,255,255,0.6)">'+tr('Not Connected')+'</span>'
             self.profile.setToolTip(tr('Not Connected'))
-        for button,text in ((self.history,'Match History'),(self.ongoing,'Ongoing Game'),(self.overlay_tab,'Overlay'),(self.preferences,'Settings')):
+        for button,text in ((self.history,'Match History'),(self.ongoing,'Ongoing Game'),(self.preferences,'Settings')):
             button.setText(tr(text));button.setAccessibleName(tr(text))
         # 전적 탭에는 연결된 내 롤 닉네임을 쓴다 (연결 전에는 '전적').
         name=getattr(self,'account_name',None)

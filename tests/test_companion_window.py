@@ -25,7 +25,8 @@ overlay=types.SimpleNamespace(widget=types.SimpleNamespace(_layout_editor=types.
 w=companion_window.CompanionWindow(overlay)
 # Blitz처럼 위쪽 가로 메뉴: 전적·진행 중인 게임·오버레이·설정
 assert not w._chrome.sidebar.isVisible() and w._chrome.sidebar.width()==0
-assert [b.text() for b in (w._chrome.history,w._chrome.ongoing,w._chrome.overlay_tab,w._chrome.preferences)]==['Match History','Ongoing Game','Overlay','Settings']
+assert [b.text() for b in (w._chrome.history,w._chrome.ongoing,w._chrome.preferences)]==['Match History','Ongoing Game','Settings']
+assert not hasattr(w._chrome,'overlay_tab')
 assert w._chrome.ongoing.property('active') and not w._chrome.history.property('active')
 w.resize(1200,800);w.show();app.processEvents()
 controls=w._chrome.titlebar.controls
