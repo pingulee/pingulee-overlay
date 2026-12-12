@@ -56,11 +56,18 @@ STYLE = '''
 
 
 def ui_icon(name, size=20):
-    if name == 'pingulee':
-        # 앱 설정 메뉴의 펭귄(프로그램 로고) 아이콘
+    if name == 'penguin':
+        # 앱 설정 메뉴: 펭귄 이모지 (Twemoji, 색은 그대로)
+        from PySide6.QtGui import QIcon, QImageReader, QPixmap
         from paths import resource_root
-        from PySide6.QtGui import QIcon
-        return QIcon(str(resource_root() / 'assets/pingulee.png'))
+        reader = QImageReader(str(resource_root() / 'assets/icons/ui/penguin.svg'))
+        reader.setScaledSize(QSize(size * 2, size * 2))
+        image = reader.read()
+        if image.isNull():
+            return None
+        pixmap = QPixmap.fromImage(image)
+        pixmap.setDevicePixelRatio(2)
+        return QIcon(pixmap)
     from companion_chrome import fluent_icon
     return fluent_icon(name, size)
 
@@ -322,7 +329,7 @@ class SettingsPanel(QWidget):
         self.nav_buttons = {'account': self.account_card()}
         side.addWidget(self.nav_buttons['account'])
         side.addSpacing(12)
-        for key, label, icon in (('app', tr('App Settings'), 'pingulee'), ('overlay', tr('Overlay'), 'layer_20_filled')):
+        for key, label, icon in (('app', tr('App Settings'), 'penguin'), ('overlay', tr('Overlay'), 'layer_20_filled')):
             button = QPushButton('  ' + label)
             button.setObjectName('navItem')
             button.setCheckable(True)

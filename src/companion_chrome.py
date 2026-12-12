@@ -1,6 +1,6 @@
 """접히는 사이드바와 둥근 테두리를 가진 전적 창 프레임."""
 from i18n import tr
-from PySide6.QtCore import Qt,QObject,QEvent,QPoint,QRectF,QSettings,QSize
+from PySide6.QtCore import Qt,QObject,QEvent,QPoint,QPointF,QRectF,QSettings,QSize
 from PySide6.QtGui import QPainter,QPainterPath,QPixmap,QIcon,QPen,QRegion
 from theme import QColor
 from PySide6.QtWidgets import QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout
@@ -51,7 +51,25 @@ def level_avatar(path,xp):
     return image
 
 
+HEADER_ICON_COLOR='#c4c6ce'
+HEADER_ICON_SIZE=16
+
+
+def window_glyph(name):
+    """창 버튼(최소화·최대화·닫기): 머리글 아이콘과 같은 16px 칸, 같은 색, 같은 선 굵기, 2배 해상도."""
+    size=HEADER_ICON_SIZE;ratio=2
+    image=QPixmap(size*ratio,size*ratio);image.fill(Qt.transparent);image.setDevicePixelRatio(ratio)
+    painter=QPainter(image);painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(QColor(HEADER_ICON_COLOR),1.25,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin));painter.setBrush(Qt.NoBrush)
+    a,b=3.0,13.0
+    if name=='minimize':painter.drawLine(QPointF(a,8),QPointF(b,8))
+    elif name=='maximize':painter.drawRoundedRect(QRectF(a+.5,a+.5,b-a-1,b-a-1),1.5,1.5)
+    elif name=='close':painter.drawLine(QPointF(a+.5,a+.5),QPointF(b-.5,b-.5));painter.drawLine(QPointF(b-.5,a+.5),QPointF(a+.5,b-.5))
+    painter.end();return QIcon(image)
+
+
 def symbol(name):
+    if name in ('minimize','maximize','close'):return window_glyph(name)
     if name in ('game','settings'):
         icon=fluent_icon({'game':'games_24_filled','settings':'settings_28_filled'}[name])
         if icon is not None:return icon
@@ -94,7 +112,7 @@ class TitleBar(QWidget):
         self.controls=QWidget(window);self.controls.setObjectName('windowControls')
         buttons=QHBoxLayout(self.controls);buttons.setContentsMargins(0,0,0,0);buttons.setSpacing(0)
         for name,label,callback in (('minimize',tr('Minimize'),window.showMinimized),('maximize',tr('Maximize'),self.maximize),('close',tr('Close'),window.close)):
-            button=QPushButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(18,18));button.setFixedSize(46,36)
+            button=QPushButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE));button.setFixedSize(46,36)
             button.setAccessibleName(label);button.setToolTip(label);button.clicked.connect(callback);buttons.addWidget(button)
         self.controls.adjustSize();self.place_controls()
 
@@ -323,7 +341,7 @@ class WindowChrome(QObject):
           QPushButton#closeControl:hover {background:#c42b1c;border-top-right-radius:12px;}
           QPushButton#accountChip {background:transparent;border:0;border-radius:6px;padding:0;text-align:left;}
           QPushButton#accountChip:hover {background:rgba(255,255,255,0.08);}
-          QLabel#accountChipName {background:transparent;color:#d4d4d8;font-size:13px;font-weight:400;}
+          QLabel#accountChipName {background:transparent;color:#c4c6ce;font-size:13px;font-weight:400;}
           QPushButton#headerIcon {padding:0;background:transparent;border:0;border-radius:6px;text-align:center;}
           QPushButton#headerIcon:hover {background:#26272d;}
           QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 14px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;text-align:center;min-height:40px;max-height:40px;}
@@ -365,7 +383,7 @@ class WindowChrome(QObject):
         self.account_chip=QPushButton();self.account_chip.setObjectName('accountChip');self.account_chip.setCursor(Qt.PointingHandCursor)
         self.account_chip.setFixedHeight(32);self.account_chip.clicked.connect(lambda:self.window.open_settings('account'))
         chip=QHBoxLayout(self.account_chip);chip.setContentsMargins(6,0,10,0);chip.setSpacing(6)
-        self.account_avatar=QLabel();self.account_avatar.setFixedSize(20,20);self.account_avatar.setAttribute(Qt.WA_TransparentForMouseEvents,True)
+        self.account_avatar=QLabel();self.account_avatar.setFixedSize(20,20);self.account_avatar.setAlignment(Qt.AlignCenter);self.account_avatar.setAttribute(Qt.WA_TransparentForMouseEvents,True)
         self.account_label=QLabel();self.account_label.setObjectName('accountChipName');self.account_label.setAttribute(Qt.WA_TransparentForMouseEvents,True)
         chip.addWidget(self.account_avatar,0,Qt.AlignVCenter);chip.addWidget(self.account_label,0,Qt.AlignVCenter);top.addWidget(self.account_chip)
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
@@ -395,8 +413,8 @@ class WindowChrome(QObject):
 
     def header_button(self,icon_name,callback):
         button=QPushButton();button.setObjectName('headerIcon');button.setFixedSize(32,32);button.setCursor(Qt.PointingHandCursor)
-        icon=fluent_icon(icon_name,40)
-        if icon is not None:button.setIcon(icon);button.setIconSize(QSize(18,18))
+        pixmap=tinted_icon(icon_name,HEADER_ICON_SIZE,HEADER_ICON_COLOR)
+        if pixmap is not None:button.setIcon(QIcon(pixmap));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE))
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
         button.installEventFilter(self.hover_tips)
         button.clicked.connect(callback);return button
@@ -410,8 +428,8 @@ class WindowChrome(QObject):
             if profile:
                 self.account_avatar.setPixmap(discord_auth.default_avatar(20))
             else:
-                icon=fluent_icon('person_circle_20_regular',40)
-                self.account_avatar.setPixmap(icon.pixmap(QSize(20,20)) if icon is not None else QPixmap())
+                pixmap=tinted_icon('person_circle_20_regular',HEADER_ICON_SIZE,HEADER_ICON_COLOR)
+                self.account_avatar.setPixmap(pixmap if pixmap is not None else QPixmap())
             self.finish_account_chip(profile);return
         path=profile['avatar']
         source=QPixmap(path);size=20;ratio=2
@@ -449,9 +467,10 @@ class WindowChrome(QObject):
 
     def refresh_icons(self):
         """아이콘은 그릴 때 색이 정해지므로 테마가 바뀌면 다시 만든다."""
-        for button,name in ((self.github_button,'github'),):
-            icon=fluent_icon(name,40)
-            if icon is not None:button.setIcon(icon)
+        for button,name in ((self.github_button,'github'),(self.notes_button,'document_text_20_regular')):
+            pixmap=tinted_icon(name,HEADER_ICON_SIZE,HEADER_ICON_COLOR)
+            if pixmap is not None:button.setIcon(QIcon(pixmap))
+        self.refresh_account()
         for button,name in zip(self.titlebar.controls.findChildren(QPushButton),('minimize','maximize','close')):button.setIcon(symbol(name))
         if self.connection is not None:
             self.avatar_key=None;self.set_connection(self.connection)
