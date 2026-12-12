@@ -12,6 +12,8 @@ import * as clientTools from './clientTools'
 import { registerToolkit } from './toolkit'
 import { loadWindowState, trackWindowState } from './windowState'
 import { startOverlay, stopOverlay } from './overlay'
+import { registerRespawn } from './respawn'
+import { registerOngoingWindow } from './ongoingWindow'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -358,6 +360,8 @@ automation.init()
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 // 도구 탭 (Akari toolkit 이식)
 registerToolkit()
+registerRespawn() // 부활 타이머 (respawn.ts)
+registerOngoingWindow() // 진행 중인 게임 창 (ongoingWindow.ts)
 
 // 중복 실행 막기 (Python 판 single_instance.py): 이미 켜져 있으면 새로 뜨지 않고 기존 창을 보여 준다.
 const gotLock = app.requestSingleInstanceLock()

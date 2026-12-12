@@ -1,9 +1,15 @@
-import { createApp } from 'vue'
-import App from './App.vue'
-import LoginApp from './LoginApp.vue'
+import { createApp, type Component } from 'vue'
 import './assets/styles.css'
 import { applyShellVars } from './theme'
 
 applyShellVars()
-// 로그인 창은 #login 으로 열린다.
-createApp(location.hash === '#login' ? LoginApp : App).mount('#app')
+// 로그인 창은 #login, 진행 중인 게임 창은 #ongoing 으로 열린다.
+// 창마다 필요한 화면만 불러온다: App 은 자동화 등 부수 효과가 있는 모듈을 불러오므로 보조 창에서 실행되면 안 된다.
+async function mount(): Promise<void> {
+  let root: Component
+  if (location.hash === '#login') root = (await import('./LoginApp.vue')).default
+  else if (location.hash === '#ongoing') root = (await import('./OngoingWindowApp.vue')).default
+  else root = (await import('./App.vue')).default
+  createApp(root).mount('#app')
+}
+void mount()

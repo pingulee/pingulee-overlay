@@ -137,6 +137,7 @@ async function poll(): Promise<void> {
   try {
     const data = await fetchAllGameData()
     if (!running) return
+    emitGameData(data)
     if (data) {
       const snap = parse(data)
       loadouts.apply(snap.gameTime, snap.players)
@@ -263,6 +264,28 @@ function send(channel: string, value: unknown): void {
 
 const OVERLAY_TITLE = 'pinglee overlay'
 
+// 늘 작업 표시줄에 안 나오는 보조 창(진행 중인 게임 창 등). 스트리머 모드가 작업 표시줄 표시를 건드리지 않는다.
+const auxWindows = new WeakSet<BrowserWindow>()
+export function markAuxWindow(target: BrowserWindow): void {
+  auxWindows.add(target)
+}
+
+// 게임 데이터(allgamedata)를 받아 쓰는 곳(부활 타이머 등). 게임이 없으면 null.
+type GameDataListener = (data: Record<string, any> | null) => void
+const gameDataListeners = new Set<GameDataListener>()
+export function onGameData(listener: GameDataListener): void {
+  gameDataListeners.add(listener)
+}
+function emitGameData(data: Record<string, any> | null): void {
+  for (const listener of gameDataListeners) {
+    try {
+      listener(data)
+    } catch (error) {
+      console.error('[overlay] 게임 데이터 처리 오류', error)
+    }
+  }
+}
+
 // 스트리머 모드(capture_protection): 오버레이뿐 아니라 핑구리의 모든 창을 녹화·방송에서 숨기고,
 // 오버레이가 아닌 창(메인·로그인)은 작업 표시줄에서도 뺀다. 트레이 아이콘으로 열 수 있다.
 // Windows 10 2004 이상은 WDA_EXCLUDEFROMCAPTURE 로 녹화·방송에서 아예 빠진다.
@@ -271,7 +294,7 @@ function applyStreamerMode(target: BrowserWindow): void {
   const on = prefs.capture_protection
   target.setContentProtection(on)
   // 오버레이는 늘 작업 표시줄에 안 나온다. 만들어지는 중에는 win 이 아직 비어 있어 제목으로 가린다.
-  if (target !== win && target.getTitle() !== OVERLAY_TITLE) target.setSkipTaskbar(on)
+  if (target !== win && !auxWindows.has(target) && target.getTitle() !== OVERLAY_TITLE) target.setSkipTaskbar(on)
 }
 
 function applyCaptureProtection(): void {

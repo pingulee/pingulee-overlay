@@ -9,6 +9,12 @@ export interface ClientEntry {
   icon?: string | null
 }
 
+export interface RespawnInfo {
+  isDead: boolean
+  timeLeft: number
+  totalTime: number
+}
+
 export interface TeamMember {
   puuid: string
   championId: number | null
@@ -158,6 +164,20 @@ const api = {
     ipcRenderer.invoke('lcu:matches', begin, count),
   lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value),
   ongoingTeams: (): Promise<OngoingTeams> => ipcRenderer.invoke('ongoing:teams'),
+  // 부활 타이머 (main/respawn.ts)
+  respawn: (): Promise<RespawnInfo> => ipcRenderer.invoke('respawn:get'),
+  onRespawn: (cb: (info: RespawnInfo) => void): void => {
+    ipcRenderer.on('respawn:update', (_e, info: RespawnInfo) => cb(info))
+  },
+  // 진행 중인 게임 창 (main/ongoingWindow.ts)
+  setOngoingWindow: (v: { enabled: boolean; shortcut: string | null }): Promise<boolean> =>
+    ipcRenderer.invoke('ongoing-window:configure', v),
+  hideOngoingWindow: (): void => ipcRenderer.send('ongoing-window:hide'),
+  toggleOngoingWindow: (): void => ipcRenderer.send('ongoing-window:toggle'),
+  ongoingWindowVisible: (): Promise<boolean> => ipcRenderer.invoke('ongoing-window:visible-get'),
+  onOngoingWindowVisible: (cb: (visible: boolean) => void): void => {
+    ipcRenderer.on('ongoing-window:visible', (_e, visible: boolean) => cb(visible))
+  },
   ongoingPlayer: (puuid: string, force = false): Promise<PlayerInfo | null> =>
     ipcRenderer.invoke('ongoing:player', puuid, force),
   championIcon: (id: number): Promise<string | null> => ipcRenderer.invoke('ongoing:champion-icon', id),

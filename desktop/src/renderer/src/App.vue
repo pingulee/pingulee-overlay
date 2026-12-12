@@ -11,6 +11,8 @@ import MatchHistoryView from './views/MatchHistoryView.vue'
 import ToolkitView from './views/ToolkitView.vue'
 import PlayerView from './views/PlayerView.vue'
 import PlayerTabsBar from './components/PlayerTabsBar.vue'
+import RespawnTimer from './components/RespawnTimer.vue'
+import { respawnEnabled } from './gameWindows'
 import { activePlayer, showMyHistory } from './players'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
@@ -109,6 +111,7 @@ onMounted(async () => {
           </nav>
           <PlayerTabsBar class="no-drag" />
           <div class="spacer" />
+          <RespawnTimer v-if="respawnEnabled" class="no-drag" />
           <button class="notes-btn no-drag" :title="t('notes.title')" @click="notesOpen = true">
             <svg viewBox="0 0 24 24" width="19" height="19">
               <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />

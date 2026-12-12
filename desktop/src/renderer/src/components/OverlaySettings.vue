@@ -6,6 +6,13 @@
 import { ref, onMounted } from 'vue'
 import { NSwitch } from 'naive-ui'
 import { useT } from '../i18n'
+import { toAccelerator } from '../clientTools'
+import {
+  respawnEnabled,
+  ongoingWindowEnabled,
+  ongoingWindowShortcut,
+  ongoingWindowFailed
+} from '../gameWindows'
 
 const t = useT()
 
@@ -28,6 +35,29 @@ async function setSpellOverlay(value: boolean): Promise<void> {
 
 async function setUltimate(value: boolean): Promise<void> {
   enemyUltimate.value = (await window.pinglee.setOverlayFeatures({ enemy_ultimate: value })).enemy_ultimate
+}
+
+// 진행 중인 게임 창 단축키 녹화 (설정 > 클라이언트의 강제 종료 단축키와 같은 방식)
+const recording = ref(false)
+function startRecording(): void {
+  recording.value = true
+  const onKey = (e: KeyboardEvent): void => {
+    e.preventDefault()
+    if (e.code === 'Escape') return stop()
+    const acc = toAccelerator(e)
+    if (!acc) return // 조합키만 눌렀으면 계속 기다린다
+    ongoingWindowShortcut.value = acc
+    stop()
+  }
+  const stop = (): void => {
+    recording.value = false
+    window.removeEventListener('keydown', onKey, true)
+  }
+  window.addEventListener('keydown', onKey, true)
+}
+
+function previewOngoingWindow(): void {
+  window.pinglee.toggleOngoingWindow()
 }
 
 async function resetPosition(): Promise<void> {
@@ -59,6 +89,37 @@ async function resetPosition(): Promise<void> {
       <div class="desc">{{ t('overlay.layoutDesc') }}</div>
     </div>
     <button class="reset" :disabled="!moved" @click="resetPosition">{{ t('overlay.reset') }}</button>
+  </div>
+
+  <div class="row">
+    <div class="label">
+      <div class="title">{{ t('respawn.setting') }}</div>
+      <div class="desc">{{ t('respawn.settingDesc') }}</div>
+    </div>
+    <n-switch v-model:value="respawnEnabled" />
+  </div>
+
+  <div class="row" :class="{ parent: ongoingWindowEnabled }">
+    <div class="label">
+      <div class="title">{{ t('ongoingWindow.setting') }}</div>
+      <div class="desc">{{ t('ongoingWindow.settingDesc') }}</div>
+    </div>
+    <button v-if="ongoingWindowEnabled" class="reset" @click="previewOngoingWindow">{{ t('ongoingWindow.preview') }}</button>
+    <n-switch v-model:value="ongoingWindowEnabled" />
+  </div>
+  <div v-if="ongoingWindowEnabled" class="row child">
+    <div class="label">
+      <div class="title">{{ t('ongoingWindow.shortcut') }}</div>
+      <div class="desc">{{ t('ongoingWindow.shortcutDesc') }}</div>
+      <div v-if="ongoingWindowFailed && ongoingWindowShortcut" class="desc warn">{{ t('client.shortcutFailed') }}</div>
+    </div>
+    <span v-if="ongoingWindowShortcut && !recording" class="kbd">{{ ongoingWindowShortcut }}</span>
+    <button class="reset" :class="{ on: recording }" @click="startRecording">
+      {{ recording ? t('client.recording') : t('client.select') }}
+    </button>
+    <button class="link-btn" :disabled="!ongoingWindowShortcut" @click="ongoingWindowShortcut = null">
+      {{ t('client.unset') }}
+    </button>
   </div>
 </template>
 
@@ -100,6 +161,38 @@ async function resetPosition(): Promise<void> {
 }
 .reset:disabled {
   color: var(--muted);
+  cursor: default;
+}
+.reset.on {
+  border-color: #a855f7;
+  color: #d8b4fe;
+}
+.desc.warn {
+  color: #f59e0b;
+}
+.kbd {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--shell-border);
+  background: var(--row-hover);
+  white-space: nowrap;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px;
+}
+.link-btn:hover:not(:disabled) {
+  color: var(--shell-text);
+}
+.link-btn:disabled {
+  opacity: 0.4;
   cursor: default;
 }
 </style>
