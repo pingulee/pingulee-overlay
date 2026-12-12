@@ -241,6 +241,7 @@ async function fetchProfile(token: string): Promise<DiscordProfile> {
 // 브라우저에 뜨는 로그인 완료 페이지. 앱 로그인 화면과 같은 모양(로고 + Comfortaa 제목 + Pretendard 본문).
 const CALLBACK_PAGE = (doneText: string): string => `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>pingulee</title>
+<link rel="icon" type="image/png" href="/logo.png">
 <style>
 @font-face{font-family:Pretendard;src:url(/font.ttf) format('truetype');font-weight:600}
 @font-face{font-family:Comfortaa;src:url(/title.woff2) format('woff2')}
@@ -273,7 +274,8 @@ fetch('/token',{method:'POST',headers:{'Content-Type':'application/json'},
 const STATIC: Record<string, [string, string]> = {
   '/font.ttf': [fontPath, 'font/ttf'],
   '/title.woff2': [titleFontPath, 'font/woff2'],
-  '/logo.png': [logoPath, 'image/png']
+  '/logo.png': [logoPath, 'image/png'],
+  '/favicon.ico': [logoPath, 'image/png'] // 브라우저가 따로 찾는 탭 아이콘
 }
 
 export interface LoginResult {
