@@ -1,6 +1,6 @@
 {
   "name": "pinglee",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "pinglee - League of Legends overlay & companion",
   "main": "./out/main/index.js",
   "author": "pingulee",

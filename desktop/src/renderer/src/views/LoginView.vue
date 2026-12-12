@@ -56,7 +56,7 @@ async function otherAccount(): Promise<void> {
     <div class="login-body">
       <img class="logo" :src="logoUrl" alt="pinglee" />
       <h1 class="title">pingulee</h1>
-      <div class="ver">v2.0.0</div>
+      <div class="ver">v1.0.0</div>
       <!-- 서버 미가입 / 확인 불가 -->
       <template v-if="gate">
         <p class="subtitle">

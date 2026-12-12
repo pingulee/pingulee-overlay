@@ -21,7 +21,7 @@ function reload(): void {
   <div v-if="!status.connected" class="startup">
     <AuraLogo :logo-size="120" />
     <div class="brand-title">pingulee</div>
-    <div class="brand-ver">v2.0.0</div>
+    <div class="brand-ver">v1.0.0</div>
     <ClientList class="clients" :none="t('client.none')" />
   </div>
 
