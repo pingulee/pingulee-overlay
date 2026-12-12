@@ -2,7 +2,6 @@
 import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
-import ClientList from '../components/ClientList.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance } from '../lcu'
 import { autoAccept, acceptDelay } from '../automation'
@@ -133,9 +132,8 @@ watch(autostart, (v) => {
         </div>
       </template>
 
-      <template v-else-if="page === 'client'">
-        <ClientList :intro="t('client.intro')" :none="t('client.none')" />
-      </template>
+      <!-- 클라이언트 설정: 나중에 채울 자리 (설치된 클라이언트 목록은 전적 탭 시작 화면에 있음) -->
+      <template v-else-if="page === 'client'" />
 
       <template v-else-if="page === 'automation'">
         <div class="row">
