@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import { AUTOMATION_TEXT } from './automationText'
 
 export type Lang = 'ko' | 'en' | 'zh'
 
@@ -434,6 +435,8 @@ const zh: Dict = {
 }
 
 const tables: Record<Lang, Dict> = { ko, en, zh }
+// 설정 > 자동화 화면 문구는 automationText.ts 에 따로 둔다
+for (const l of ['ko', 'en', 'zh'] as Lang[]) Object.assign(tables[l], AUTOMATION_TEXT[l])
 
 export const LANGUAGES: { code: Lang; label: string }[] = [
   { code: 'en', label: 'English' },

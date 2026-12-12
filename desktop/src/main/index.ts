@@ -350,7 +350,8 @@ ipcMain.handle('client:terminate-set', (_e, v: clientTools.TerminateSettings) =>
 ipcMain.handle('client:lock-get', () => clientTools.getSettingsLock())
 ipcMain.handle('client:lock-set', (_e, locked: boolean) => clientTools.setSettingsLock(locked))
 ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fixWindow(w, h))
-ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
+ipcMain.on('automation:set', (_e, value: Partial<automation.AutomationSettings>) => automation.configure(value))
+automation.init()
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
 // 중복 실행 막기 (Python 판 single_instance.py): 이미 켜져 있으면 새로 뜨지 않고 기존 창을 보여 준다.

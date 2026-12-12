@@ -6,7 +6,7 @@ import { settingsPage } from '../navigation'
 import OverlaySettings from '../components/OverlaySettings.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance, status } from '../lcu'
-import { autoAccept, acceptDelay } from '../automation'
+import AutomationSettings from '../components/automation/AutomationSettings.vue'
 import { autoUpdate, updateStatus, checkNow } from '../updates'
 import {
   terminateEnabled,
@@ -300,31 +300,9 @@ watch(autostart, (v) => {
         </div>
       </template>
 
+      <!-- 자동화: 게임 흐름·자동 픽밴·챔피언 자동 설정·기타 (components/automation) -->
       <template v-else-if="page === 'automation'">
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('auto.accept') }}</div>
-            <div class="desc">{{ t('auto.acceptDesc') }}</div>
-          </div>
-          <n-switch v-model:value="autoAccept" />
-        </div>
-
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('auto.delay') }}</div>
-            <div class="desc">{{ t('auto.delayDesc') }}</div>
-          </div>
-          <n-input-number
-            v-model:value="acceptDelay"
-            class="control small"
-            :min="0"
-            :max="10"
-            :step="1"
-            :disabled="!autoAccept"
-          >
-            <template #suffix>{{ t('unit.sec') }}</template>
-          </n-input-number>
-        </div>
+        <AutomationSettings />
       </template>
 
       <template v-else>
