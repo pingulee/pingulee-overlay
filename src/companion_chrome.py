@@ -321,9 +321,9 @@ class WindowChrome(QObject):
           QPushButton#windowControl,QPushButton#closeControl {padding:0;background:transparent;border:0;border-radius:0;text-align:center;}
           QPushButton#windowControl:hover {background:#2e2f36;}
           QPushButton#closeControl:hover {background:#c42b1c;border-top-right-radius:12px;}
-          QPushButton#accountChip {background:transparent;border:0;border-radius:16px;padding:0;text-align:left;}
+          QPushButton#accountChip {background:transparent;border:0;border-radius:6px;padding:0;text-align:left;}
           QPushButton#accountChip:hover {background:rgba(255,255,255,0.08);}
-          QLabel#accountChipName {background:transparent;color:#e6e6ea;font-size:13px;font-weight:500;}
+          QLabel#accountChipName {background:transparent;color:#d4d4d8;font-size:13px;font-weight:400;}
           QPushButton#headerIcon {padding:0;background:transparent;border:0;border-radius:6px;text-align:center;}
           QPushButton#headerIcon:hover {background:#26272d;}
           QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 14px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;text-align:center;min-height:40px;max-height:40px;}
@@ -364,8 +364,8 @@ class WindowChrome(QObject):
         top.addStretch(1)
         self.account_chip=QPushButton();self.account_chip.setObjectName('accountChip');self.account_chip.setCursor(Qt.PointingHandCursor)
         self.account_chip.setFixedHeight(32);self.account_chip.clicked.connect(lambda:self.window.open_settings('account'))
-        chip=QHBoxLayout(self.account_chip);chip.setContentsMargins(4,0,10,0);chip.setSpacing(8)
-        self.account_avatar=QLabel();self.account_avatar.setFixedSize(24,24);self.account_avatar.setAttribute(Qt.WA_TransparentForMouseEvents,True)
+        chip=QHBoxLayout(self.account_chip);chip.setContentsMargins(6,0,10,0);chip.setSpacing(6)
+        self.account_avatar=QLabel();self.account_avatar.setFixedSize(20,20);self.account_avatar.setAttribute(Qt.WA_TransparentForMouseEvents,True)
         self.account_label=QLabel();self.account_label.setObjectName('accountChipName');self.account_label.setAttribute(Qt.WA_TransparentForMouseEvents,True)
         chip.addWidget(self.account_avatar,0,Qt.AlignVCenter);chip.addWidget(self.account_label,0,Qt.AlignVCenter);top.addWidget(self.account_chip)
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
@@ -406,11 +406,15 @@ class WindowChrome(QObject):
         import discord_auth
         profile=discord_auth.load_profile()
         if not (profile and profile.get('avatar')):
-            # 로그인 전(또는 아바타 없는 계정)은 Discord 기본 아바타
-            self.account_avatar.setPixmap(discord_auth.default_avatar(24))
+            # 로그인 전은 Blitz처럼 회색 사람 아이콘 + '로그인' (아바타 없는 계정은 Discord 기본 아바타)
+            if profile:
+                self.account_avatar.setPixmap(discord_auth.default_avatar(20))
+            else:
+                icon=fluent_icon('person_circle_20_regular',40)
+                self.account_avatar.setPixmap(icon.pixmap(QSize(20,20)) if icon is not None else QPixmap())
             self.finish_account_chip(profile);return
         path=profile['avatar']
-        source=QPixmap(path);size=24;ratio=2
+        source=QPixmap(path);size=20;ratio=2
         canvas=QPixmap(size*ratio,size*ratio);canvas.fill(Qt.transparent);canvas.setDevicePixelRatio(ratio)
         painter=QPainter(canvas);painter.setRenderHint(QPainter.Antialiasing);painter.setRenderHint(QPainter.SmoothPixmapTransform)
         clip=QPainterPath();clip.addEllipse(QRectF(0,0,size,size));painter.fillPath(clip,QColor('#2a2d35'));painter.setClipPath(clip)
@@ -423,7 +427,7 @@ class WindowChrome(QObject):
     def finish_account_chip(self,profile):
         self.account_label.setText(profile['name'] if profile else tr('Sign in'))
         self.account_label.adjustSize()
-        self.account_chip.setFixedWidth(4+24+8+self.account_label.sizeHint().width()+12)
+        self.account_chip.setFixedWidth(6+20+6+self.account_label.sizeHint().width()+12)
         self.account_chip.setProperty('hoverTip',tr('Account - Settings') if profile else tr('Sign in with Discord'))
 
     def open_patch_notes(self):
