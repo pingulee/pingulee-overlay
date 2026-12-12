@@ -73,10 +73,8 @@ Object.assign(api, {
           { id: 8, name: '블라디미르' },
           { id: 9, name: '피들스틱' }
         ],
-        progress: { phase: 'ChampSelect', bench: { enabled: false, champions: [], current: null } },
-        lateDodgeState: { armed: false, at: -1, threshold: 2, error: '' },
+        progress: { phase: 'ChampSelect' },
         friends: [],
-        queues: [],
         currentSelection: { myTeam: [], localPlayerCellId: 0 }
       }[action] ?? true
   })

@@ -5,7 +5,6 @@ import { computed } from 'vue'
 import { useT } from '../i18n'
 import { toolkitPage, type ToolkitPage } from '../toolkit'
 import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
-import LobbyTools from '../components/toolkit/LobbyTools.vue'
 import ProgressTools from '../components/toolkit/ProgressTools.vue'
 import ClaimTools from '../components/toolkit/ClaimTools.vue'
 import LootTools from '../components/toolkit/LootTools.vue'
@@ -14,7 +13,7 @@ import ToolkitOverlays from '../components/toolkit/ToolkitOverlays.vue'
 import '../components/toolkit/toolkit.css'
 
 const t = useT()
-const pages: ToolkitPage[] = ['lobby', 'progress', 'claim', 'loot', 'friends', 'client']
+const pages: ToolkitPage[] = ['progress', 'claim', 'loot', 'friends', 'client']
 const navItems = computed(() => pages.map((key) => ({ key, label: ({client:'클라이언트'} as Record<string,string>)[key] || t.value('tk.page.' + key) })))
 </script>
 
@@ -33,8 +32,7 @@ const navItems = computed(() => pages.map((key) => ({ key, label: ({client:'클�
     </aside>
 
     <div class="content tk">
-      <LobbyTools v-if="toolkitPage === 'lobby'" />
-      <ProgressTools v-else-if="toolkitPage === 'progress'" />
+      <ProgressTools v-if="toolkitPage === 'progress'" />
       <ClaimTools v-else-if="toolkitPage === 'claim'" />
       <LootTools v-else-if="toolkitPage === 'loot'" />
       <FriendTools v-else-if="toolkitPage === 'friends'" />

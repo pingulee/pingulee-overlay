@@ -3,8 +3,8 @@
 import { ref, reactive } from 'vue'
 import { useT } from './i18n'
 
-export type ToolkitPage = 'lobby' | 'progress' | 'claim' | 'loot' | 'friends' | 'client'
-export const toolkitPage = ref<ToolkitPage>('lobby')
+export type ToolkitPage = 'progress' | 'claim' | 'loot' | 'friends' | 'client'
+export const toolkitPage = ref<ToolkitPage>('progress')
 
 /** 메인의 도구 액션을 부른다. 실패하면 Error(사유)를 던진다. */
 export async function tk<T = any>(action: string, ...args: unknown[]): Promise<T> {

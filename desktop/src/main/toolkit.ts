@@ -10,7 +10,6 @@
 import { ipcMain } from 'electron'
 import * as lcu from './lcu'
 import { analyze } from './ongoingAnalysis'
-import * as lateDodge from './automation/lateDodge'
 
 type Json = Record<string, any>
 
@@ -30,88 +29,10 @@ async function call<T = any>(method: string, endpoint: string, body?: unknown): 
 
 const enc = encodeURIComponent
 
-// ---------------------------------------------------------------- 로비
-async function queues(): Promise<{ id: number; name: string; available: boolean }[]> {
-  const list = (await call<Json[]>('GET', '/lol-game-queues/v1/queues')) || []
-  // 둘 다 POST 지만 읽기 전용이다 (지금 들어갈 수 있는 큐 목록).
-  const [party, self] = await Promise.all([
-    lcu.request<Json[]>('POST', '/lol-lobby/v2/eligibility/party'),
-    lcu.request<Json[]>('POST', '/lol-lobby/v2/eligibility/self')
-  ])
-  const ok = (r: lcu.LcuResponse<Json[]>): Set<number> =>
-    new Set((r.ok && Array.isArray(r.data) ? r.data : []).map((q) => Number(q.queueId)))
-  const p = ok(party)
-  const s = ok(self)
-  return list
-    .filter((q) => q && q.id != null)
-    .map((q) => ({
-      id: Number(q.id),
-      name: String(q.name || q.shortName || q.description || q.gameMode || ''),
-      available: p.has(Number(q.id)) && s.has(Number(q.id))
-    }))
-    .sort((a, b) => Number(b.available) - Number(a.available) || a.id - b.id)
-}
-
-async function createLobby(queueId: number): Promise<void> {
-  await call('POST', '/lol-lobby/v2/lobby', { queueId: Number(queueId) })
-}
-
-async function leaveLobby(): Promise<void> {
-  await call('DELETE', '/lol-lobby/v2/lobby')
-}
-
-// 사용자 설정 게임 맵·난이도 (Akari 의 Strawberry 도구)
-async function accountLoadoutId(): Promise<string> {
-  const loadouts = await call<Json[]>('GET', '/lol-loadouts/v4/loadouts/scope/account')
-  if (!Array.isArray(loadouts) || !loadouts.length) throw new ToolError('no-loadout')
-  return String(loadouts[0].id)
-}
-
-async function strawberryMaps(): Promise<{ label: string; value: string }[]> {
-  const hub = await call<Json[]>('GET', '/lol-game-data/assets/v1/strawberry-hub.json')
-  const list = (Array.isArray(hub) && hub[0]?.MapDisplayInfoList) || []
-  return list.map((m: Json) => ({
-    label: String(m.value?.Name || m.id),
-    value: `${m.value?.Map?.ContentId},${m.value?.Map?.ItemId}`
-  }))
-}
-
-async function strawberryChampion(championId: number, map: string | null, difficulty: number | null): Promise<void> {
-  const mapId = map ? Number(map.split(',')[1]) || 1 : 1
-  await call('PUT', '/lol-lobby/v1/lobby/members/localMember/player-slots', [
-    { championId, positionPreference: 'UNSELECTED', spell1: mapId, spell2: difficulty || 1 }
-  ])
-}
-
-async function strawberryMap(map: string): Promise<void> {
-  const [contentId, itemId] = map.split(',')
-  await call('PUT', '/lol-lobby/v2/lobby/strawberryMapId', { contentId, itemId: Number(itemId) })
-}
-
-async function strawberryDifficulty(difficulty: number): Promise<void> {
-  const id = await accountLoadoutId()
-  await call('PATCH', `/lol-loadouts/v4/loadouts/${enc(id)}`, {
-    loadout: { STRAWBERRY_DIFFICULTY: { inventoryType: 'STRAWBERRY_LOADOUT_ITEM', itemId: difficulty } }
-  })
-}
-
 // ---------------------------------------------------------------- 진행 중
-async function progress(): Promise<{
-  phase: string | null
-  bench: { enabled: boolean; champions: number[]; current: number | null }
-}> {
+async function progress(): Promise<{ phase: string | null }> {
   const phase = await lcu.get<string>('/lol-gameflow/v1/gameflow-phase')
-  const bench = { enabled: false, champions: [] as number[], current: null as number | null }
-  if (phase === 'ChampSelect') {
-    const s = await lcu.get<Json>('/lol-champ-select/v1/session')
-    if (s && s.benchEnabled) {
-      bench.enabled = true
-      bench.champions = (s.benchChampions || []).map((c: Json) => Number(c.championId)).filter((n: number) => n > 0)
-      const me = (s.myTeam || []).find((m: Json) => m.cellId === s.localPlayerCellId)
-      bench.current = me?.championId || null
-    }
-  }
-  return { phase: phase || null, bench }
+  return { phase: phase || null }
 }
 
 async function dodge(): Promise<void> {
@@ -126,20 +47,6 @@ async function dodge(): Promise<void> {
 
 async function playAgain(): Promise<void> {
   await call('POST', '/lol-lobby/v2/play-again')
-}
-
-async function benchSwap(championId: number): Promise<void> {
-  await call('POST', `/lol-champ-select/v1/session/bench/swap/${Number(championId)}`)
-}
-
-// ---------------------------------------------------------------- 챔피언 목록
-
-async function champions(): Promise<{ id: number; name: string }[]> {
-  const list = (await call<Json[]>('GET', '/lol-game-data/assets/v1/champion-summary.json')) || []
-  return list
-    .filter((c) => c && c.id > 0)
-    .map((c) => ({ id: Number(c.id), name: String(c.name || c.alias || c.id) }))
-    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 // ---------------------------------------------------------------- 보상
@@ -382,21 +289,10 @@ const actions: Record<string, (...args: any[]) => Promise<unknown> | unknown> = 
   currentSelection: () => call('GET', '/lol-champ-select/v1/session'),
   selectSkin: (skinId: number) => call('PATCH', '/lol-champ-select/v1/session/my-selection', { selectedSkinId: Number(skinId) }),
   ongoingAnalysis: analyze,
-  lateDodgeState: () => ({ ...lateDodge.state }),
-  armLateDodge: lateDodge.arm,
   championMastery: async (puuid: string) => call('GET', `/lol-champion-mastery/v1/${enc(puuid)}/champion-mastery`),
-  queues,
-  createLobby,
-  leaveLobby,
-  strawberryMaps,
-  strawberryChampion,
-  strawberryMap,
-  strawberryDifficulty,
   progress,
   dodge,
   playAgain,
-  benchSwap,
-  champions,
   missions,
   claimMissions,
   grants,

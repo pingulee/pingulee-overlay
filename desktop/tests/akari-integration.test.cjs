@@ -99,35 +99,3 @@ test('같은 게임의 상대 팀 참가자를 사전 구성 팀으로 잘못 �
   assert.equal(premades({ a: [g(1, 100), g(1, 100)], b: [g(1, 100)] }, 2).length, 0)
   assert.equal(premades({ a: [g(1, 100)], b: [g(1, 100)] }, 1)[0].games, 1)
 })
-test('종료 직전 닷지는 최종 준비 단계에서 한 번만 실행한다', async () => {
-  const h = harness()
-  const dodge = h.load('src/main/automation/lateDodge')
-  h.reads.set('/lol-champ-select/v1/session', {
-    timer: { phase: 'FINALIZATION', adjustedTimeLeftInPhase: 1000, isInfinite: false }
-  })
-  try {
-    dodge.arm(true, 2)
-    await new Promise((r) => setTimeout(r, 550))
-    assert.equal(h.writes.length, 1)
-    assert.equal(dodge.state.armed, false)
-    assert.match(h.writes[0].endpoint, /quitV2/)
-  } finally {
-    dodge.arm(false)
-  }
-})
-test('닷지 예약을 취소하거나 선택 창이 없어지면 요청을 보내지 않는다', async () => {
-  const h = harness()
-  const dodge = h.load('src/main/automation/lateDodge')
-  try {
-    dodge.arm(true)
-    dodge.arm(false)
-    await new Promise((r) => setTimeout(r, 300))
-    assert.equal(h.writes.length, 0)
-    dodge.arm(true)
-    await new Promise((r) => setTimeout(r, 300))
-    assert.equal(dodge.state.armed, false)
-    assert.equal(h.writes.length, 0)
-  } finally {
-    dodge.arm(false)
-  }
-})
