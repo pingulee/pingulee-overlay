@@ -55,6 +55,44 @@ HEADER_ICON_COLOR='#c4c6ce'
 HEADER_ICON_SIZE=16
 
 
+class HoverIconButton(QPushButton):
+    """마우스를 올리면 아이콘이 살짝 떠오르며 커지는 버튼 (애니메이션 설정을 끄면 움직이지 않음)."""
+    def __init__(self,*args):
+        super().__init__(*args);self._lift=0.0;self._animation=None
+
+    def _animate(self,target):
+        import app_settings
+        from PySide6.QtCore import QVariantAnimation,QEasingCurve
+        if not app_settings.get('animations'):
+            self._lift=0.0;self.update();return
+        if self._animation is not None:self._animation.stop()
+        animation=QVariantAnimation(self);animation.setStartValue(self._lift);animation.setEndValue(float(target))
+        animation.setDuration(160);animation.setEasingCurve(QEasingCurve.OutCubic)
+        animation.valueChanged.connect(self._set_lift);animation.start();self._animation=animation
+
+    def _set_lift(self,value):
+        self._lift=float(value);self.update()
+
+    def enterEvent(self,event):
+        super().enterEvent(event);self._animate(1)
+
+    def leaveEvent(self,event):
+        super().leaveEvent(event);self._animate(0)
+
+    def paintEvent(self,event):
+        from PySide6.QtWidgets import QStyleOptionButton,QStyle
+        option=QStyleOptionButton();self.initStyleOption(option);icon=option.icon;option.icon=QIcon();option.text=''
+        painter=QPainter(self);self.style().drawControl(QStyle.CE_PushButton,option,painter,self)
+        if icon.isNull():painter.end();return
+        size=self.iconSize();scale=1+0.12*self._lift
+        width=size.width()*scale;height=size.height()*scale
+        x=(self.width()-width)/2;y=(self.height()-height)/2-1.5*self._lift
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        pixmap=icon.pixmap(size,self.devicePixelRatioF())
+        painter.setOpacity(.82+.18*self._lift)
+        painter.drawPixmap(QRectF(x,y,width,height),pixmap,QRectF(pixmap.rect()));painter.end()
+
+
 def window_glyph(name):
     """창 버튼도 머리글 아이콘과 같은 Lucide 아이콘 묶음(같은 선 굵기·크기·색)."""
     pixmap=tinted_icon({'minimize':'lucide_minus','maximize':'lucide_square','close':'lucide_x'}[name],HEADER_ICON_SIZE,HEADER_ICON_COLOR)
@@ -105,7 +143,7 @@ class TitleBar(QWidget):
         self.controls=QWidget(window);self.controls.setObjectName('windowControls')
         buttons=QHBoxLayout(self.controls);buttons.setContentsMargins(0,0,0,0);buttons.setSpacing(0)
         for name,label,callback in (('minimize',tr('Minimize'),window.showMinimized),('maximize',tr('Maximize'),self.maximize),('close',tr('Close'),window.close)):
-            button=QPushButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE));button.setFixedSize(46,36)
+            button=HoverIconButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE));button.setFixedSize(46,36)
             button.setAccessibleName(label);button.setToolTip(label);button.clicked.connect(callback);buttons.addWidget(button)
         self.controls.adjustSize();self.place_controls()
 
@@ -407,7 +445,7 @@ class WindowChrome(QObject):
         return header
 
     def header_button(self,icon_name,callback):
-        button=QPushButton();button.setObjectName('headerIcon');button.setFixedSize(32,32);button.setCursor(Qt.PointingHandCursor)
+        button=HoverIconButton();button.setObjectName('headerIcon');button.setFixedSize(32,32);button.setCursor(Qt.PointingHandCursor)
         pixmap=tinted_icon(icon_name,HEADER_ICON_SIZE,HEADER_ICON_COLOR)
         if pixmap is not None:button.setIcon(QIcon(pixmap));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE))
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
