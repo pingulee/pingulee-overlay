@@ -20,6 +20,7 @@
 // ocr.cc
 napi_value OcrRegions(napi_env env, napi_callback_info info);
 napi_value CaptureScreen(napi_env env, napi_callback_info info);
+napi_value CaptureAsync(napi_env env, napi_callback_info info);
 napi_value OcrImage(napi_env env, napi_callback_info info);
 
 namespace {
@@ -204,6 +205,7 @@ napi_value Init(napi_env env, napi_value exports) {
       {"sendString", nullptr, SendString, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"ocrRegions", nullptr, OcrRegions, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"capture", nullptr, CaptureScreen, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"captureAsync", nullptr, CaptureAsync, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"ocrImage", nullptr, OcrImage, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);

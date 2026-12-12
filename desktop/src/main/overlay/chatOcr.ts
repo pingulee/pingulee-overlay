@@ -381,7 +381,7 @@ async function scanChat(rect: win32.GameRect): Promise<{ region: Region; lines: 
   const sy = Math.round(rect.height * 0.3)
   const sw = Math.round(rect.width * 0.55)
   const sh = Math.round(rect.height * 0.66)
-  const shot = api.capture(rect.x + sx, rect.y + sy, sw, sh, 1)
+  const shot = await api.captureAsync(rect.x + sx, rect.y + sy, sw, sh, 1)
   if (!shot) return null
   const results = await api.ocrImage(shot.data, shot.width, shot.height, langs())
   const stamped: Word[][] = []
@@ -517,14 +517,14 @@ async function readOnce(): Promise<void> {
   const w = Math.round(r.w * rect.width)
   const h = Math.round(r.h * rect.height)
   const captured = Date.now() / 1000
-  const base = api.capture(x, y, w, h, 1)
-  if (!base) return
+  // 화면 찍기는 작업 스레드에서 한다(메인 스레드가 멈추면 오버레이 마우스 훅 때문에 마우스가 끊긴다)
+  const big = await api.captureAsync(x, y, w, h, 2)
+  if (!big) return
   // 두 가지로 읽는다: 원래 색(작으면 3배로 키워서), 글자색만 남긴 것(2배)
-  const color = w < 900 ? api.capture(x, y, w, h, 3) : base
+  const color = w < 900 ? await api.captureAsync(x, y, w, h, 3) : big
   const variants: { reading: Img; source: Img }[] = []
   if (color) variants.push({ reading: color, source: color })
-  const big = upscale(base, 2)
-  variants.push({ reading: upscale(textForeground(base), 2), source: big })
+  variants.push({ reading: textForeground(big), source: big })
 
   for (const { reading, source } of variants) {
     const results = await api.ocrImage(reading.data, reading.width, reading.height, ['ko'])
@@ -566,7 +566,8 @@ async function loop(): Promise<void> {
 
 export function registerChatOcr(): void {
   if (process.platform !== 'win32') return
-  setInterval(() => void loop(), 500)
+  // 알림은 6초 안의 것만 받으므로 1초마다 읽어도 충분하다
+  setInterval(() => void loop(), 1000)
   ipcMain.handle('chat-ocr:state', () => (learning ? { state: 'learning', secondsLeft: 0, lines: 0 } : idleState()))
   ipcMain.handle('chat-ocr:learn', () => {
     if (learning) return

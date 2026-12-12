@@ -495,3 +495,58 @@ napi_value OcrImage(napi_env env, napi_callback_info info) {
   napi_queue_async_work(env, job->work);
   return promise;
 }
+
+// 화면 찍기를 작업 스레드에서 한다(메인 스레드가 멈추면 오버레이 마우스 훅 때문에 마우스가 끊긴다).
+//   captureAsync(x, y, w, h, scale) → Promise<{ width, height, data } | null>
+namespace {
+struct CaptureJob {
+  Region r;
+  int w = 0, h = 0;
+  std::vector<uint8_t> pixels;
+  bool ok = false;
+  napi_deferred deferred = nullptr;
+  napi_async_work work = nullptr;
+};
+void ExecuteCapture(napi_env, void* data) {
+  CaptureJob* job = static_cast<CaptureJob*>(data);
+  job->ok = Capture(job->r, job->w, job->h, job->pixels);
+}
+void CompleteCapture(napi_env env, napi_status, void* data) {
+  CaptureJob* job = static_cast<CaptureJob*>(data);
+  napi_value result;
+  if (!job->ok) {
+    napi_get_null(env, &result);
+  } else {
+    napi_create_object(env, &result);
+    napi_value buf;
+    void* dst = nullptr;
+    napi_create_buffer_copy(env, job->pixels.size(), job->pixels.data(), &dst, &buf);
+    SetNumber(env, result, "width", job->w);
+    SetNumber(env, result, "height", job->h);
+    napi_set_named_property(env, result, "data", buf);
+  }
+  napi_resolve_deferred(env, job->deferred, result);
+  napi_delete_async_work(env, job->work);
+  delete job;
+}
+}  // namespace
+
+napi_value CaptureAsync(napi_env env, napi_callback_info info) {
+  size_t argc = 5;
+  napi_value argv[5];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  double v[5] = {0, 0, 0, 0, 1};
+  for (size_t i = 0; i < argc && i < 5; i++) napi_get_value_double(env, argv[i], &v[i]);
+  CaptureJob* job = new CaptureJob();
+  job->r.x = static_cast<int>(v[0]);
+  job->r.y = static_cast<int>(v[1]);
+  job->r.w = static_cast<int>(v[2]);
+  job->r.h = static_cast<int>(v[3]);
+  job->r.scale = (std::max)(1, (std::min)(6, static_cast<int>(v[4])));
+  napi_value promise, name;
+  napi_create_promise(env, &job->deferred, &promise);
+  napi_create_string_utf8(env, "pinglee-capture", NAPI_AUTO_LENGTH, &name);
+  napi_create_async_work(env, nullptr, name, ExecuteCapture, CompleteCapture, job, &job->work);
+  napi_queue_async_work(env, job->work);
+  return promise;
+}
