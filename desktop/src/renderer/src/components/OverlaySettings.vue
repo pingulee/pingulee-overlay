@@ -37,7 +37,7 @@ async function resetPosition(): Promise<void> {
 </script>
 
 <template>
-  <div class="row">
+  <div class="row" :class="{ parent: spellOverlay }">
     <div class="label">
       <div class="title">{{ t('overlay.spellTitle') }}</div>
       <div class="desc">{{ t('overlay.spellDesc') }}</div>
@@ -45,12 +45,12 @@ async function resetPosition(): Promise<void> {
     <n-switch :value="spellOverlay" @update:value="setSpellOverlay" />
   </div>
 
-  <div class="row">
+  <div v-if="spellOverlay" class="row child">
     <div class="label">
       <div class="title">{{ t('overlay.ultimate') }}</div>
       <div class="desc">{{ t('overlay.ultimateDesc') }}</div>
     </div>
-    <n-switch :value="enemyUltimate" :disabled="!spellOverlay" @update:value="setUltimate" />
+    <n-switch :value="enemyUltimate" @update:value="setUltimate" />
   </div>
 
   <div class="row">

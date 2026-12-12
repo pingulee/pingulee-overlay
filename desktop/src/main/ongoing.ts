@@ -18,7 +18,13 @@ export interface TeamMember {
   puuid: string
   championId: number | null
   position: string | null
+  // 랭크 챔피언 선택에서 Riot 이 이름을 숨긴 플레이어. puuid 는 'hidden-칸번호' 자리표시.
+  // 숨긴 값을 풀지는 않는다(Riot 의 익명화 보호). 게임이 시작되면 이름이 공개돼 다시 조회된다.
+  hidden?: boolean
 }
+
+// 'jungle' → 'JUNGLE' (챔피언 선택은 소문자, 로비·게임은 대문자로 준다)
+const pos = (p: unknown): string | null => (typeof p === 'string' && p && p !== 'NONE' ? p.toUpperCase() : null)
 
 export interface OngoingTeams {
   stage: Stage
@@ -65,11 +71,12 @@ export async function teams(): Promise<OngoingTeams> {
     if (!cs) return { ...empty, myPuuid }
     const out: Record<string, TeamMember[]> = {}
     const add = (key: string, m: any) => {
-      if (!valid(m.puuid)) return
+      const hidden = !valid(m.puuid)
       ;(out[key] ??= []).push({
-        puuid: m.puuid,
+        puuid: hidden ? `hidden-${m.cellId}` : m.puuid,
         championId: m.championId || m.championPickIntent || null,
-        position: m.assignedPosition || null
+        position: pos(m.assignedPosition),
+        ...(hidden ? { hidden: true } : {})
       })
     }
     const all = [...(cs.myTeam || []), ...(cs.theirTeam || [])]
@@ -85,7 +92,7 @@ export async function teams(): Promise<OngoingTeams> {
     const toMember = (m: any): TeamMember => ({
       puuid: m.puuid,
       championId: m.championId || champ[m.puuid] || null,
-      position: m.selectedPosition && m.selectedPosition !== 'NONE' ? m.selectedPosition : null
+      position: pos(m.selectedPosition)
     })
     const one = (gd.teamOne || []).filter((m: any) => valid(m.puuid)).map(toMember)
     const two = (gd.teamTwo || []).filter((m: any) => valid(m.puuid)).map(toMember)
@@ -100,7 +107,7 @@ export async function teams(): Promise<OngoingTeams> {
     const lobbyQueue = queues[Number(lobby.gameConfig?.queueId ?? -1)] || null
     const members = lobby.members
       .filter((m: any) => valid(m.puuid))
-      .map((m: any) => ({ puuid: m.puuid, championId: null, position: m.firstPositionPreference || null }))
+      .map((m: any) => ({ puuid: m.puuid, championId: null, position: pos(m.firstPositionPreference) }))
     return { stage: 'lobby', queue: lobbyQueue, mapName: null, myPuuid, teams: { LOBBY: members } }
   }
   return { ...empty, myPuuid }

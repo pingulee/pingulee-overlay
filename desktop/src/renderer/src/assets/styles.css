@@ -70,3 +70,26 @@ body {
 .no-drag {
   -webkit-app-region: no-drag;
 }
+
+/* 설정 트리: 위 스위치가 켜졌을 때만 나오는 하위 항목 (.row.parent 다음의 .row.child) */
+.row.parent {
+  border-bottom: none !important;
+  padding-bottom: 6px !important;
+}
+.row.child {
+  position: relative;
+  padding-top: 10px !important;
+  padding-left: 30px !important;
+}
+.row.child::before {
+  /* ㄴ 모양 연결선: 위 항목에서 내려와 이 항목 제목 쪽으로 꺾인다 */
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 0;
+  width: 12px;
+  height: 22px;
+  border-left: 1.5px solid var(--shell-border);
+  border-bottom: 1.5px solid var(--shell-border);
+  border-bottom-left-radius: 6px;
+}

@@ -13,6 +13,7 @@ export interface TeamMember {
   puuid: string
   championId: number | null
   position: string | null
+  hidden?: boolean // 랭크 챔피언 선택에서 이름이 숨겨진 플레이어
 }
 
 export interface OngoingTeams {

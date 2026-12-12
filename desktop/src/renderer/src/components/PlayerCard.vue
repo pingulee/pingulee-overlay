@@ -19,6 +19,13 @@ const champIcon = ref<string | null>(null)
 const saved = ref<SavedPlayer | null>(null)
 
 async function load(force = false): Promise<void> {
+  // 이름이 숨겨진 플레이어는 조회할 수 없다: 게임이 시작되면 실제 PUUID 로 다시 그려진다.
+  if (props.member.hidden) {
+    info.value = null
+    saved.value = null
+    loading.value = false
+    return
+  }
   loading.value = true
   window.pinglee.players.saved(props.member.puuid).then((v) => (saved.value = v))
   info.value = await window.pinglee.ongoingPlayer(props.member.puuid, force)
@@ -27,6 +34,7 @@ async function load(force = false): Promise<void> {
 
 // 이름을 누르면 그 플레이어 탭을 연다.
 function openTab(): void {
+  if (props.member.hidden) return
   openPlayer(
     props.member.puuid,
     info.value ? { name: info.value.name, tag: info.value.tag, icon: info.value.icon } : undefined,
@@ -91,7 +99,7 @@ function date(sec: number): string {
 </script>
 
 <template>
-  <div class="card" :class="{ self }">
+  <div class="card" :class="{ self, hidden: member.hidden }">
     <div class="head">
       <div class="avatar">
         <img v-if="info?.icon" :src="info.icon" alt="" />
@@ -100,7 +108,7 @@ function date(sec: number): string {
       </div>
       <div class="who">
         <div class="name-line link" :title="info ? `${info.name}#${info.tag}` : ''" @click="openTab">
-          <span class="name">{{ info?.name || (loading ? '...' : '?') }}</span>
+          <span class="name">{{ member.hidden ? t('ongoing.hidden') : info?.name || (loading ? '...' : '?') }}</span>
           <span v-if="info?.tag" class="tag">#{{ info.tag }}</span>
         </div>
         <div class="ranks">
@@ -131,7 +139,8 @@ function date(sec: number): string {
     <div v-if="saved?.note" class="note" :title="saved.note">{{ saved.note }}</div>
 
     <div class="matches">
-      <div v-if="loading && !info" class="empty">{{ t('history.loading') }}</div>
+      <div v-if="member.hidden" class="empty">{{ t('ongoing.hiddenDesc') }}</div>
+      <div v-else-if="loading && !info" class="empty">{{ t('history.loading') }}</div>
       <div v-else-if="info && !info.matches.length" class="empty">{{ t('history.none') }}</div>
       <div v-for="m in info?.matches || []" :key="m.gameId" class="m" :class="m.result">
         <img v-if="m.championIcon" :src="m.championIcon" class="m-champ" alt="" />
@@ -156,6 +165,12 @@ function date(sec: number): string {
   background: var(--panel-bg);
   padding: 10px;
   min-height: 0;
+}
+.card.hidden .name-line {
+  cursor: default;
+}
+.card.hidden .name {
+  color: var(--muted);
 }
 .card.self {
   border-color: rgba(168, 85, 247, 0.55);

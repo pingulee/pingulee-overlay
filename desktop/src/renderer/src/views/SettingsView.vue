@@ -258,7 +258,7 @@ watch(autostart, (v) => {
       <!-- 클라이언트 설정: 나중에 채울 자리 (설치된 클라이언트 목록은 전적 탭 시작 화면에 있음) -->
       <template v-else-if="page === 'client'">
         <div class="group">{{ t('client.game') }}</div>
-        <div class="row">
+        <div class="row" :class="{ parent: terminateEnabled }">
           <div class="label">
             <div class="title">{{ t('client.terminate') }}</div>
             <div class="desc">{{ t('client.terminateDesc') }}</div>
@@ -266,7 +266,8 @@ watch(autostart, (v) => {
           <n-switch v-model:value="terminateEnabled" />
         </div>
 
-        <div class="row">
+        <!-- 켜져 있을 때만 하위 항목으로 단축키를 보여 준다 -->
+        <div v-if="terminateEnabled" class="row child">
           <div class="label">
             <div class="title">{{ t('client.shortcut') }}</div>
             <div class="desc">{{ t('client.shortcutDesc') }}</div>
