@@ -35,6 +35,7 @@ export interface LcuStatus {
     name: string
     tag: string
     level: number | null
+    xp: number | null // 다음 레벨까지 진행률 0~100
     region: string
     icon: string | null
     puuid: string
@@ -87,7 +88,8 @@ const api = {
   lcuStatus: (): Promise<LcuStatus> => ipcRenderer.invoke('lcu:status'),
   lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
     ipcRenderer.invoke('lcu:matches', begin, count),
-  lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value)
+  lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value),
+  setAutomation: (value: { autoAccept: boolean; acceptDelay: number }) => ipcRenderer.send('automation:set', value)
 }
 
 contextBridge.exposeInMainWorld('pinglee', api)

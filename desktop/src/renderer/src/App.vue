@@ -11,14 +11,22 @@ import LoginView from './views/LoginView.vue'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
 import { startPolling, status as lcuStatus } from './lcu'
+import './automation'
 
 const t = useT()
 const tab = ref<'history' | 'ongoing' | 'settings'>('history')
 const maximized = ref(false)
 
+const historyLabel = computed(() => {
+  const me = lcuStatus.value.connected ? lcuStatus.value.me : null
+  if (!me || !me.name) return t.value('nav.history')
+  return me.tag ? `${me.name}#${me.tag}` : me.name
+})
+
 // Akari 처럼 클라이언트에 연결되지 않으면 '진행 중인 게임' 탭을 비활성화한다.
 const tabs = computed(() => [
-  { key: 'history', label: t.value('nav.history'), disabled: false },
+  // 클라이언트에 로그인돼 있으면 '닉네임#태그', 아니면 '전적'
+  { key: 'history', label: historyLabel.value, disabled: false },
   { key: 'ongoing', label: t.value('nav.ongoing'), disabled: !lcuStatus.value.connected },
   { key: 'settings', label: t.value('nav.settings'), disabled: false }
 ])

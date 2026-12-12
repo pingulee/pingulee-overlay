@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { NSelect, NSwitch } from 'naive-ui'
+import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import ClientList from '../components/ClientList.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance } from '../lcu'
+import { autoAccept, acceptDelay } from '../automation'
 
 const props = defineProps<{
   lang: Lang
@@ -18,12 +19,13 @@ const emit = defineEmits<{
 }>()
 
 const t = useT()
-const page = ref<'account' | 'program' | 'client' | 'overlay'>('account')
+const page = ref<'account' | 'program' | 'client' | 'automation' | 'overlay'>('account')
 
 const navItems = computed(() => [
   { key: 'account', label: t.value('settings.account') },
   { key: 'program', label: t.value('settings.program') },
   { key: 'client', label: t.value('settings.client') },
+  { key: 'automation', label: t.value('settings.automation') },
   { key: 'overlay', label: t.value('settings.overlay') }
 ])
 
@@ -133,6 +135,33 @@ watch(autostart, (v) => {
 
       <template v-else-if="page === 'client'">
         <ClientList :intro="t('client.intro')" :none="t('client.none')" />
+      </template>
+
+      <template v-else-if="page === 'automation'">
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('auto.accept') }}</div>
+            <div class="desc">{{ t('auto.acceptDesc') }}</div>
+          </div>
+          <n-switch v-model:value="autoAccept" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('auto.delay') }}</div>
+            <div class="desc">{{ t('auto.delayDesc') }}</div>
+          </div>
+          <n-input-number
+            v-model:value="acceptDelay"
+            class="control small"
+            :min="0"
+            :max="10"
+            :step="1"
+            :disabled="!autoAccept"
+          >
+            <template #suffix>{{ t('unit.sec') }}</template>
+          </n-input-number>
+        </div>
       </template>
 
       <template v-else>
@@ -246,5 +275,8 @@ watch(autostart, (v) => {
 }
 .signout:hover {
   background: #d0102f;
+}
+.control.small {
+  width: 120px;
 }
 </style>

@@ -91,14 +91,14 @@ async function ensureLock(): Promise<Lock | null> {
   return lock
 }
 
-function rawGet(lock: Lock, endpoint: string): Promise<{ status: number; body: Buffer }> {
+function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status: number; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       {
         host: '127.0.0.1',
         port: lock.port,
         path: endpoint,
-        method: 'GET',
+        method,
         agent,
         timeout: 4000,
         headers: {
@@ -128,6 +128,19 @@ export async function get<T = unknown>(endpoint: string): Promise<T | null> {
   } catch {
     cached = null
     return null
+  }
+}
+
+/** 본문 없는 POST. 성공(2xx)이면 true. */
+export async function post(endpoint: string): Promise<boolean> {
+  if (disconnected) return false
+  const lock = await ensureLock()
+  if (!lock) return false
+  try {
+    const res = await rawGet(lock, endpoint, 'POST')
+    return res.status >= 200 && res.status < 300
+  } catch {
+    return false
   }
 }
 
@@ -299,6 +312,7 @@ export interface LcuStatus {
     name: string
     tag: string
     level: number | null
+    xp: number | null // 다음 레벨까지 진행률 0~100
     region: string
     icon: string | null
     puuid: string
@@ -323,6 +337,12 @@ export async function status(): Promise<LcuStatus> {
       name: String(me.gameName || me.displayName || ''),
       tag: String(me.tagLine || ''),
       level: (me.summonerLevel as number) ?? null,
+      xp:
+        typeof me.percentCompleteForNextLevel === 'number'
+          ? (me.percentCompleteForNextLevel as number)
+          : me.xpUntilNextLevel
+            ? ((me.xpSinceLastLevel as number) || 0) / (me.xpUntilNextLevel as number) * 100
+            : null,
       region: String(regionLocale?.region || ''),
       icon: await profileIcon(me.profileIconId as number),
       puuid

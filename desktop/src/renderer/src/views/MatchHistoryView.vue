@@ -36,8 +36,9 @@ watch(
 )
 
 function kda(m: MatchRow): string {
-  const d = m.deaths || 1
-  return (((m.kills + m.assists) / d).toFixed(1) + ' : 1').replace(' ', '')
+  // 죽지 않았으면 Perfect, 아니면 '2.50:1' 처럼
+  if (m.deaths === 0) return m.kills + m.assists > 0 ? 'Perfect' : '0.00:1'
+  return ((m.kills + m.assists) / m.deaths).toFixed(2) + ':1'
 }
 
 function duration(sec: number): string {
@@ -98,7 +99,7 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
 
         <div class="kda">
           <div class="score">
-            <b>{{ m.kills }}</b> / <b class="d">{{ m.deaths }}</b> / <b>{{ m.assists }}</b>
+            <b>{{ m.kills }}</b> / <b :class="{ d: m.deaths > 0 }">{{ m.deaths }}</b> / <b>{{ m.assists }}</b>
           </div>
           <div class="ratio">{{ kda(m) }} · CS {{ m.cs }}</div>
         </div>
@@ -106,7 +107,7 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
         <div class="items">
           <template v-for="(it, i) in m.itemIcons" :key="i">
             <img v-if="it" :src="it" class="item" alt="" />
-            <span v-else class="item empty" />
+            <span v-else class="item blank" />
           </template>
         </div>
       </div>
@@ -236,7 +237,7 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
   border-radius: 4px;
 }
 .meta {
-  width: 140px;
+  width: 190px;
   flex: 0 0 auto;
 }
 .result-line {
@@ -247,6 +248,8 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
 .result {
   font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .match.win .result {
   color: #60a5fa;
@@ -255,6 +258,7 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
   color: #f87171;
 }
 .queue {
+  min-width: 0;
   font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
@@ -283,15 +287,17 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
 }
 .items {
   display: flex;
+  align-items: center;
   gap: 3px;
   flex: 0 0 auto;
 }
 .item {
-  width: 24px;
-  height: 24px;
+  display: block;
+  width: 26px;
+  height: 26px;
   border-radius: 5px;
 }
-.item.empty {
+.item.blank {
   background: var(--row-hover);
 }
 </style>

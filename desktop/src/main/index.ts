@@ -4,6 +4,7 @@ import { spawn, execFile } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
 import { loadProfile, login, signOut, avatarDataUrl, type DiscordProfile } from './discord'
 import * as lcu from './lcu'
+import * as automation from './automation'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -245,6 +246,7 @@ app.on('before-quit', () => {
 // ---- LCU(롤 클라이언트) IPC ----
 ipcMain.handle('lcu:status', () => lcu.status())
 ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHistory(begin, count))
+ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
 app.whenReady().then(() => {
