@@ -144,7 +144,6 @@ class OverlaySettingsDialog(QDialog):
         side.addSpacing(40)
         selected=QPushButton('Overlay');selected.setObjectName('selectedSection');side.addWidget(selected)
         side.addStretch(1)
-        note=QLabel('Changes are saved automatically');note.setObjectName('settingsNote');note.setWordWrap(True);side.addWidget(note)
         layout.addWidget(sidebar)
         right=QWidget();body=QVBoxLayout(right);body.setContentsMargins(0,0,0,0);body.setSpacing(0)
         header=QWidget();header.setFixedHeight(66);top=QHBoxLayout(header);top.setContentsMargins(28,12,20,12)

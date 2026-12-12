@@ -335,10 +335,6 @@ class SettingsPanel(QWidget):
             side.addWidget(button)
             self.nav_buttons[key] = button
         side.addStretch(1)
-        note = QLabel(tr('Changes are saved automatically'))
-        note.setObjectName('navNote')
-        note.setWordWrap(True)
-        side.addWidget(note)
         layout.addWidget(nav)
 
         right = QWidget()
