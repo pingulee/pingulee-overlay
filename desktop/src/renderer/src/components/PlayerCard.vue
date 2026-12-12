@@ -9,7 +9,8 @@ import { status } from '../lcu'
 import { openPlayer } from '../players'
 import { dateTime } from '../format'
 
-const props = defineProps<{ member: TeamMember; self: boolean }>()
+// reloadKey: 현재 큐·단계. 모드가 바뀌면(같은 사람이라도) 그 모드 전적으로 다시 불러온다(아카리처럼 로딩 후 바뀜).
+const props = defineProps<{ member: TeamMember; self: boolean; reloadKey?: string }>()
 const t = useT()
 
 const info = ref<PlayerInfo | null>(null)
@@ -28,6 +29,7 @@ async function load(force = false): Promise<void> {
     return
   }
   loading.value = true
+  info.value = null // 모드가 바뀌어 다시 부를 때 로딩을 보이게(아카리처럼)
   window.pinglee.players.saved(props.member.puuid).then((v) => (saved.value = v))
   info.value = await window.pinglee.ongoingPlayer(props.member.puuid, force)
   loading.value = false
@@ -47,7 +49,7 @@ const metTitle = computed(() => {
   return e.length ? t.value('pl.met.last', { t: dateTime(e[0].at) }) : ''
 })
 
-watch(() => props.member.puuid, () => void load(), { immediate: true })
+watch([() => props.member.puuid, () => props.reloadKey], () => void load(), { immediate: true })
 watch(
   () => props.member.championId,
   async (id) => {
