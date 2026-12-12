@@ -45,6 +45,7 @@ app
     await pause()
     await click('설정')
     await click('자동화')
+    fs.writeFileSync(path.join(output, '자동화설정.png'), (await win.webContents.capturePage()).toPNG())
     await click('도구')
     fs.writeFileSync(path.join(output, '도구.png'), (await win.webContents.capturePage()).toPNG())
     await click('진행 중')

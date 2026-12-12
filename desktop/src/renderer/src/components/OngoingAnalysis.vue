@@ -29,8 +29,8 @@ async function analyze(): Promise<void> {
     <summary>함께 플레이한 기록·챔피언 숙련도</summary>
     <div class="settings">
       <label
-        >같은 팀 경기 기준 <n-input-number style="width: 90px" v-model:value="threshold" :min="1" :max="20" /></label
-      ><label>최근 경기 수 <n-input-number style="width: 90px" v-model:value="count" :min="5" :max="100" /></label
+        >같은 팀 경기 기준 <n-input-number button-placement="both" style="width: 90px" v-model:value="threshold" :min="1" :max="20" /></label
+      ><label>최근 경기 수 <n-input-number button-placement="both" style="width: 90px" v-model:value="count" :min="5" :max="100" /></label
       ><button :disabled="busy" @click="analyze">{{ busy ? '분석 중' : '분석하기' }}</button>
     </div>
     <template v-if="data"

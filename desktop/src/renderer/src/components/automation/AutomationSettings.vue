@@ -57,7 +57,7 @@ const honorOptions = computed(() =>
         <div class="title">{{ t('auto.delay') }}</div>
         <div class="desc">{{ t('auto.delayDesc') }}</div>
       </div>
-      <n-input-number v-model:value="auto.acceptDelay" class="control small" :min="0" :max="10" :step="1" :disabled="!auto.autoAccept">
+      <n-input-number button-placement="both" v-model:value="auto.acceptDelay" class="control small" :min="0" :max="10" :step="1" :disabled="!auto.autoAccept">
         <template #suffix>{{ t('unit.sec') }}</template>
       </n-input-number>
     </div>

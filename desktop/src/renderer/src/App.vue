@@ -113,16 +113,16 @@ onMounted(async () => {
           <PlayerTabsBar class="no-drag" />
           <div class="spacer" />
           <RespawnTimer v-if="respawnEnabled" class="no-drag" />
+          <button class="account no-drag" :title="profile?.name || ''" @click="openAccount">
+            <img v-if="avatar" :src="avatar" class="account-avatar" alt="" />
+            <span v-else class="account-avatar account-fallback" />
+            <span class="account-name">{{ profile?.name }}</span>
+          </button>
           <button class="notes-btn no-drag" :title="t('notes.title')" @click="notesOpen = true">
             <svg viewBox="0 0 24 24" width="19" height="19">
               <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
               <path d="M14 3v5h5M9 13h6M9 17h6M9 9h1" />
             </svg>
-          </button>
-          <button class="account no-drag" :title="profile?.name || ''" @click="openAccount">
-            <img v-if="avatar" :src="avatar" class="account-avatar" alt="" />
-            <span v-else class="account-avatar account-fallback" />
-            <span class="account-name">{{ profile?.name }}</span>
           </button>
           <TitleControls class="no-drag" />
         </header>
