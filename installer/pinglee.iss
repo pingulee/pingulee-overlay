@@ -14,7 +14,10 @@ AppPublisherURL=https://github.com/pingulee/pingulee-overlay
 AppSupportURL=https://github.com/pingulee/pingulee-overlay/issues
 DefaultDirName={autopf}\pinglee
 DefaultGroupName=pinglee
+; 기본 경로는 있지만 사용자가 설치 위치를 바꿀 수 있게 항상 경로 선택 페이지를 보여준다.
+DisableDirPage=no
 DisableProgramGroupPage=yes
+AllowNoIcons=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
