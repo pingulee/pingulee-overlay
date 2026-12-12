@@ -4,6 +4,7 @@ import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import { settingsPage } from '../navigation'
 import OverlaySettings from '../components/OverlaySettings.vue'
+import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance, status } from '../lcu'
 import AutomationSettings from '../components/automation/AutomationSettings.vue'
@@ -298,6 +299,8 @@ watch(autostart, (v) => {
             {{ t('client.adjust') }}
           </button>
         </div>
+        <!-- UX 다시 시작·끄기·띄우기, 클라이언트 종료 (Akari toolkit 이식) -->
+        <ClientUxSettings />
       </template>
 
       <!-- 자동화: 게임 흐름·자동 픽밴·챔피언 자동 설정·기타 (components/automation) -->

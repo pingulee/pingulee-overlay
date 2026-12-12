@@ -8,6 +8,7 @@ import * as automation from './automation'
 import * as updater from './updater'
 import * as ongoing from './ongoing'
 import * as clientTools from './clientTools'
+import { registerToolkit } from './toolkit'
 import { loadWindowState, trackWindowState } from './windowState'
 import { startOverlay, stopOverlay } from './overlay'
 import appIcon from '../../resources/icon.png?asset'
@@ -353,6 +354,8 @@ ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fi
 ipcMain.on('automation:set', (_e, value: Partial<automation.AutomationSettings>) => automation.configure(value))
 automation.init()
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
+// 도구 탭 (Akari toolkit 이식)
+registerToolkit()
 
 // 중복 실행 막기 (Python 판 single_instance.py): 이미 켜져 있으면 새로 뜨지 않고 기존 창을 보여 준다.
 const gotLock = app.requestSingleInstanceLock()

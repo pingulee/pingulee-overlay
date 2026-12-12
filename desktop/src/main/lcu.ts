@@ -144,21 +144,19 @@ export async function post(endpoint: string): Promise<boolean> {
   }
 }
 
+export interface LcuResponse<T = unknown> {
+  ok: boolean
+  status: number // 0 이면 연결 안 됨
+  data: T | null
+  message: string // 실패했을 때 응답 본문의 message (없으면 상태 코드)
+}
+
 /**
- * 본문(JSON)을 실을 수 있는 요청. 메서드는 GET/POST/PUT/PATCH/DELETE.
+ * 메서드와 JSON 본문을 받는 범용 호출 (자동화·도구 탭에서 POST·PUT·PATCH·DELETE 등에 쓴다).
  * 실패하면 ok=false 와 응답 본문의 message 를 돌려준다.
  */
-export async function request<T = unknown>(
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  endpoint: string,
-  body?: unknown
-): Promise<{ ok: boolean; status: number; data: T | null; message: string }> {
-  const fail = (message: string): { ok: false; status: number; data: null; message: string } => ({
-    ok: false,
-    status: 0,
-    data: null,
-    message
-  })
+export async function request<T = unknown>(method: string, endpoint: string, body?: unknown): Promise<LcuResponse<T>> {
+  const fail = (message: string): LcuResponse<T> => ({ ok: false, status: 0, data: null, message })
   if (disconnected) return fail('disconnected')
   const lock = await ensureLock()
   if (!lock) return fail('not-connected')
@@ -172,7 +170,7 @@ export async function request<T = unknown>(
           path: endpoint,
           method,
           agent,
-          timeout: 6000,
+          timeout: 15000,
           headers: {
             Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64'),
             Accept: 'application/json',

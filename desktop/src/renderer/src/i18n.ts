@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { AUTOMATION_TEXT } from './automationText'
+import { toolkitKo, toolkitEn, toolkitZh } from './i18nToolkit'
 
 export type Lang = 'ko' | 'en' | 'zh'
 
@@ -434,8 +435,12 @@ const zh: Dict = {
   'rank.flex': '灵活'
 }
 
-const tables: Record<Lang, Dict> = { ko, en, zh }
-// 설정 > 자동화 화면 문구는 automationText.ts 에 따로 둔다
+// 도구 탭 문구는 i18nToolkit.ts, 설정 > 자동화 화면 문구는 automationText.ts 에 따로 둔다.
+const tables: Record<Lang, Dict> = {
+  ko: { ...ko, ...toolkitKo },
+  en: { ...en, ...toolkitEn },
+  zh: { ...zh, ...toolkitZh }
+}
 for (const l of ['ko', 'en', 'zh'] as Lang[]) Object.assign(tables[l], AUTOMATION_TEXT[l])
 
 export const LANGUAGES: { code: Lang; label: string }[] = [
