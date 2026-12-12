@@ -7,6 +7,36 @@ export interface ClientEntry {
   icon?: string | null
 }
 
+export interface TeamMember {
+  puuid: string
+  championId: number | null
+  position: string | null
+}
+
+export interface OngoingTeams {
+  stage: 'unavailable' | 'lobby' | 'champ-select' | 'in-game'
+  queue: string | null
+  mapName: string | null
+  myPuuid: string | null
+  teams: Record<string, TeamMember[]>
+}
+
+export interface PlayerInfo {
+  puuid: string
+  name: string
+  tag: string
+  level: number | null
+  icon: string | null
+  privacy: boolean
+  solo: RankEntry | null
+  flex: RankEntry | null
+  matches: MatchRow[]
+  winRate: number | null
+  wins: number
+  losses: number
+  kda: number | null
+}
+
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error' | 'dev'
   current: string
@@ -102,6 +132,10 @@ const api = {
   lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
     ipcRenderer.invoke('lcu:matches', begin, count),
   lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value),
+  ongoingTeams: (): Promise<OngoingTeams> => ipcRenderer.invoke('ongoing:teams'),
+  ongoingPlayer: (puuid: string, force = false): Promise<PlayerInfo | null> =>
+    ipcRenderer.invoke('ongoing:player', puuid, force),
+  championIcon: (id: number): Promise<string | null> => ipcRenderer.invoke('ongoing:champion-icon', id),
   updateCheck: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
   updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
   setAutoUpdate: (value: boolean) => ipcRenderer.send('update:set-auto', value),

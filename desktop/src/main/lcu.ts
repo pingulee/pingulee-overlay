@@ -203,12 +203,12 @@ function hash(s: string): string {
   return createHash('sha1').update(s).digest('hex').slice(0, 20)
 }
 
-async function championIcon(id: number | undefined): Promise<string | null> {
+export async function championIcon(id: number | undefined): Promise<string | null> {
   if (typeof id !== 'number' || id < -1 || id > 100000) return null
   return assetDataUrl(`/lol-game-data/assets/v1/champion-icons/${id}.png`, 'champ-' + id)
 }
 
-async function profileIcon(id: number | undefined): Promise<string | null> {
+export async function profileIcon(id: number | undefined): Promise<string | null> {
   if (typeof id !== 'number') return null
   return assetDataUrl(`/lol-game-data/assets/v1/profile-icons/${id}.jpg`, 'pi-' + id)
 }
@@ -257,7 +257,7 @@ async function loadDataMaps(): Promise<DataMaps> {
 
 // ---- 큐 이름 표 ----
 let queueNames: Record<number, string> | null = null
-async function loadQueues(): Promise<Record<number, string>> {
+export async function loadQueues(): Promise<Record<number, string>> {
   if (queueNames) return queueNames
   const value = await get<Record<string, unknown>[]>('/lol-game-queues/v1/queues')
   const map: Record<number, string> = {}
@@ -277,7 +277,7 @@ export interface RankEntry {
   losses: number
 }
 
-function rankedEntry(stats: unknown, queue: string): RankEntry | null {
+export function rankedEntry(stats: unknown, queue: string): RankEntry | null {
   const queueMap = (stats as { queueMap?: Record<string, Record<string, unknown>> })?.queueMap
   const entry = queueMap?.[queue]
   if (!entry) return null
@@ -370,7 +370,7 @@ export interface MatchRow {
   cs: number
 }
 
-async function parseMatch(game: Record<string, any>, puuid: string, queues: Record<number, string>): Promise<MatchRow | null> {
+export async function parseMatch(game: Record<string, any>, puuid: string, queues: Record<number, string>): Promise<MatchRow | null> {
   const participants = game.participants || []
   const identities = game.participantIdentities || []
   const pid = identities.find((i: any) => (i.player || {}).puuid === puuid)?.participantId

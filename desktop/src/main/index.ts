@@ -6,6 +6,7 @@ import { loadProfile, login, signOut, avatarDataUrl, checkAccess, openInvite, ty
 import * as lcu from './lcu'
 import * as automation from './automation'
 import * as updater from './updater'
+import * as ongoing from './ongoing'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -320,6 +321,11 @@ app.on('before-quit', () => {
 // ---- LCU(롤 클라이언트) IPC ----
 ipcMain.handle('lcu:status', () => lcu.status())
 ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHistory(begin, count))
+// ---- 진행 중인 게임 IPC ----
+ipcMain.handle('ongoing:teams', () => ongoing.teams())
+ipcMain.handle('ongoing:player', (_e, puuid: string, force?: boolean) => ongoing.player(puuid, force))
+ipcMain.handle('ongoing:champion-icon', (_e, id: number) => ongoing.championIcon(id))
+
 // ---- 자동 업데이트 IPC ----
 ipcMain.handle('update:check', () => updater.check())
 ipcMain.handle('update:status', () => ({ ...updater.getStatus(), newer: updater.newerAvailable() }))
