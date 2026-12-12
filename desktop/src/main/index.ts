@@ -8,6 +8,7 @@ import * as automation from './automation'
 import * as updater from './updater'
 import * as ongoing from './ongoing'
 import * as clientTools from './clientTools'
+import { loadWindowState, trackWindowState } from './windowState'
 import { startOverlay, stopOverlay } from './overlay'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
@@ -21,9 +22,12 @@ let isQuitting = false
 let trayLabels = { open: '열기', quit: '종료' }
 
 function createWindow(): void {
+  const saved = loadWindowState({ width: 1120, height: 760, minWidth: 900, minHeight: 600 })
   mainWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
+    x: saved.x,
+    y: saved.y,
+    width: saved.width,
+    height: saved.height,
     minWidth: 900,
     minHeight: 600,
     show: false,
@@ -40,7 +44,11 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => mainWindow?.show())
+  trackWindowState(mainWindow)
+  mainWindow.on('ready-to-show', () => {
+    if (saved.maximized) mainWindow?.maximize()
+    mainWindow?.show()
+  })
 
   // 닫기 버튼: 트레이로 최소화 설정이 켜져 있으면 숨기기만.
   mainWindow.on('close', (e) => {
@@ -345,7 +353,16 @@ ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fi
 ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
+// 중복 실행 막기 (Python 판 single_instance.py): 이미 켜져 있으면 새로 뜨지 않고 기존 창을 보여 준다.
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => showWindow())
+}
+
 app.whenReady().then(async () => {
+  if (!gotLock) return
   createTray()
   // 저장된 로그인이 있고 핑구리 서버 멤버로 확인될 때만 앱 창을 연다.
   const access = await checkAccess(loadProfile())
