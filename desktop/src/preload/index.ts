@@ -136,6 +136,12 @@ const api = {
   ongoingPlayer: (puuid: string, force = false): Promise<PlayerInfo | null> =>
     ipcRenderer.invoke('ongoing:player', puuid, force),
   championIcon: (id: number): Promise<string | null> => ipcRenderer.invoke('ongoing:champion-icon', id),
+  setTerminateShortcut: (v: { enabled: boolean; shortcut: string | null }): Promise<boolean> =>
+    ipcRenderer.invoke('client:terminate-set', v),
+  getSettingsLock: (): Promise<boolean | null> => ipcRenderer.invoke('client:lock-get'),
+  setSettingsLock: (locked: boolean): Promise<boolean | null> => ipcRenderer.invoke('client:lock-set', locked),
+  fixClientWindow: (w: number, h: number): Promise<'ok' | 'not-connected' | 'no-window' | 'error'> =>
+    ipcRenderer.invoke('client:fix-window', w, h),
   updateCheck: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
   updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
   setAutoUpdate: (value: boolean) => ipcRenderer.send('update:set-auto', value),

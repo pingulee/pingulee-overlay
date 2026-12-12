@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage, globalShortcut } from 'electron'
 import { join, normalize } from 'path'
 import { spawn, execFile } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
@@ -7,6 +7,7 @@ import * as lcu from './lcu'
 import * as automation from './automation'
 import * as updater from './updater'
 import * as ongoing from './ongoing'
+import * as clientTools from './clientTools'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -332,6 +333,10 @@ ipcMain.handle('update:status', () => ({ ...updater.getStatus(), newer: updater.
 ipcMain.on('update:set-auto', (_e, value: boolean) => updater.setAuto(Boolean(value)))
 ipcMain.on('update:download', () => void updater.download())
 ipcMain.on('update:install', () => updater.installNow())
+ipcMain.handle('client:terminate-set', (_e, v: clientTools.TerminateSettings) => clientTools.configureTerminate(v))
+ipcMain.handle('client:lock-get', () => clientTools.getSettingsLock())
+ipcMain.handle('client:lock-set', (_e, locked: boolean) => clientTools.setSettingsLock(locked))
+ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fixWindow(w, h))
 ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
@@ -342,6 +347,8 @@ app.whenReady().then(async () => {
   if (access === 'ok') createWindow()
   else createLoginWindow()
 })
+
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

@@ -4,9 +4,17 @@ import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import { settingsPage } from '../navigation'
 import { profile, avatar, logout } from '../auth'
-import { performance } from '../lcu'
+import { performance, status } from '../lcu'
 import { autoAccept, acceptDelay } from '../automation'
 import { autoUpdate, updateStatus, checkNow } from '../updates'
+import {
+  terminateEnabled,
+  terminateShortcut,
+  shortcutFailed,
+  windowWidth,
+  windowHeight,
+  toAccelerator
+} from '../clientTools'
 
 const props = defineProps<{
   lang: Lang
@@ -74,6 +82,52 @@ const updateButton = computed(() => {
   if (s === 'available') return t.value('update.download')
   return t.value('update.check')
 })
+
+// ---- 클라이언트 ----
+const recording = ref(false)
+function startRecording(): void {
+  recording.value = true
+  const onKey = (e: KeyboardEvent): void => {
+    e.preventDefault()
+    if (e.code === 'Escape') return stop()
+    const acc = toAccelerator(e)
+    if (!acc) return // 조합키만 눌렀으면 계속 기다린다
+    terminateShortcut.value = acc
+    stop()
+  }
+  const stop = (): void => {
+    recording.value = false
+    window.removeEventListener('keydown', onKey, true)
+  }
+  window.addEventListener('keydown', onKey, true)
+}
+
+const settingsLock = ref<boolean | null>(null)
+const lockBusy = ref(false)
+async function refreshLock(): Promise<void> {
+  settingsLock.value = await window.pinglee.getSettingsLock()
+}
+async function toggleLock(v: boolean): Promise<void> {
+  lockBusy.value = true
+  settingsLock.value = await window.pinglee.setSettingsLock(v)
+  lockBusy.value = false
+}
+watch(
+  [() => page.value, () => status.value.connected],
+  ([p]) => {
+    if (p === 'client') void refreshLock()
+  },
+  { immediate: true }
+)
+
+const fixResult = ref('')
+const fixBusy = ref(false)
+async function fixWindow(): Promise<void> {
+  fixBusy.value = true
+  const r = await window.pinglee.fixClientWindow(windowWidth.value, windowHeight.value)
+  fixResult.value = r === 'ok' ? '' : t.value('client.fix.' + r)
+  fixBusy.value = false
+}
 
 const autostart = ref(localStorage.getItem('pinglee.autostart') === 'true')
 const tray = ref(localStorage.getItem('pinglee.tray') !== 'false')
@@ -185,7 +239,65 @@ watch(autostart, (v) => {
       </template>
 
       <!-- 클라이언트 설정: 나중에 채울 자리 (설치된 클라이언트 목록은 전적 탭 시작 화면에 있음) -->
-      <template v-else-if="page === 'client'" />
+      <template v-else-if="page === 'client'">
+        <div class="group">{{ t('client.game') }}</div>
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.terminate') }}</div>
+            <div class="desc">{{ t('client.terminateDesc') }}</div>
+          </div>
+          <n-switch v-model:value="terminateEnabled" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.shortcut') }}</div>
+            <div class="desc">{{ t('client.shortcutDesc') }}</div>
+            <div v-if="shortcutFailed && terminateEnabled && terminateShortcut" class="desc warn">
+              {{ t('client.shortcutFailed') }}
+            </div>
+          </div>
+          <span v-if="terminateShortcut && !recording" class="kbd">{{ terminateShortcut }}</span>
+          <button class="action-btn" :class="{ on: recording }" @click="startRecording">
+            {{ recording ? t('client.recording') : t('client.select') }}
+          </button>
+          <button class="link-btn" :disabled="!terminateShortcut" @click="terminateShortcut = null">
+            {{ t('client.unset') }}
+          </button>
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.lock') }}</div>
+            <div class="desc">{{ t('client.lockDesc') }}</div>
+            <div v-if="settingsLock === null" class="desc warn">{{ t('client.needClient') }}</div>
+          </div>
+          <n-switch
+            :value="!!settingsLock"
+            :disabled="settingsLock === null"
+            :loading="lockBusy"
+            @update:value="toggleLock"
+          />
+        </div>
+
+        <div class="group">{{ t('client.ux') }}</div>
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.fixWindow') }}</div>
+            <div class="desc">{{ t('client.fixWindowDesc') }}</div>
+            <div v-if="fixResult" class="desc warn">{{ fixResult }}</div>
+          </div>
+          <n-input-number v-model:value="windowWidth" class="control size" :min="800" :max="7680" :show-button="false">
+            <template #prefix>W</template>
+          </n-input-number>
+          <n-input-number v-model:value="windowHeight" class="control size" :min="450" :max="4320" :show-button="false">
+            <template #prefix>H</template>
+          </n-input-number>
+          <button class="action-btn" :disabled="fixBusy || !status.connected" @click="fixWindow">
+            {{ t('client.adjust') }}
+          </button>
+        </div>
+      </template>
 
       <template v-else-if="page === 'automation'">
         <div class="row">
@@ -333,6 +445,50 @@ watch(autostart, (v) => {
 }
 .control.small {
   width: 120px;
+}
+.group {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 26px 0 2px;
+}
+.group:first-child {
+  margin-top: 4px;
+}
+.warn {
+  color: #f59e0b;
+}
+.kbd {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--shell-border);
+  background: var(--row-hover);
+  white-space: nowrap;
+}
+.action-btn.on {
+  border-color: #a855f7;
+  color: #d8b4fe;
+}
+.control.size {
+  width: 96px;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px;
+}
+.link-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+.link-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .action-btn {
   flex: 0 0 auto;
