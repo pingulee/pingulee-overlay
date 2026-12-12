@@ -25,12 +25,12 @@ a = Analysis(
 a.binaries = [entry for entry in a.binaries if not entry[0].lower().startswith(('icuuc', 'icudt'))]
 pyz = PYZ(a.pure)
 
+# 한 파일로 묶지 않고 폴더로 만든다 (설치 프로그램이 Program Files에 넣음, 켤 때 풀기 과정이 없어 빠름).
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name='pinglee',
     debug=False,
     bootloader_ignore_signals=False,
@@ -47,3 +47,4 @@ exe = EXE(
     icon=['assets/pingulee.ico'],
     manifest='app.manifest',
 )
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=True, upx_exclude=[], name='pinglee')

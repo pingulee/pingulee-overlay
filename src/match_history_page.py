@@ -179,18 +179,12 @@ class StartupPane(QWidget):
     """클라이언트에 연결되지 않았을 때: 큰 펭귄 로고, pingulee, 버전, 설치된 Riot 클라이언트 (누르면 롤 실행)."""
     def __init__(self):
         super().__init__()
-        from paths import resource_root
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        logo = QLabel()
-        logo.setAlignment(Qt.AlignCenter)
-        image = QPixmap(str(resource_root() / 'assets/pingulee.png'))
-        if not image.isNull():
-            image = image.scaled(240, 240, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            image.setDevicePixelRatio(2)
-            logo.setPixmap(image)
-        column.addWidget(logo)
+        from aura_logo import AuraLogo
+        logo = AuraLogo(120)  # 보라색 불꽃 오오라 뒤의 핑구리
+        column.addWidget(logo, 0, Qt.AlignHCenter)
         column.addSpacing(14)
         name = QLabel('pingulee')
         name.setAlignment(Qt.AlignCenter)

@@ -8,6 +8,15 @@ if not getattr(sys, 'frozen', False):
     sys.path.insert(0, str(_here / 'src'))
 from network_policy import install
 install()
+
+
+def data_folder():
+    """기록을 남길 곳. Program Files의 exe 옆은 쓰기가 막혀 있으므로 %LOCALAPPDATA%\\pinglee 를 쓴다."""
+    import os
+    folder = pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'pinglee'
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
 try:
     if '--ocr-check' in sys.argv:
         import json
@@ -43,11 +52,11 @@ try:
         status = {'worker':result,'languages': [x.language_tag for x in OcrEngine.available_recognizer_languages],
                   'korean': OcrEngine.try_create_from_language(Language('ko')) is not None,
                   'chinese': any(x.language_tag.lower().startswith('zh') for x in OcrEngine.available_recognizer_languages)}
-        (pathlib.Path(sys.executable).parent/'ocr_check.json').write_text(json.dumps(status),encoding='utf-8')
+        (data_folder()/'ocr_check.json').write_text(json.dumps(status),encoding='utf-8')
         raise SystemExit(0)
     import main
     raise SystemExit(main.main())
 except Exception:
-    log = pathlib.Path(sys.executable).parent / 'overlay_error.log'
+    log = data_folder() / 'overlay_error.log'
     log.write_text(traceback.format_exc(), encoding='utf-8')
     raise

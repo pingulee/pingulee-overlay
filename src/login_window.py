@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from i18n import tr
@@ -30,7 +30,6 @@ class LoginWindow(QDialog):
 
     def __init__(self):
         super().__init__()
-        from paths import resource_root
         self.setWindowTitle('pinglee')
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -57,19 +56,12 @@ class LoginWindow(QDialog):
         close.clicked.connect(self.reject)
         top.addWidget(close)
         column.addLayout(top)
-        column.addSpacing(18)
+        column.addSpacing(0)
         inner = QVBoxLayout()
         inner.setContentsMargins(16, 0, 16, 0)
         inner.setSpacing(0)
-        logo = QLabel()
-        logo.setAlignment(Qt.AlignCenter)
-        image = QPixmap(str(resource_root() / 'assets/pingulee.png'))
-        if not image.isNull():
-            image = image.scaled(220, 220, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            image.setDevicePixelRatio(2)
-            logo.setPixmap(image)
-        inner.addWidget(logo)
-        inner.addSpacing(12)
+        from aura_logo import AuraLogo
+        inner.addWidget(AuraLogo(104), 0, Qt.AlignHCenter)
         title = QLabel('pingulee')
         title.setObjectName('loginTitle')
         title.setAlignment(Qt.AlignCenter)

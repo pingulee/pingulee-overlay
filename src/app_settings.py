@@ -82,6 +82,12 @@ def autostart_registered():
 
 def apply_before_app():
     """QApplication을 만들기 전에 적용해야 하는 설정 (하드웨어 가속)."""
+    # 설치 위치가 바뀌었을 수 있으니 자동 시작 경로를 지금 exe로 다시 적는다.
+    if get('autostart') or autostart_registered():
+        try:
+            apply_autostart(True)
+        except OSError:
+            pass
     if not get('hardware_acceleration'):
         from PySide6.QtCore import QCoreApplication, Qt
         os.environ['QT_OPENGL'] = 'software'
