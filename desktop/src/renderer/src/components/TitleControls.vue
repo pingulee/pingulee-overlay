@@ -1,4 +1,5 @@
 <script setup lang="ts">
+withDefaults(defineProps<{ maximizable?: boolean }>(), { maximizable: true })
 const api = window.pinglee
 </script>
 
@@ -7,7 +8,7 @@ const api = window.pinglee
     <button class="ctrl" title="Minimize" @click="api.minimize()">
       <svg width="11" height="11" viewBox="0 0 11 11"><line x1="1" y1="6" x2="10" y2="6" /></svg>
     </button>
-    <button class="ctrl" title="Maximize" @click="api.toggleMaximize()">
+    <button v-if="maximizable" class="ctrl" title="Maximize" @click="api.toggleMaximize()">
       <svg width="11" height="11" viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8" rx="1.5" /></svg>
     </button>
     <button class="ctrl close" title="Close" @click="api.close()">

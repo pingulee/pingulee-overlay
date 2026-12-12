@@ -9,6 +9,8 @@ import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
 let mainWindow: BrowserWindow | null = null
+// 로그인 창: 로그인·핑구리 서버 가입이 확인되기 전까지는 이 창만 띄운다.
+let loginWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let minimizeToTray = true
 let isQuitting = false
@@ -54,18 +56,74 @@ function createWindow(): void {
   mainWindow.on('maximize', sendMax)
   mainWindow.on('unmaximize', sendMax)
 
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  loadRenderer(mainWindow)
+}
+
+function loadRenderer(win: BrowserWindow, hash = ''): void {
   if (process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    win.loadURL(process.env['ELECTRON_RENDERER_URL'] + (hash ? '#' + hash : ''))
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    win.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
   }
 }
 
+function createLoginWindow(): void {
+  if (loginWindow) return showWindow()
+  loginWindow = new BrowserWindow({
+    width: 440,
+    height: 600,
+    resizable: false,
+    maximizable: false,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    autoHideMenuBar: true,
+    icon: appIcon,
+    title: 'pinglee',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false
+    }
+  })
+  loginWindow.on('ready-to-show', () => loginWindow?.show())
+  // 로그인 창을 닫으면(앱 창이 없으면) 앱을 끝낸다.
+  loginWindow.on('closed', () => {
+    loginWindow = null
+    if (!mainWindow) {
+      isQuitting = true
+      app.quit()
+    }
+  })
+  loadRenderer(loginWindow, 'login')
+}
+
+/** 로그인·서버 가입이 확인됐을 때: 로그인 창을 닫고 앱 창을 연다. */
+function openApp(): void {
+  if (!mainWindow) createWindow()
+  const win = loginWindow
+  loginWindow = null
+  win?.destroy()
+}
+
+/** 로그아웃: 앱 창을 바로 닫고 로그인 창만 띄운다. */
+function backToLogin(): void {
+  createLoginWindow()
+  const win = mainWindow
+  mainWindow = null
+  win?.destroy()
+}
+
 function showWindow(): void {
-  if (!mainWindow) return
-  if (mainWindow.isMinimized()) mainWindow.restore()
-  mainWindow.show()
-  mainWindow.focus()
+  const win = mainWindow || loginWindow
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
 }
 
 function updateTrayMenu(): void {
@@ -95,14 +153,17 @@ function createTray(): void {
 }
 
 // ---- 창 조작 IPC (헤더의 최소화·최대화·닫기 버튼) ----
-ipcMain.on('window:minimize', () => mainWindow?.minimize())
-ipcMain.on('window:toggle-maximize', () => {
-  if (!mainWindow) return
-  if (mainWindow.isMaximized()) mainWindow.unmaximize()
-  else mainWindow.maximize()
+// 보낸 창(앱 창 또는 로그인 창)에 적용한다.
+const senderWindow = (e: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => BrowserWindow.fromWebContents(e.sender)
+ipcMain.on('window:minimize', (e) => senderWindow(e)?.minimize())
+ipcMain.on('window:toggle-maximize', (e) => {
+  const win = senderWindow(e)
+  if (!win || !win.isMaximizable()) return
+  if (win.isMaximized()) win.unmaximize()
+  else win.maximize()
 })
-ipcMain.on('window:close', () => mainWindow?.close())
-ipcMain.handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false)
+ipcMain.on('window:close', (e) => senderWindow(e)?.close())
+ipcMain.handle('window:is-maximized', (e) => senderWindow(e)?.isMaximized() ?? false)
 
 // ---- 설치된 롤 클라이언트 찾기 (중국 TCLS/WeGame, Riot) ----
 // 레지스트리 값을 UTF-8 로 읽는다. reg.exe 는 시스템 코드페이지(GBK 등)로 내보내
@@ -216,15 +277,22 @@ ipcMain.handle('discord:profile', async () => {
   const profile = loadProfile()
   return { ...withAvatar(profile), access: await checkAccess(profile) }
 })
-ipcMain.handle('discord:check', () => checkAccess(loadProfile()))
+ipcMain.handle('discord:check', async () => {
+  const access = await checkAccess(loadProfile())
+  if (access === 'ok') setTimeout(openApp, 300)
+  return access
+})
 ipcMain.on('discord:invite', () => openInvite())
 ipcMain.handle('discord:login', async (_e, doneText: string) => {
   const result = await login(doneText || 'Signed in. You can close this tab and return to pinglee.')
+  // 서버 멤버로 확인되면 로그인 창을 닫고 앱 창으로 넘어간다.
+  if (result.profile && result.access === 'ok') setTimeout(openApp, 300)
   if (result.profile) return { ...withAvatar(result.profile), access: result.access }
   return { error: result.error }
 })
 ipcMain.handle('discord:logout', () => {
   signOut()
+  setTimeout(backToLogin, 0)
   return true
 })
 
@@ -254,12 +322,12 @@ ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHis
 ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
-app.whenReady().then(() => {
-  createWindow()
+app.whenReady().then(async () => {
   createTray()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
+  // 저장된 로그인이 있고 핑구리 서버 멤버로 확인될 때만 앱 창을 연다.
+  const access = await checkAccess(loadProfile())
+  if (access === 'ok') createWindow()
+  else createLoginWindow()
 })
 
 app.on('window-all-closed', () => {

@@ -7,9 +7,8 @@ import TitleControls from './components/TitleControls.vue'
 import SettingsView from './views/SettingsView.vue'
 import OngoingView from './views/OngoingView.vue'
 import MatchHistoryView from './views/MatchHistoryView.vue'
-import LoginView from './views/LoginView.vue'
 import logoUrl from './assets/img/pingulee.png'
-import { profile, avatar, ready, refresh, access } from './auth'
+import { profile, avatar, ready, refresh } from './auth'
 import { startPolling, status as lcuStatus } from './lcu'
 import './automation'
 
@@ -66,11 +65,9 @@ onMounted(async () => {
   <n-config-provider :theme="naiveTheme" :theme-overrides="themeOverrides">
     <div class="shell" :class="{ maximized }">
       <!-- 로그인 전: 로그인 화면 -->
-      <!-- 로그인 안 함, 토큰 만료, 핑구리 서버 미가입이면 로그인/안내 화면 -->
-      <LoginView v-if="ready && (!profile || access !== 'ok')" />
-
+      
       <!-- 로그인 후: 본 화면 -->
-      <template v-else-if="ready">
+      <template v-if="ready">
         <!-- 헤더 -->
         <header class="header titlebar">
           <div class="brand no-drag">

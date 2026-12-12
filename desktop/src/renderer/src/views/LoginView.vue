@@ -50,7 +50,7 @@ async function otherAccount(): Promise<void> {
   <div class="login-shell">
     <header class="login-bar titlebar">
       <div class="spacer" />
-      <TitleControls class="no-drag" />
+      <TitleControls class="no-drag" :maximizable="false" />
     </header>
 
     <div class="login-body">
