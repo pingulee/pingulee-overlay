@@ -3,7 +3,7 @@
  * Python 판 main.py(OverlayApp), data_source.py, minimal_ui.py, minimap_dock.py, game_focus.py,
  * mouse_passthrough.py, capture_exclusion.py 가 하던 일을 메인 프로세스에서 한다.
  */
-import { BrowserWindow, ipcMain, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'path'
 import { fetchAllGameData, parse, SpellLoadouts, type LcaSnapshot } from './livedata'
 import { TimerEngine, rAvailable, ultIcon } from './timer'
@@ -261,10 +261,29 @@ function send(channel: string, value: unknown): void {
   }
 }
 
-function applyCaptureProtection(): void {
-  // Windows 10 2004 이상은 WDA_EXCLUDEFROMCAPTURE 로 녹화·방송에서 아예 빠진다.
-  if (win && !win.isDestroyed()) win.setContentProtection(prefs.capture_protection)
+const OVERLAY_TITLE = 'pinglee overlay'
+
+// 스트리머 모드(capture_protection): 오버레이뿐 아니라 핑구리의 모든 창을 녹화·방송에서 숨기고,
+// 오버레이가 아닌 창(메인·로그인)은 작업 표시줄에서도 뺀다. 트레이 아이콘으로 열 수 있다.
+// Windows 10 2004 이상은 WDA_EXCLUDEFROMCAPTURE 로 녹화·방송에서 아예 빠진다.
+function applyStreamerMode(target: BrowserWindow): void {
+  if (target.isDestroyed()) return
+  const on = prefs.capture_protection
+  target.setContentProtection(on)
+  // 오버레이는 늘 작업 표시줄에 안 나온다. 만들어지는 중에는 win 이 아직 비어 있어 제목으로 가린다.
+  if (target !== win && target.getTitle() !== OVERLAY_TITLE) target.setSkipTaskbar(on)
 }
+
+function applyCaptureProtection(): void {
+  for (const target of BrowserWindow.getAllWindows()) applyStreamerMode(target)
+}
+
+// 나중에 만들어지는 창(메인 창 다시 열기, 로그인 창)에도 적용한다.
+// 화면에 뜨기 전에 건 캡처 차단은 풀려 버리므로, 창이 보일 때마다 다시 건다.
+app.on('browser-window-created', (_e, created) => {
+  applyStreamerMode(created)
+  created.on('show', () => applyStreamerMode(created))
+})
 
 function createOverlayWindow(): BrowserWindow {
   const overlay = new BrowserWindow({
@@ -283,7 +302,7 @@ function createOverlayWindow(): BrowserWindow {
     skipTaskbar: true,
     focusable: false,
     alwaysOnTop: true,
-    title: 'pinglee overlay',
+    title: OVERLAY_TITLE,
     webPreferences: {
       preload: join(__dirname, '../preload/overlay.js'),
       sandbox: false,
