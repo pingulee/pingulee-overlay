@@ -277,7 +277,7 @@ class CardGrid(QWidget):
 
 class SettingsPanel(QWidget):
     """창 내용 위를 어둡게 덮고 가운데에 고정 패널을 띄운다."""
-    PAGES = ('account', 'app', 'overlay')
+    PAGES = ('account', 'app', 'client', 'overlay')
 
     def __init__(self, window, host):
         super().__init__(host)
@@ -291,7 +291,7 @@ class SettingsPanel(QWidget):
         self.panel = QFrame(self)
         self.panel.setObjectName('settingsPanel')
         from round_paint import round_widget
-        round_widget(self.panel, '#16181d', '#2a2d35', 12, strip=(240, '#121419'))
+        round_widget(self.panel, '#16181d', '#2a2d35', 12, strip=(240, '#121419'), mask=True)
         self.panel.setStyleSheet(STYLE)
         holder = QVBoxLayout(self.panel)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -370,7 +370,7 @@ class SettingsPanel(QWidget):
         self.nav_buttons = {'account': self.account_card()}
         side.addWidget(self.nav_buttons['account'])
         side.addSpacing(12)
-        for key, label, icon in (('app', tr('App Settings'), 'penguin'), ('overlay', tr('Overlay'), 'layer_20_filled')):
+        for key, label, icon in (('app', tr('App Settings'), 'penguin'), ('client', tr('Client Settings'), 'plug_disconnected_20_filled'), ('overlay', tr('Overlay'), 'layer_20_filled')):
             button = QPushButton('  ' + label)
             button.setObjectName('navItem')
             button.setCheckable(True)
@@ -419,6 +419,7 @@ class SettingsPanel(QWidget):
         self.stack = QStackedWidget()
         self.stack.addWidget(self.account_page())
         self.stack.addWidget(self.app_page())
+        self.stack.addWidget(self.client_page())
         self.stack.addWidget(self.overlay_page())
         body.addWidget(self.stack, 1)
         layout.addWidget(right, 1)
@@ -429,7 +430,7 @@ class SettingsPanel(QWidget):
         self.stack.setCurrentIndex(self.PAGES.index(key))
         for name, button in self.nav_buttons.items():
             button.setChecked(name == key)
-        self.title.setText({'account': tr('Account'), 'app': tr('App Settings')}.get(key, tr('Overlay')))
+        self.title.setText({'account': tr('Account'), 'app': tr('App Settings'), 'client': tr('Client Settings')}.get(key, tr('Overlay')))
 
     def scroll_page(self, content):
         scroll = QScrollArea()
@@ -686,6 +687,31 @@ class SettingsPanel(QWidget):
         chrome = getattr(self.window, '_chrome', None)
         if chrome is not None and hasattr(chrome, 'refresh_account'):
             chrome.refresh_account()
+
+    def client_page(self):
+        from match_history_page import StartupPane
+        import client_install
+        host = QWidget()
+        outer = QVBoxLayout(host)
+        outer.setContentsMargins(24, 20, 24, 24)
+        outer.setSpacing(10)
+        intro = QLabel(tr('Installed League clients. Click one to launch it.'))
+        intro.setStyleSheet('color:rgba(255,255,255,0.6);font-size:13px;background:transparent;')
+        intro.setWordWrap(True)
+        outer.addWidget(intro)
+        outer.addSpacing(6)
+        clients = client_install.installed_clients()
+        if clients:
+            builder = StartupPane.__new__(StartupPane)  # client_row만 쓰기 위한 가벼운 인스턴스
+            for kind, title, path in clients:
+                row = builder.client_row(title, path, kind)
+                outer.addWidget(row, 0, Qt.AlignLeft)
+        else:
+            hint = QLabel(tr('No League client found.'))
+            hint.setStyleSheet('color:rgba(255,255,255,0.5);font-size:13px;background:transparent;')
+            outer.addWidget(hint)
+        outer.addStretch(1)
+        return self.scroll_page(host)
 
     def overlay_page(self):
         from overlay_settings_ui import CARDS, OverlayCard

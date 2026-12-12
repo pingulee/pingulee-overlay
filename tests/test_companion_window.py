@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as directory:
  combo=dialog.controls['language'];combo.choose([c for c,_ in app_settings.LANGUAGES].index('ko'));app.processEvents();app.processEvents()
  assert app_settings.get('language')=='ko'
  assert w._chrome.preferences.text().strip()=='설정',w._chrome.preferences.text()
- assert w.settings_panel.title.text()=='앱 설정',w.settings_panel.title.text()
+ assert w.settings_panel.title.text()=='프로그램 설정',w.settings_panel.title.text()
  w.grab().save(str(root/'build/app-settings-preview.png'))
  # 닫기 버튼만으로 닫힌다.
  w.settings_panel.close_button.click();app.processEvents();assert w.settings_panel.isHidden()

@@ -123,7 +123,7 @@ def symbol(name):
     painter.end();return QIcon(image)
 
 
-FONT_FAMILY='"Pretendard Variable","Inter","Malgun Gothic"'
+FONT_FAMILY='"Pretendard","Malgun Gothic"'
 
 
 def load_fonts():
@@ -131,7 +131,7 @@ def load_fonts():
     import os,pathlib
     from PySide6.QtGui import QFontDatabase
     from overlay_settings_ui import resource_root
-    for path in (resource_root()/'assets/fonts/Pretendard.ttf',resource_root()/'assets/fonts/Inter.ttf',resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
+    for path in (resource_root()/'assets/fonts/Pretendard-Regular.ttf',resource_root()/'assets/fonts/Pretendard-SemiBold.ttf',resource_root()/'assets/fonts/Pretendard-Bold.ttf',resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
         if path.is_file():QFontDatabase.addApplicationFont(str(path))
 
 
@@ -274,24 +274,53 @@ class HoverTipFilter(QObject):
 ACCENT='#8b5cf6'
 
 
+class _BorderOverlay(QWidget):
+    """창 테두리만 그리는 투명 덮개. 자식 위젯들 위에 올라가 모서리의 둥근 테두리가 가려지지 않게 한다."""
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents,True)
+        self.setAttribute(Qt.WA_NoSystemBackground,True)
+        self.setAttribute(Qt.WA_TranslucentBackground,True)
+
+    def paintEvent(self,event):
+        if self.window().isMaximized():return
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
+        rect=QRectF(self.rect()).adjusted(1,1,-1,-1)
+        path=QPainterPath();path.addRoundedRect(rect,ShellFrame.RADIUS,ShellFrame.RADIUS)
+        painter.setPen(QPen(QColor(255,255,255,40),2));painter.drawPath(path);painter.end()
+
+
 class ShellFrame(QFrame):
-    """창 바탕과 둥근 테두리를 안티앨리어싱으로 그린다 (스타일시트 테두리는 모서리가 울퉁불퉁하다)."""
+    """창 바탕을 칠하고, 둥근 모양으로 창을 잘라낸다(마스크). 테두리는 자식들 위의 덮개가 그린다."""
     RADIUS=12
+
+    def __init__(self,*args):
+        super().__init__(*args)
+        self._border=_BorderOverlay(self)
+
+    def _apply_mask(self):
+        from PySide6.QtGui import QRegion,QPainterPath as _PP
+        from PySide6.QtCore import QRectF as _RF
+        if self.window().isMaximized():
+            self.clearMask()
+        else:
+            path=_PP();path.addRoundedRect(_RF(self.rect()),self.RADIUS,self.RADIUS)
+            self.setMask(QRegion(path.toFillPolygon().toPolygon()))
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self._border.setGeometry(self.rect());self._border.raise_()
+        self._apply_mask()
 
     def paintEvent(self,event):
         painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
-        rect=QRectF(self.rect()).adjusted(1,1,-1,-1)  # 2px 선의 가운데
-        maximized=self.window().isMaximized()
-        radius=0 if maximized else self.RADIUS
-        path=QPainterPath();path.addRoundedRect(rect,radius,radius)
-        painter.fillPath(path,QColor('#141416'))
-        # 위쪽 머리글 바탕도 같은 둥근 경로 안에서 칠한다 (스타일시트로 칠하면 모서리가 깨짐).
+        rect=QRectF(self.rect())
+        painter.fillRect(rect,QColor('#141416'))
+        # 위쪽 머리글 바탕
         header=getattr(self,'header',None)
         if header is not None and header.isVisible():
-            band=QPainterPath();band.addRect(QRectF(0,0,self.width(),header.geometry().bottom()+1))
-            painter.fillPath(path.intersected(band),QColor('#101012'))
-        # Blitz·Akari처럼 굵고 반투명한 테두리 (밝은 회색 16%)
-        painter.setPen(QPen(QColor(255,255,255,40),2));painter.drawPath(path);painter.end()
+            painter.fillRect(QRectF(0,0,self.width(),header.geometry().bottom()+1),QColor('#101012'))
+        painter.end()
 
 
 def disable_native_corners(window):

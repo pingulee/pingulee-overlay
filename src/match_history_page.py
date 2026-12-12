@@ -248,7 +248,22 @@ class StartupPane(QWidget):
             label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
             text.addWidget(label)
         line.addLayout(text, 1)
+        # Akari처럼 오른쪽 끝에 > 화살표 (마우스를 올렸을 때 또렷해진다)
+        from companion_chrome import tinted_icon
+        chevron = QLabel()
+        arrow = tinted_icon('chevron_down_16_regular', 16, '#8a8c93')
+        if arrow is not None:
+            from PySide6.QtGui import QTransform
+            chevron.setPixmap(arrow.transformed(QTransform().rotate(-90), Qt.SmoothTransformation))
+        chevron.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        chevron.setObjectName('clientChevron')
+        chevron.setStyleSheet('background:transparent;')
+        chevron.hide()
+        row.setProperty('chevron', chevron)
+        line.addWidget(chevron)
         row.clicked.connect(lambda: client_install.launch_client(kind, path))
+        row.enterEvent = lambda event, c=chevron: c.show()
+        row.leaveEvent = lambda event, c=chevron: c.hide()
         return row
 
 

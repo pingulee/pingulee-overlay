@@ -28,7 +28,7 @@ class RoundPainter(QObject):
     """위젯의 Paint 이벤트 앞에서 둥근 배경·테두리를 그린다. strip=(너비, 색)은 왼쪽 띠(설정 메뉴 바탕)."""
 
     def __init__(self, widget, background, border=None, radius=12, border_width=1.0, top_only=False, strip=None,
-                 active_property=None, active_border=None):
+                 active_property=None, active_border=None, mask=False):
         super().__init__(widget)
         self.background = QColor(background) if background else None
         self.border = QColor(border) if border else None
@@ -38,9 +38,17 @@ class RoundPainter(QObject):
         self.strip = (strip[0], QColor(strip[1])) if strip else None
         self.active_property = active_property
         self.active_border = QColor(active_border) if active_border else None
+        self.mask = mask
         widget.installEventFilter(self)
 
+    def _apply_mask(self, widget):
+        from PySide6.QtGui import QRegion
+        path = rounded_path(QRectF(widget.rect()), self.radius, self.top_only)
+        widget.setMask(QRegion(path.toFillPolygon().toPolygon()))
+
     def eventFilter(self, watched, event):
+        if self.mask and event.type() == QEvent.Resize:
+            self._apply_mask(watched)
         if event.type() == QEvent.Paint:
             painter = QPainter(watched)
             painter.setRenderHint(QPainter.Antialiasing)

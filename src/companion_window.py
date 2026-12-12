@@ -497,7 +497,7 @@ class CompanionWindow(QMainWindow):
         root=__import__('paths').resource_root()
         self.setWindowIcon(QIcon(str(root/'assets/pingulee.ico')))
         self.setStyleSheet('''
-          QMainWindow,QWidget {background:#141416;color:#dddddf;font-family:"Pretendard Variable","Inter","Malgun Gothic";font-size:11px;}
+          QMainWindow,QWidget {background:#141416;color:#dddddf;font-family:"Pretendard","Malgun Gothic";font-size:11px;}
           QFrame#sidebar {background:#101012;border-right:1px solid #232327;}
           QLabel {background:transparent;}
           QLabel#brand {font-size:18px;font-weight:700;color:#eeeeef;}

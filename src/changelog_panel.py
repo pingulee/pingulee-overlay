@@ -121,7 +121,7 @@ class ChangelogPanel(QWidget):
         self.panel = QFrame(self)
         self.panel.setObjectName('changelogPanel')
         from round_paint import round_widget
-        round_widget(self.panel, '#16171b', '#26272d', 14)
+        round_widget(self.panel, '#16171b', '#26272d', 14, mask=True)
         self.panel.setStyleSheet(STYLE)
         outer = QVBoxLayout(self.panel)
         outer.setContentsMargins(22, 18, 14, 18)
