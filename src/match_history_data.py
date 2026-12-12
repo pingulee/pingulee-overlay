@@ -202,6 +202,6 @@ def load_history(client, game_data, begin=0, count=20, lp_history=None):
             matches.append(attach_icons(client, game_data, row))
     matches.sort(key=lambda m: m['created'], reverse=True)
     return dict(connected=True, puuid=puuid, name=me.get('gameName') or me.get('displayName') or '', tag=me.get('tagLine') or '',
-                level=me.get('summonerLevel'), icon=profile_icon_file(client, me.get('profileIconId')),
+                level=me.get('summonerLevel'), xp=me.get('percentCompleteForNextLevel'), icon=profile_icon_file(client, me.get('profileIconId')),
                 solo=solo, flex=flex, solo_points=solo_points, matches=matches, begin=begin, count=count,
                 more=len(games or []) >= count)

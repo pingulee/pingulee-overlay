@@ -87,6 +87,8 @@ KO = {
     'Voice alerts': '음성 알림',
     # 전적 페이지
     'Match History': '전적',
+    'Patch notes': '패치 노트',
+    'Level': '레벨',
     'Account - Settings': '계정 - 설정',
     'Sign in': '로그인',
     'View details': '상세 보기',
@@ -222,6 +224,8 @@ ZH = {
     'Show allies': '显示友方',
     'Voice alerts': '语音提醒',
     'Match History': '战绩',
+    'Patch notes': '更新日志',
+    'Level': '等级',
     'Account - Settings': '账户 - 设置',
     'Sign in': '登录',
     'View details': '查看详情',

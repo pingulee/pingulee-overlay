@@ -71,15 +71,15 @@ def symbol(name):
     painter.end();return QIcon(image)
 
 
-FONT_FAMILY='"Segoe UI","Malgun Gothic"'
+FONT_FAMILY='"Inter","Malgun Gothic"'
 
 
 def load_fonts():
-    """League Akari와 같은 글꼴: 본문은 Windows 기본(Segoe UI·맑은 고딕), 로고 글자는 Comfortaa."""
+    """Blitz와 같은 글꼴: 영문·숫자는 Inter, 한글은 맑은 고딕, 로고 글자는 Comfortaa."""
     import os,pathlib
     from PySide6.QtGui import QFontDatabase
     from overlay_settings_ui import resource_root
-    for path in (resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
+    for path in (resource_root()/'assets/fonts/Inter.ttf',resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
         if path.is_file():QFontDatabase.addApplicationFont(str(path))
 
 
@@ -220,14 +220,65 @@ class HoverTipFilter(QObject):
         return False
 
 
-class NavTab(QPushButton):
-    """Blitz 위쪽 가로 메뉴 한 칸. 지금 보는 페이지는 흰 글씨와 아래 주황 줄."""
-    def __init__(self,callback):
-        super().__init__();self.setObjectName('topTab');self.setCursor(Qt.PointingHandCursor);self.setProperty('active',False)
-        self.clicked.connect(callback)
+ACCENT='#8b5cf6'
+
+
+class ShellFrame(QFrame):
+    """창 바탕과 둥근 테두리를 안티앨리어싱으로 그린다 (스타일시트 테두리는 모서리가 울퉁불퉁하다)."""
+    RADIUS=12
+
+    def paintEvent(self,event):
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
+        rect=QRectF(self.rect()).adjusted(.5,.5,-.5,-.5)
+        maximized=self.window().isMaximized()
+        radius=0 if maximized else self.RADIUS
+        path=QPainterPath();path.addRoundedRect(rect,radius,radius)
+        painter.fillPath(path,QColor('#141416'))
+        painter.setPen(QPen(QColor('#34353b'),1));painter.drawPath(path);painter.end()
+
+
+def disable_native_corners(window):
+    """Windows 11이 프레임 없는 창에 따로 그리는 둥근 모서리·테두리를 끈다 (우리 테두리와 겹쳐 이상하게 보임)."""
+    import sys
+    if sys.platform!='win32':return
+    try:
+        import ctypes
+        hwnd=int(window.winId());dwm=ctypes.windll.dwmapi
+        value=ctypes.c_int(1)  # DWMWCP_DONOTROUND
+        dwm.DwmSetWindowAttribute(hwnd,33,ctypes.byref(value),ctypes.sizeof(value))
+        color=ctypes.c_uint(0xFFFFFFFE)  # DWMWA_COLOR_NONE
+        dwm.DwmSetWindowAttribute(hwnd,34,ctypes.byref(color),ctypes.sizeof(color))
+    except Exception:
+        pass
+
+
+class GlowTab(QPushButton):
+    """가로 탭 한 칸. 지금 보는 탭은 흰 글씨, 아래 보라 줄, 줄에서 위로 퍼지는 보라 빛."""
+    def __init__(self,text='',object_name='topTab',inset=0):
+        super().__init__(text);self.setObjectName(object_name);self.setCursor(Qt.PointingHandCursor);self.setProperty('active',False)
+        self.inset=inset  # 스타일시트 오른쪽 여백(줄·빛을 글자 폭에만 그리기 위해)
 
     def set_active(self,active):
-        self.setProperty('active',bool(active));self.style().unpolish(self);self.style().polish(self)
+        self.setProperty('active',bool(active));self.style().unpolish(self);self.style().polish(self);self.update()
+
+    def paintEvent(self,event):
+        super().paintEvent(event)
+        if not self.property('active'):return
+        from PySide6.QtGui import QRadialGradient
+        width=self.width()-self.inset;height=self.height()
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
+        glow=QRadialGradient(width/2,height,max(width*0.6,height*0.9))
+        color=QColor(ACCENT);color.setAlpha(110);glow.setColorAt(0,color)
+        color.setAlpha(35);glow.setColorAt(.55,color)
+        color.setAlpha(0);glow.setColorAt(1,color)
+        painter.fillRect(QRectF(0,0,width,height),glow)
+        painter.fillRect(QRectF(0,height-2,width,2),QColor(ACCENT));painter.end()
+
+
+class NavTab(GlowTab):
+    """Blitz 위쪽 가로 메뉴 한 칸."""
+    def __init__(self,callback):
+        super().__init__();self.clicked.connect(callback)
 
 
 class WindowChrome(QObject):
@@ -239,7 +290,7 @@ class WindowChrome(QObject):
         window.setWindowFlags(Qt.Window|Qt.FramelessWindowHint)
         window.setAttribute(Qt.WA_TranslucentBackground,True)
         central=window.takeCentralWidget()
-        shell=QFrame();shell.setObjectName('appShell')
+        shell=ShellFrame();shell.setObjectName('appShell')
         wrapper=QVBoxLayout(shell);wrapper.setContentsMargins(1,1,1,1);wrapper.setSpacing(0)
         self.header=self.build_header();wrapper.addWidget(self.header)
         line=QFrame();line.setObjectName('headerLine');wrapper.addWidget(line)
@@ -251,8 +302,8 @@ class WindowChrome(QObject):
         # 진행 중인 게임 제목(지도 그림 + 모드 이름)은 본문 맨 위 한 줄로 둔다.
         self.titlebar=TitleBar(window,self.controls_holder);content.layout().insertWidget(0,self.titlebar)
         window.setStyleSheet(window.styleSheet()+'''
-          QFrame#appShell {background:#141416;border:2px solid #3b3c42;border-radius:14px;}
-          QWidget#topHeader {background:#101012;border-top-left-radius:12px;border-top-right-radius:12px;}
+          QFrame#appShell {background:transparent;border:0;}
+          QWidget#topHeader {background:#101012;border-top-left-radius:11px;border-top-right-radius:11px;}
           QWidget#topHeader QWidget {background:transparent;}
           QFrame#headerLine {background:#232327;max-height:1px;min-height:1px;border:0;}
           QLabel#windowCaption {font-size:14px;font-weight:700;color:#ffffff;}
@@ -261,11 +312,14 @@ class WindowChrome(QObject):
           QPushButton#windowControl,QPushButton#closeControl {padding:0;background:transparent;border:0;border-radius:0;text-align:center;}
           QPushButton#windowControl:hover {background:#2e2f36;}
           QPushButton#closeControl:hover {background:#c42b1c;border-top-right-radius:12px;}
+          QPushButton#accountChip {background:transparent;border:0;border-radius:16px;padding:0;text-align:left;}
+          QPushButton#accountChip:hover {background:rgba(255,255,255,0.08);}
+          QLabel#accountChipName {background:transparent;color:#e6e6ea;font-size:13px;font-weight:500;}
           QPushButton#headerIcon {padding:0;background:transparent;border:0;border-radius:6px;text-align:center;}
           QPushButton#headerIcon:hover {background:#26272d;}
-          QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 2px;margin:0 12px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:600;text-align:center;min-height:40px;max-height:40px;}
+          QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 14px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;text-align:center;min-height:40px;max-height:40px;}
           QPushButton#topTab:hover {color:#ffffff;background:transparent;}
-          QPushButton#topTab[active="true"] {color:#ffffff;border-bottom:2px solid #f5a524;}
+          QPushButton#topTab[active="true"] {color:#ffffff;}
           QWidget#profileRow {background:transparent;border-radius:6px;}
           QWidget#profileRow:hover {background:#1d1e23;}
           QLabel#accountName {font-size:13px;color:#ffffff;}
@@ -299,7 +353,17 @@ class WindowChrome(QObject):
             version=''
         self.version=QLabel(version);self.version.setObjectName('versionText');top.addWidget(self.version)
         top.addStretch(1)
+        self.account_chip=QPushButton();self.account_chip.setObjectName('accountChip');self.account_chip.setCursor(Qt.PointingHandCursor)
+        self.account_chip.setFixedHeight(32);self.account_chip.clicked.connect(lambda:self.window.open_settings('account'))
+        chip=QHBoxLayout(self.account_chip);chip.setContentsMargins(4,0,10,0);chip.setSpacing(8)
+        self.account_avatar=QLabel();self.account_avatar.setFixedSize(24,24);self.account_avatar.setAttribute(Qt.WA_TransparentForMouseEvents,True)
+        self.account_label=QLabel();self.account_label.setObjectName('accountChipName');self.account_label.setAttribute(Qt.WA_TransparentForMouseEvents,True)
+        chip.addWidget(self.account_avatar);chip.addWidget(self.account_label);top.addWidget(self.account_chip)
+        if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
+        self.account_chip.installEventFilter(self.hover_tips)
+        top.addSpacing(4)
         self.github_button=self.header_button('github',self.open_github);top.addWidget(self.github_button)
+        self.notes_button=self.header_button('document_text_20_regular',self.open_patch_notes);top.addWidget(self.notes_button)
         top.addSpacing(8)
         self.controls_holder=QWidget();self.controls_holder.setFixedSize(46*3,40);top.addWidget(self.controls_holder)
         rows.addWidget(first)
@@ -327,6 +391,30 @@ class WindowChrome(QObject):
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
         button.installEventFilter(self.hover_tips)
         button.clicked.connect(callback);return button
+
+    def refresh_account(self):
+        """Discord에 로그인했으면 아바타와 이름, 아니면 펭귄과 '로그인'."""
+        import discord_auth
+        from overlay_settings_ui import resource_root
+        profile=discord_auth.load_profile()
+        path=(profile or {}).get('avatar') or str(resource_root()/'assets/pingulee.png')
+        source=QPixmap(path);size=24;ratio=2
+        canvas=QPixmap(size*ratio,size*ratio);canvas.fill(Qt.transparent);canvas.setDevicePixelRatio(ratio)
+        painter=QPainter(canvas);painter.setRenderHint(QPainter.Antialiasing);painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        clip=QPainterPath();clip.addEllipse(QRectF(0,0,size,size));painter.fillPath(clip,QColor('#2a2d35'));painter.setClipPath(clip)
+        if not source.isNull():
+            inset=0 if profile and profile.get('avatar') else 3
+            painter.drawPixmap(QRectF(inset,inset,size-2*inset,size-2*inset),source,QRectF(source.rect()))
+        painter.end();self.account_avatar.setPixmap(canvas)
+        self.account_label.setText(profile['name'] if profile else tr('Sign in'))
+        self.account_label.adjustSize()
+        self.account_chip.setFixedWidth(4+24+8+self.account_label.sizeHint().width()+12)
+        self.account_chip.setProperty('hoverTip',tr('Account - Settings') if profile else tr('Sign in with Discord'))
+
+    def open_patch_notes(self):
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(QUrl(GITHUB_URL.rstrip('/')+'/releases'))
 
     def open_github(self):
         from PySide6.QtGui import QDesktopServices
@@ -402,7 +490,8 @@ class WindowChrome(QObject):
         name=getattr(self,'account_name',None)
         if name:self.history.setText(name);self.history.setToolTip(tr('Match History'))
         # 기본 툴팁 대신 검은 둥근 말풍선(HoverTip)을 쓴다.
-        for button,text in ((self.github_button,'GitHub'),):
+        self.refresh_account()
+        for button,text in ((self.github_button,'GitHub'),(self.notes_button,tr('Patch notes'))):
             button.setToolTip('');button.setProperty('hoverTip',text);button.setAccessibleName(text)
         self.account.setText(getattr(self,'account_html',''))
 

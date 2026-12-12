@@ -126,7 +126,7 @@ def fake_match(i,result,queue):
  return dict(game_id=i,created=int(now-86400*(4+i//2)),duration=1029,queue_id=queue,mode='ARAM' if queue==450 else 'CLASSIC',map_id=12,result=result,
   champion_id=103,level=18,spells=[4,32],items=[3089,3020,0,0,0,0,3364],keystone=8112,sub_style=8300,kills=16,deaths=18,assists=19,
   damage=46816,gold=17250,cs=22,augments=[],spell_icons=[None,None],item_icons=[None]*7,keystone_icon=None,sub_style_icon=None,augment_icons=[])
-fake=dict(connected=True,name='핑구리',tag='손풀기',level=200,icon=None,solo=dict(tier='EMERALD',division='I',lp=86,wins=141,losses=136),flex=None,
+fake=dict(connected=True,name='핑구리',tag='손풀기',level=200,xp=62,icon=None,solo=dict(tier='EMERALD',division='I',lp=86,wins=141,losses=136),flex=None,
  solo_points=points,matches=[fake_match(0,'loss',450),fake_match(1,'win',420),fake_match(2,'loss',420),fake_match(3,'remake',420)],more=True)
 w.resize(1360,900);w.show();app.processEvents()
 w.show_page('history');w.history_page.show_data(fake,now=now)

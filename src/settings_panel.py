@@ -33,13 +33,13 @@ STYLE = '''
   QPushButton#navItem:hover {background:#1d2027;color:#ffffff;}
   QPushButton#navItem:checked {background:#262a33;color:#ffffff;}
   QLabel#navNote {color:#6f7480;font-size:11px;}
-  QLabel#panelTitle {color:#c9ccd4;font-size:15px;font-weight:600;}
+  QLabel#panelTitle {color:#c9ccd4;font-size:15px;font-weight:500;}
   QPushButton#panelClose {background:transparent;border:0;border-radius:6px;}
   QPushButton#panelClose:hover {background:#2a2d35;}
   QFrame#panelDivider {background:#24272e;border:0;max-height:1px;min-height:1px;}
   QFrame#settingsCard {background:#1b1e24;border:1px solid #262930;border-radius:12px;}
   QFrame#rowDivider {background:#262930;border:0;max-height:1px;min-height:1px;}
-  QLabel#rowTitle {color:#ececf0;font-size:14px;font-weight:600;}
+  QLabel#rowTitle {color:#ececf0;font-size:14px;font-weight:500;}
   QLabel#rowDescription {color:#8d919c;font-size:12px;}
   QPushButton#dropdown {background:#262a33;color:#ececf0;border:1px solid #31353f;border-radius:8px;padding:6px 10px;font-size:13px;min-width:120px;text-align:left;}
   QPushButton#dropdown:hover {border-color:#454a56;}
@@ -620,6 +620,7 @@ class SettingsPanel(QWidget):
         if profile:
             self.build()
             self.show_page('account')
+            self.refresh_header()
             return
         self.login_button.setEnabled(True)
         self.login_status.setText(tr('Could not sign in.') + (' (' + error + ')' if error else ''))
@@ -629,6 +630,12 @@ class SettingsPanel(QWidget):
         discord_auth.sign_out()
         self.build()
         self.show_page('account')
+        self.refresh_header()
+
+    def refresh_header(self):
+        chrome = getattr(self.window, '_chrome', None)
+        if chrome is not None and hasattr(chrome, 'refresh_account'):
+            chrome.refresh_account()
 
     def overlay_page(self):
         from overlay_settings_ui import CARDS, OverlayCard

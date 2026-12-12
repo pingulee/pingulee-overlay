@@ -17,9 +17,9 @@ STYLE = '''
   QLabel {background:transparent;}
   QLabel#profileName {color:#ffffff;font-size:16px;font-weight:700;}
   QLabel#profileTag {color:rgba(255,255,255,0.55);font-size:16px;}
-  QPushButton#profileTab {background:transparent;border:0;border-radius:0;color:rgba(255,255,255,0.6);font-size:14px;font-weight:600;padding:0 2px 10px 2px;margin-right:22px;text-align:center;}
+  QPushButton#profileTab {background:transparent;border:0;border-radius:0;color:rgba(255,255,255,0.6);font-size:14px;font-weight:500;padding:0 10px 10px 10px;text-align:center;}
   QPushButton#profileTab:hover {color:#ffffff;background:transparent;}
-  QPushButton#profileTab[active="true"] {color:#ffffff;border-bottom:2px solid #f5a524;}
+  QPushButton#profileTab[active="true"] {color:#ffffff;}
   QFrame#tabLine {background:#2a2b31;max-height:1px;min-height:1px;border:0;}
   QFrame#rankCard {background:#17181c;border:1px solid #25262c;border-radius:12px;}
   QFrame#rankCard QWidget {background:transparent;}
@@ -34,7 +34,7 @@ STYLE = '''
   QLabel#groupSummary {color:rgba(255,255,255,0.6);font-size:12px;}
   QLabel#resultText {font-size:16px;font-weight:800;}
   QLabel#matchMeta {color:rgba(255,255,255,0.55);font-size:12px;}
-  QLabel#statMain {color:rgba(255,255,255,0.7);font-size:14px;font-weight:600;}
+  QLabel#statMain {color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;}
   QLabel#statStrong {color:#ffffff;font-size:14px;font-weight:700;}
   QLabel#statSub {color:rgba(255,255,255,0.5);font-size:12px;}
   QPushButton#loadMore {background:#1e1f24;border:1px solid #2a2b31;border-radius:8px;color:rgba(255,255,255,0.8);font-size:13px;padding:9px;text-align:center;}
@@ -42,7 +42,7 @@ STYLE = '''
   QLabel#historyNote {color:rgba(255,255,255,0.5);font-size:13px;}
   QLabel#poolHead {color:rgba(255,255,255,0.45);font-size:12px;}
   QLabel#poolCell {color:rgba(255,255,255,0.85);font-size:13px;}
-  QLabel#poolName {color:#ffffff;font-size:13px;font-weight:600;}
+  QLabel#poolName {color:#ffffff;font-size:13px;font-weight:500;}
   QFrame#poolRow {background:#17181c;border:1px solid #222328;border-radius:8px;}
   QFrame#poolRow QWidget {background:transparent;}
 '''
@@ -145,6 +145,36 @@ def group_summary(matches):
 
 
 # ---------------- 머리글 ----------------
+def level_ring_avatar(icon, xp, size=52):
+    """인게임 초상화처럼: 아이콘 둘레에 어두운 테 + 하늘색 경험치 링. 6시 방향에서 시계 방향으로 차오른다."""
+    from PySide6.QtGui import QPen
+    ratio = 2
+    canvas = QPixmap(size * ratio, size * ratio)
+    canvas.fill(Qt.transparent)
+    canvas.setDevicePixelRatio(ratio)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.Antialiasing)
+    ring = 3.0
+    inner = size - 2 * (ring + 2)
+    if icon:
+        painter.drawPixmap(round(ring + 2), round(ring + 2), pixmap_file(icon, round(inner), circle=True))
+    else:
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor('#2a2b31'))
+        painter.drawEllipse(QRectF(ring + 2, ring + 2, inner, inner))
+    rect = QRectF(ring / 2, ring / 2, size - ring, size - ring)
+    painter.setBrush(Qt.NoBrush)
+    painter.setPen(QPen(QColor('#0b1a24'), ring + 1.5))
+    painter.drawEllipse(rect)
+    fill = max(0.0, min(1.0, float(xp or 0) / 100))
+    if fill > 0:
+        # Qt 각도: 0도=3시, 반시계가 +. 6시(270도)에서 시작해 시계 방향(-)으로.
+        painter.setPen(QPen(QColor('#3fc3f0'), ring, Qt.SolidLine, Qt.FlatCap))
+        painter.drawArc(rect, 270 * 16, -round(360 * fill * 16))
+    painter.end()
+    return canvas
+
+
 class ProfileHeader(QWidget):
     """Blitz 프로필 머리글: 44px 원형 아이콘 + 아래 레벨 알약, 굵은 이름 + 흐린 #태그. 뒤에 은은한 보라 빛."""
     def __init__(self):
@@ -154,13 +184,13 @@ class ProfileHeader(QWidget):
         row.setContentsMargins(24, 12, 24, 4)
         row.setSpacing(12)
         holder = QWidget()
-        holder.setFixedSize(48, 54)
+        holder.setFixedSize(52, 58)
         holder.setStyleSheet('background:transparent;')
         self.avatar = QLabel(holder)
-        self.avatar.setGeometry(2, 0, 44, 44)
+        self.avatar.setGeometry(0, 0, 52, 52)
         self.level = QLabel(holder)
         self.level.setAlignment(Qt.AlignCenter)
-        self.level.setStyleSheet('background:#0f1013;color:#ffffff;font-size:11px;font-weight:700;border-radius:7px;padding:0 5px;')
+        self.level.setStyleSheet('background:#0b1a24;color:#ffffff;font-size:11px;font-weight:700;border:1px solid #2f8fb3;border-radius:8px;padding:0 6px;')
         row.addWidget(holder, 0, Qt.AlignTop)
         self.name = QLabel()
         self.name.setObjectName('profileName')
@@ -178,19 +208,17 @@ class ProfileHeader(QWidget):
         row.addLayout(text, 1)
 
     def set_profile(self, data):
-        if data.get('icon'):
-            self.avatar.setPixmap(pixmap_file(data.get('icon'), 44, circle=True))
-            self.avatar.setStyleSheet('')
-        else:
-            self.avatar.clear()
-            self.avatar.setStyleSheet('background:#2a2b31;border-radius:22px;')
+        self.avatar.setPixmap(level_ring_avatar(data.get('icon'), data.get('xp')))
+        xp = data.get('xp')
+        level_text = str(data.get('level') or '')
+        self.avatar.setToolTip(f"{tr('Level')} {level_text} · {round(xp)}%" if xp is not None and level_text else '')
         self.name.setText(data.get('name') or '')
         self.tag.setText('#' + data['tag'] if data.get('tag') else '')
         level = data.get('level')
         self.level.setText(str(level or ''))
         self.level.setVisible(bool(level))
         self.level.adjustSize()
-        self.level.move(24 - self.level.width() // 2, 54 - self.level.height())
+        self.level.move(26 - self.level.width() // 2, 58 - self.level.height())
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -551,9 +579,8 @@ class MatchHistoryPage(QWidget):
         tabs.setSpacing(0)
         self.tab_buttons = {}
         for key, label in self.TABS:
-            button = QPushButton(tr(label))
-            button.setObjectName('profileTab')
-            button.setCursor(Qt.PointingHandCursor)
+            from companion_chrome import GlowTab
+            button = GlowTab(tr(label), 'profileTab')
             button.clicked.connect(lambda checked=False, key=key: self.show_tab(key))
             tabs.addWidget(button)
             self.tab_buttons[key] = button
@@ -619,9 +646,7 @@ class MatchHistoryPage(QWidget):
     def show_tab(self, key, render=True):
         self.tab = key
         for name, button in self.tab_buttons.items():
-            button.setProperty('active', name == key)
-            button.style().unpolish(button)
-            button.style().polish(button)
+            button.set_active(name == key)
         if render:
             self.render()
 

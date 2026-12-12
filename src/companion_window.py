@@ -480,7 +480,7 @@ class CompanionWindow(QMainWindow):
         root=__import__('paths').resource_root()
         self.setWindowIcon(QIcon(str(root/'assets/pingulee.ico')))
         self.setStyleSheet('''
-          QMainWindow,QWidget {background:#141416;color:#dddddf;font-family:"Segoe UI","Malgun Gothic";font-size:11px;}
+          QMainWindow,QWidget {background:#141416;color:#dddddf;font-family:"Inter","Malgun Gothic";font-size:11px;}
           QFrame#sidebar {background:#101012;border-right:1px solid #232327;}
           QLabel {background:transparent;}
           QLabel#brand {font-size:18px;font-weight:700;color:#eeeeef;}
@@ -775,6 +775,8 @@ class CompanionWindow(QMainWindow):
         root=__import__('paths').resource_root()
         from window_icon import apply
         apply(self,root/'assets/pingulee.ico')
+        from companion_chrome import disable_native_corners
+        disable_native_corners(self)
 
     def add_half(self,section):
         # 내용 크기와 상관없이 두 팀이 정확히 반씩 차지하도록 세로 크기 힌트를 무시한다.

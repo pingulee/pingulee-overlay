@@ -3,3 +3,5 @@ assets/icons/ui/*.svg: Fluent UI System Icons (Microsoft, MIT License) - League 
 assets/ranked-icons/*.png: League Akari (Hanxven, MIT License) - third_party/League-Akari-LICENSE.txt
 assets/fonts/Comfortaa-Bold.ttf: Comfortaa 700 (SIL Open Font License, Google Fonts via Fontsource) - 사이드바 로고 굵은 글씨.
 assets/icons/positions/*.svg: League Akari 라인 아이콘 (Hanxven, MIT License) - third_party/League-Akari-LICENSE.txt
+assets/fonts/Inter.ttf: Inter (Rasmus Andersson, SIL Open Font License 1.1, Google Fonts) - Blitz와 같은 본문 글꼴. 라이선스 Inter-OFL.txt
+assets/icons/ui/document_text_20_regular.svg: Fluent UI System Icons (Microsoft, MIT License)
