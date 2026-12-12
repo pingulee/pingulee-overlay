@@ -128,3 +128,28 @@ test('스펠 글자가 틀리게 읽혀도 그 적이 든 스펠 중 가까운 �
   assert.equal(accept('06:44 바이님이학살중입니다', '바이'), null)
   assert.equal(accept('06:30 바이님이점멸사용', '바이'), null) // 6초 넘은 알림
 })
+
+test('궁 알림은 "님이 R" 까지만 맞으면 받고, R 이 다른 글자로 읽혀도 받는다', () => {
+  const { NotificationGate } = loadChatOcr()
+  const enemies = [
+    { slot: 'e1', championId: 'Lulu', name: '룰루', level: 6, spellD: 'SummonerFlash', spellF: 'SummonerExhaust' },
+    { slot: 'e2', championId: 'Vi', name: '바이', level: 5, spellD: 'SummonerSmite', spellF: 'SummonerFlash' }
+  ]
+  const accept = (text, name = '룰루') => {
+    const gate = new NotificationGate()
+    gate.beginFrame(100, enemies)
+    gate.beginFrame(407, enemies)
+    return gate.accept(text, new Set([name]), 407, enemies)
+  }
+  assert.deepEqual(accept('06:44 룰루님이R사용'), ['e1', 'R', 3])
+  assert.deepEqual(accept('06:44 룰루님이R'), ['e1', 'R', 3]) // 뒤가 안 읽혀도
+  assert.deepEqual(accept('06:44 룰루님이R사돈'), ['e1', 'R', 3]) // '사용'이 틀리게 읽혀도
+  for (const wrong of ['P', 'B', 'K', '日', '尺', 'ㅁ', 'F2']) assert.deepEqual(accept(`06:44 룰루님이${wrong}사용`), ['e1', 'R', 3], wrong)
+  assert.deepEqual(accept("06:44 룰루님이,R사용"), ['e1', 'R', 3]) // 앞에 붙은 부스러기
+  assert.equal(accept('06:44 룰루님이사용'), null) // 무엇을 썼는지 안 읽힘: 스펠일 수도 있다
+  assert.deepEqual(accept('06:44 룰루님이탈진사용'), ['e1', 'F', 3]) // 스펠은 그대로 스펠
+  assert.equal(accept('06:44 룰루님이R준비됨'), null) // 준비 안내는 사용이 아니다
+  assert.equal(accept('06:44 룰루님이R-30초'), null)
+  assert.equal(accept('06:44 바이님이R사용', '바이'), null) // 5레벨은 궁이 없다
+})
+

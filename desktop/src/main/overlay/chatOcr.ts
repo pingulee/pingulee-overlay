@@ -75,19 +75,24 @@ function normalizeClock(text: string): string | null {
 }
 
 function clockFromLine(text: string): string | null {
-  const m = /^\[?(\d{1,3})[:.·•]([0-5]\d)(?=\D|$)/.exec(compact(text))
+  // 맨 앞 숫자 자리에 부스러기가 읽히기도 한다(':〕6:44'). 틀린 시각은 뒤에서 6초 조건에 걸러진다.
+  const m = /^\D{0,3}?(\d{1,3})[:.·•]([0-5]\d)(?=\D|$)/.exec(compact(text))
   return m ? m[1] + ':' + m[2] : null
 }
 
 /** 줄이 시각으로 시작하는지. 쌍점이 빠져 '0234 ...'처럼 읽힌 것도 센다(영역 학습에서 맨 아랫줄을 놓치지 않게). */
 function startsWithClock(text: string): boolean {
-  if (clockFromLine(text)) return true
+  return Boolean(clockFromLine(text) || looseClockFromLine(text))
+}
+
+/** 쌍점이 빠져 '0644 ...'처럼 읽힌 줄 머리의 시각. 덜 확실하므로 다른 후보 뒤에 둔다. */
+function looseClockFromLine(text: string): string | null {
   const m = /^\[?(\d{2,3})([0-5]\d)(?=\D)/.exec(compact(text))
-  return Boolean(m)
+  return m ? m[1] + ':' + m[2] : null
 }
 
 function selectClock(lineText: string, isolated: string, gameTime: number): string | null {
-  const candidates = [clockFromLine(lineText), normalizeClock(isolated)]
+  const candidates = [clockFromLine(lineText), normalizeClock(isolated), looseClockFromLine(lineText)]
   for (const stamp of candidates) {
     if (!stamp) continue
     const [m, s] = stamp.split(':').map(Number)
@@ -219,7 +224,8 @@ export class NotificationGate {
         continue
       // '님이' 뒤 앞글자만 본다. 적이 실제로 든 두 스펠과 궁만 후보로 두고, 정해진 앞글자로 시작하면 인정한다.
       // 예: 초가스가 점멸을 들었고 "초가스님이점멸..." 이면 점멸. "점"만 읽히면 점멸·점화를 못 가르니 넘긴다.
-      const tip = tail
+      // 이름과 붙어 읽힌 따옴표·쉼표 같은 부스러기는 떼고 본다
+      const tip = tail.replace(/^[^0-9A-Za-z가-힣ㄱ-ㆎᄀ-ᇿ一-鿿]+/, '')
       const dId = canonicalSpellId(enemy.spellD)
       const fId = canonicalSpellId(enemy.spellF)
       const hits = new Set<Kind>()
@@ -229,6 +235,11 @@ export class NotificationGate {
       const pfx = (a: string, b: string): boolean => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
       if (/^[Rr]/.test(tip) || (ultName && pfx(tip, ultName)) || ['궁', '궁극기', '大招', '终极技能', '終極技能'].some((w) => pfx(tip, w)))
         hits.add('R')
+      // 궁 알림은 "<이름> 님이 R 사용" 이고 '님이 R' 까지만 맞으면 된다. 그런데 한글 인식기는 혼자 있는 영문 R 을
+      // 다른 글자(P·B·日·尺 등)로 읽기도 한다. 스펠 이름은 늘 한글 두 글자 이상이므로, '님이' 바로 뒤가
+      // 한글이 아닌 글자 한두 개뿐이고 곧바로 '사(용)'이 오거나 거기서 끝나면 R 로 본다.
+      // (낱자모는 compact 의 NFKC 정규화로 U+1100 대가 되므로 그 범위도 넣는다.)
+      else if (/^[0-9A-Za-zㄱ-ㆎᄀ-ᇿ一-鿿]{1,2}(?:사|$)/.test(tip)) hits.add('R')
       // 앞글자가 정확히 안 맞으면(흐려서 '점멸'이 '점열'로 읽히는 등) 이 적이 든 두 스펠 중 뚜렷이 가까운 쪽으로 본다.
       if (!hits.size && dId !== fId) {
         const d = headDistance(tip, dId)
