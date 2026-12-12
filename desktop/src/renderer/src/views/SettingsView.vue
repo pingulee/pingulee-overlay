@@ -18,6 +18,13 @@ import {
   toAccelerator
 } from '../clientTools'
 
+// 스트리머 모드: 게임 오버레이를 녹화·방송 화면에서 숨긴다 (오버레이 설정의 capture_protection)
+const streamerMode = ref(true)
+window.pinglee.overlaySettings().then((s) => (streamerMode.value = s.prefs.capture_protection))
+async function setStreamerMode(value: boolean): Promise<void> {
+  streamerMode.value = (await window.pinglee.setOverlayPrefs({ capture_protection: value })).capture_protection
+}
+
 const props = defineProps<{
   lang: Lang
   languages: { code: Lang; label: string }[]
@@ -221,6 +228,14 @@ watch(autostart, (v) => {
             <div class="desc">{{ t('settings.performanceDesc') }}</div>
           </div>
           <n-switch v-model:value="performance" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('overlay.capture') }}</div>
+            <div class="desc">{{ t('overlay.captureDesc') }}</div>
+          </div>
+          <n-switch :value="streamerMode" @update:value="setStreamerMode" />
         </div>
 
         <div class="row">
