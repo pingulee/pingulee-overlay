@@ -6,6 +6,7 @@
  *   - 로비: /lol-lobby/v2/lobby 의 members
  */
 import * as lcu from './lcu'
+import { rawHistory } from './players'
 
 const EMPTY_PUUID = '00000000-0000-0000-0000-000000000000'
 const IN_GAME = ['GameStart', 'InProgress', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'Reconnect']
@@ -112,15 +113,13 @@ const inflight = new Map<string, Promise<PlayerInfo | null>>()
 async function loadPlayer(puuid: string): Promise<PlayerInfo | null> {
   const summoner = await lcu.get<Record<string, any>>('/lol-summoner/v2/summoners/puuid/' + puuid)
   if (!summoner) return null
+  // LCU 는 처음 받은 범위만 기억하므로 플레이어 화면(players.ts)과 같은 200판 캐시에서 앞 20판을 쓴다.
   const [stats, history, queues] = await Promise.all([
     lcu.get<unknown>('/lol-ranked/v1/ranked-stats/' + puuid),
-    lcu.get<Record<string, any>>(
-      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${HISTORY_COUNT - 1}`
-    ),
+    rawHistory(puuid),
     lcu.loadQueues()
   ])
-  const container = history?.games || {}
-  const games: Record<string, any>[] = Array.isArray(container) ? container : container.games || []
+  const games: Record<string, any>[] = (history || []).slice(0, HISTORY_COUNT)
   const matches: lcu.MatchRow[] = []
   for (const g of games) {
     const row = await lcu.parseMatch(g, puuid, queues)

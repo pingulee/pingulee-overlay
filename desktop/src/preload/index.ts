@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { playersApi } from './players'
 
 export interface ClientEntry {
   kind: 'tcls' | 'wegame' | 'riot'
@@ -179,7 +180,9 @@ const api = {
     ipcRenderer.invoke('overlay:set-features', changes),
   setOverlayPrefs: (changes: Partial<OverlayPrefs>): Promise<OverlayPrefs> =>
     ipcRenderer.invoke('overlay:set-prefs', changes),
-  setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value)
+  setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value),
+  // 플레이어 검색·전적·메모 (players.ts)
+  players: playersApi
 }
 
 contextBridge.exposeInMainWorld('pinglee', api)

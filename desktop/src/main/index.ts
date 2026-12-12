@@ -7,6 +7,7 @@ import * as lcu from './lcu'
 import * as automation from './automation'
 import * as updater from './updater'
 import * as ongoing from './ongoing'
+import { registerPlayerIpc } from './players'
 import * as clientTools from './clientTools'
 import { loadWindowState, trackWindowState } from './windowState'
 import { startOverlay, stopOverlay } from './overlay'
@@ -339,6 +340,7 @@ ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHis
 ipcMain.handle('ongoing:teams', () => ongoing.teams())
 ipcMain.handle('ongoing:player', (_e, puuid: string, force?: boolean) => ongoing.player(puuid, force))
 ipcMain.handle('ongoing:champion-icon', (_e, id: number) => ongoing.championIcon(id))
+registerPlayerIpc(ipcMain) // 플레이어 검색·전적·메모 (players.ts)
 
 // ---- 자동 업데이트 IPC ----
 ipcMain.handle('update:check', () => updater.check())

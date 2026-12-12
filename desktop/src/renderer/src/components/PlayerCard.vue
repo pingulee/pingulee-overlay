@@ -2,7 +2,11 @@
 // 진행 중인 게임의 플레이어 카드 (League Akari 의 PlayerInfoCard 배치를 따름)
 import { computed, ref, watch } from 'vue'
 import type { PlayerInfo, RankEntry, TeamMember } from '../../../preload/index'
+import type { SavedPlayer } from '../../../preload/players-types'
 import { useT } from '../i18n'
+import { status } from '../lcu'
+import { openPlayer } from '../players'
+import { dateTime } from '../format'
 
 const props = defineProps<{ member: TeamMember; self: boolean }>()
 const t = useT()
@@ -11,11 +15,28 @@ const info = ref<PlayerInfo | null>(null)
 const loading = ref(true)
 const champIcon = ref<string | null>(null)
 
+// 메모·태그·만난 적 있음 (players.ts / savedPlayers.ts)
+const saved = ref<SavedPlayer | null>(null)
+
 async function load(force = false): Promise<void> {
   loading.value = true
+  window.pinglee.players.saved(props.member.puuid).then((v) => (saved.value = v))
   info.value = await window.pinglee.ongoingPlayer(props.member.puuid, force)
   loading.value = false
 }
+
+// 이름을 누르면 그 플레이어 탭을 연다.
+function openTab(): void {
+  openPlayer(
+    props.member.puuid,
+    info.value ? { name: info.value.name, tag: info.value.tag, icon: info.value.icon } : undefined,
+    status.value.me?.puuid
+  )
+}
+const metTitle = computed(() => {
+  const e = saved.value?.encounters || []
+  return e.length ? t.value('pl.met.last', { t: dateTime(e[0].at) }) : ''
+})
 
 watch(() => props.member.puuid, () => void load(), { immediate: true })
 watch(
@@ -78,7 +99,7 @@ function date(sec: number): string {
         <span v-if="info?.level" class="lv">{{ info.level }}</span>
       </div>
       <div class="who">
-        <div class="name-line" :title="info ? `${info.name}#${info.tag}` : ''">
+        <div class="name-line link" :title="info ? `${info.name}#${info.tag}` : ''" @click="openTab">
           <span class="name">{{ info?.name || (loading ? '...' : '?') }}</span>
           <span v-if="info?.tag" class="tag">#{{ info.tag }}</span>
         </div>
@@ -102,7 +123,12 @@ function date(sec: number): string {
       <span v-if="self" class="tag-chip self">{{ t('ongoing.self') }}</span>
       <span v-if="member.position" class="tag-chip">{{ t('pos.' + member.position) }}</span>
       <span v-if="info?.privacy" class="tag-chip">{{ t('ongoing.private') }}</span>
+      <span v-if="saved?.encounters.length && !self" class="tag-chip met" :title="metTitle">
+        {{ t('pl.met.chip', { n: saved.encounters.length }) }}
+      </span>
+      <span v-for="tg in saved?.tags || []" :key="tg" class="tag-chip user">{{ tg }}</span>
     </div>
+    <div v-if="saved?.note" class="note" :title="saved.note">{{ saved.note }}</div>
 
     <div class="matches">
       <div v-if="loading && !info" class="empty">{{ t('history.loading') }}</div>
@@ -236,6 +262,29 @@ function date(sec: number): string {
   border-radius: 4px;
   background: var(--row-hover);
   color: var(--muted);
+}
+.name-line.link {
+  cursor: pointer;
+}
+.name-line.link:hover .name {
+  color: #c084fc;
+  text-decoration: underline;
+}
+.tag-chip.met {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+.tag-chip.user {
+  background: rgba(168, 85, 247, 0.18);
+  color: #c084fc;
+}
+.note {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tag-chip.self {
   background: rgba(168, 85, 247, 0.25);

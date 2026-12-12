@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import { playerKo, playerEn, playerZh } from './i18n-player'
 
 export type Lang = 'ko' | 'en' | 'zh'
 
@@ -433,7 +434,12 @@ const zh: Dict = {
   'rank.flex': '灵活'
 }
 
-const tables: Record<Lang, Dict> = { ko, en, zh }
+// 플레이어 화면 문구는 i18n-player.ts 에 따로 둔다.
+const tables: Record<Lang, Dict> = {
+  ko: { ...ko, ...playerKo },
+  en: { ...en, ...playerEn },
+  zh: { ...zh, ...playerZh }
+}
 
 export const LANGUAGES: { code: Lang; label: string }[] = [
   { code: 'en', label: 'English' },

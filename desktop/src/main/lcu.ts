@@ -91,7 +91,12 @@ async function ensureLock(): Promise<Lock | null> {
   return lock
 }
 
-function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status: number; body: Buffer }> {
+function rawGet(
+  lock: Lock,
+  endpoint: string,
+  method = 'GET',
+  payload?: string
+): Promise<{ status: number; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
       {
@@ -102,7 +107,10 @@ function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status:
         agent,
         timeout: 4000,
         headers: {
-          Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64')
+          Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64'),
+          ...(payload !== undefined
+            ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+            : {})
         }
       },
       (res) => {
@@ -113,6 +121,7 @@ function rawGet(lock: Lock, endpoint: string, method = 'GET'): Promise<{ status:
     )
     req.on('error', reject)
     req.on('timeout', () => req.destroy(new Error('timeout')))
+    if (payload !== undefined) req.write(payload)
     req.end()
   })
 }
@@ -141,6 +150,20 @@ export async function post(endpoint: string): Promise<boolean> {
     return res.status >= 200 && res.status < 300
   } catch {
     return false
+  }
+}
+
+/** JSON 본문을 보내는 POST(조회용, 예: 닉네임#태그 → 소환사). 2xx 이면 응답 JSON, 아니면 null. */
+export async function postJson<T = unknown>(endpoint: string, body: unknown): Promise<T | null> {
+  if (disconnected) return null
+  const lock = await ensureLock()
+  if (!lock) return null
+  try {
+    const res = await rawGet(lock, endpoint, 'POST', JSON.stringify(body))
+    if (res.status < 200 || res.status >= 300) return null
+    return JSON.parse(res.body.toString('utf-8')) as T
+  } catch {
+    return null
   }
 }
 
@@ -213,7 +236,7 @@ export async function profileIcon(id: number | undefined): Promise<string | null
   return assetDataUrl(`/lol-game-data/assets/v1/profile-icons/${id}.jpg`, 'pi-' + id)
 }
 
-async function assetByPath(path: string | null | undefined): Promise<string | null> {
+export async function assetByPath(path: string | null | undefined): Promise<string | null> {
   if (!path) return null
   let p = path.startsWith('/') ? path : '/' + path
   if (!p.startsWith('/lol-game-data/assets/')) return null
@@ -235,7 +258,7 @@ const DATA_SOURCES: Record<keyof DataMaps, string> = {
   style: '/lol-game-data/assets/v1/perkstyles.json'
 }
 
-async function loadDataMaps(): Promise<DataMaps> {
+export async function loadDataMaps(): Promise<DataMaps> {
   if (dataMaps) return dataMaps
   const maps: DataMaps = { item: {}, spell: {}, perk: {}, style: {} }
   for (const kind of Object.keys(DATA_SOURCES) as (keyof DataMaps)[]) {
