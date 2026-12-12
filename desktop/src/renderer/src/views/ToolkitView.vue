@@ -14,7 +14,7 @@ import '../components/toolkit/toolkit.css'
 
 const t = useT()
 const pages: ToolkitPage[] = ['progress', 'claim', 'loot', 'friends', 'client']
-const navItems = computed(() => pages.map((key) => ({ key, label: ({client:'클라이언트'} as Record<string,string>)[key] || t.value('tk.page.' + key) })))
+const navItems = computed(() => pages.map((key) => ({ key, label: t.value('tk.page.' + key) })))
 </script>
 
 <template>

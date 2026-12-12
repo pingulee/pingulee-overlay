@@ -3,6 +3,8 @@ import { playerName } from '../names'
 import { ref, reactive } from 'vue'
 import { NInputNumber } from 'naive-ui'
 import { tk, useRun } from '../toolkit'
+import { useT } from '../i18n'
+const t = useT()
 const { run } = useRun()
 const threshold = ref(Number(localStorage.getItem('pinglee.premadeThreshold')) || 6)
 const count = ref(Number(localStorage.getItem('pinglee.analysisCount')) || 20)
@@ -26,41 +28,39 @@ async function analyze(): Promise<void> {
 </script>
 <template>
   <details class="analysis">
-    <summary>함께 플레이한 기록·챔피언 숙련도</summary>
+    <summary>{{ t('analysis.title') }}</summary>
     <div class="settings">
       <label
-        >같은 팀 경기 기준 <n-input-number button-placement="both" style="width: 90px" v-model:value="threshold" :min="1" :max="20" /></label
-      ><label>최근 경기 수 <n-input-number button-placement="both" style="width: 90px" v-model:value="count" :min="5" :max="100" /></label
-      ><button :disabled="busy" @click="analyze">{{ busy ? '분석 중' : '분석하기' }}</button>
+        >{{ t('analysis.threshold') }} <n-input-number button-placement="both" style="width: 90px" v-model:value="threshold" :min="1" :max="20" /></label
+      ><label>{{ t('analysis.count') }} <n-input-number button-placement="both" style="width: 90px" v-model:value="count" :min="5" :max="100" /></label
+      ><button :disabled="busy" @click="analyze">{{ busy ? t('analysis.running') : t('analysis.run') }}</button>
     </div>
     <template v-if="data"
       ><div v-for="(team, key) in data.teams" :key="String(key)" class="result">
         <div class="muted">
-          {{ String(key) === 'TEAM-100' ? '블루 팀' : String(key) === 'TEAM-200' ? '레드 팀' : '참가자' }}
+          {{ String(key) === 'TEAM-100' ? t('analysis.blue') : String(key) === 'TEAM-200' ? t('analysis.red') : t('analysis.participant') }}
         </div>
         <div v-if="team.summary">
-          팀 평균 승률 {{ (team.summary.averageWinRate * 100).toFixed(1) }}% · 평균 평점
-          {{ team.summary.averageKda.toFixed(2) }}
+          {{ t('analysis.teamAvg', { wr: (team.summary.averageWinRate * 100).toFixed(1), kda: team.summary.averageKda.toFixed(2) }) }}
         </div>
         <div v-for="(pair, i) in team.premades" :key="i">
-          {{ pair.players.map((id: string) => playerName(data.profiles[id]?.name, id)).join(' · ') }} — 같은 팀
-          {{ pair.games }}경기
+          {{ t('analysis.premade', { players: pair.players.map((id: string) => playerName(data.profiles[id]?.name, id)).join(' · '), games: pair.games }) }}
         </div>
-        <div v-if="!team.premades.length" class="muted">조회한 경기에서 기준 이상의 같은 팀 기록이 없습니다.</div>
+        <div v-if="!team.premades.length" class="muted">{{ t('analysis.none') }}</div>
       </div>
       <div class="masteries">
         <div v-for="(p, id) in data.profiles" :key="String(id)">
           <span
             :title="
               p.analysis
-                ? `평가 점수 ${p.analysis.akariScore.total.toFixed(1)} · 연승 ${p.analysis.summary.winningStreak} · 연패 ${p.analysis.summary.losingStreak}`
+                ? t('analysis.scoreTip', { score: p.analysis.akariScore.total.toFixed(1), win: p.analysis.summary.winningStreak, lose: p.analysis.summary.losingStreak })
                 : undefined
             "
             >{{ playerName(p.name, String(id)) }}</span
           ><span
             v-for="m in p.mastery"
             :key="m.championId"
-            :title="`숙련도 ${m.championPoints.toLocaleString('ko-KR')}점 · ${m.championLevel}레벨`"
+            :title="t('analysis.masteryTip', { points: m.championPoints.toLocaleString(), level: m.championLevel })"
             ><img v-if="icons[m.championId]" :src="icons[m.championId] || undefined" alt="" /><small>{{
               m.championLevel
             }}</small></span

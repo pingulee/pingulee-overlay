@@ -59,7 +59,7 @@ const ringOffset = computed(() => RING_LEN * (1 - xpPct.value / 100))
     <div class="info">
       <div class="name-line">
         <span class="name">{{ playerName(me.name, me.puuid) }}</span>
-        <span v-if="me.tag" class="tag">#{{ me.tag }}</span><button class="copy-id" @click="copyId">{{ copied ? '복사됨' : '고유 번호 복사' }}</button>
+        <span v-if="me.tag" class="tag">#{{ me.tag }}</span><button class="copy-id" @click="copyId">{{ copied ? t('ongoing.copied') : t('summoner.copyId') }}</button>
       </div>
       <div class="sub">
         <span class="level">{{ t('unit.level') }} {{ me.level }}</span>

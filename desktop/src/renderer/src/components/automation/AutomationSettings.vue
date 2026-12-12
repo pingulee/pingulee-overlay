@@ -42,7 +42,7 @@ const honorOptions = computed(() =>
 
 <template>
   <div class="auto-page tk">
-    <div v-if="runtime && runtime.gameflow.willAcceptAt > 0" class="row"><div class="label"><div class="title">자동 수락까지 {{ Math.max(0, Math.ceil((runtime.gameflow.willAcceptAt - now) / 1000)) }}초</div></div><button class="action-btn" @click="cancelAccept">이번 수락 취소</button></div>
+    <div v-if="runtime && runtime.gameflow.willAcceptAt > 0" class="row"><div class="label"><div class="title">{{ t('auto.acceptIn', { n: Math.max(0, Math.ceil((runtime.gameflow.willAcceptAt - now) / 1000)) }) }}</div></div><button class="action-btn" @click="cancelAccept">{{ t('auto.cancelAccept') }}</button></div>
     <!-- 게임 흐름 -->
     <div class="group">{{ t('automation.group.gameflow') }}</div>
     <div class="row">
