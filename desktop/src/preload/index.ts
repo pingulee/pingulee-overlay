@@ -188,6 +188,9 @@ const api = {
   setOngoingWindow: (v: { enabled: boolean; shortcut: string | null }): Promise<boolean> =>
     ipcRenderer.invoke('ongoing-window:configure', v),
   hideOngoingWindow: (): void => ipcRenderer.send('ongoing-window:hide'),
+  /** 진행 중인 게임 창을 끌어 옮기거나('move') 가장자리(n·s·e·w 조합)로 크기를 바꾸기 시작한다. 버튼을 떼면 끝난다. */
+  grabOngoingWindow: (direction: string): void => ipcRenderer.send('ongoing-window:grab', direction),
+  releaseOngoingWindow: (): void => ipcRenderer.send('ongoing-window:grab-end'),
   // 채팅창 학습 (main/overlay/chatOcr.ts)
   chatOcrState: (): Promise<ChatLearnState> => ipcRenderer.invoke('chat-ocr:state'),
   learnChat: (): Promise<void> => ipcRenderer.invoke('chat-ocr:learn'),

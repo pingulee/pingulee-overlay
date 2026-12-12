@@ -15,14 +15,16 @@ export interface WindowState {
   maximized: boolean
 }
 
-function file(): string {
+/** 창 상태 파일 경로. 앱 창은 window.json, 다른 창은 이름을 따로 준다(ongoingWindow.ts). */
+export function stateFile(name = 'window.json'): string {
   const dir = join(process.env['LOCALAPPDATA'] || process.cwd(), 'pinglee')
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-  return join(dir, 'window.json')
+  return join(dir, name)
 }
+const file = (): string => stateFile()
 
 /** 창 제목줄 쪽이 어느 모니터 작업 영역 안에 충분히(100×40) 들어오는지 */
-function visible(x: number, y: number, width: number): boolean {
+export function visible(x: number, y: number, width: number): boolean {
   return screen.getAllDisplays().some(({ workArea: a }) => {
     const w = Math.min(x + width, a.x + a.width) - Math.max(x, a.x)
     const h = Math.min(y + 40, a.y + a.height) - Math.max(y, a.y)
