@@ -620,9 +620,8 @@ class SettingsPanel(QWidget):
     def sign_out(self):
         import discord_auth
         discord_auth.sign_out()
-        self.build()
-        self.show_page('account')
-        self.refresh_header()
+        # 로그인해야 쓸 수 있으므로 로그아웃하면 다시 시작해 로그인 창부터 띄운다.
+        app_settings.restart()
 
     def refresh_header(self):
         chrome = getattr(self.window, '_chrome', None)

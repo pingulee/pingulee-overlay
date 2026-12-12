@@ -154,11 +154,10 @@ class OverlayApp(QObject):
         if panel is not None:
             panel.sign_out()
             return
+        import app_settings
         import discord_auth
         discord_auth.sign_out()
-        window = getattr(self, 'dashboard', None)
-        if window is not None and hasattr(window, '_chrome'):
-            window._chrome.refresh_account()
+        app_settings.restart()  # 다시 켜면 로그인 창부터
 
     def _on_tray_clicked(self, reason) -> None:
         if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
@@ -334,6 +333,10 @@ def main() -> int:
     app.setApplicationDisplayName('pinglee')
     icon = QIcon(str(resource_root() / 'assets/pingulee.ico'))
     app.setWindowIcon(icon)
+    # Discord로 로그인해야 쓸 수 있다 (한 번 로그인하면 다음부터는 바로 넘어감).
+    from login_window import require_login
+    if not require_login():
+        return 0
 
     overlay = OverlayApp()
     configure(overlay.widget)
