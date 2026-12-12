@@ -1,6 +1,6 @@
 """접히는 사이드바와 둥근 테두리를 가진 전적 창 프레임."""
 from i18n import tr
-from PySide6.QtCore import Qt,QObject,QEvent,QPoint,QPointF,QRectF,QSettings,QSize
+from PySide6.QtCore import Qt,QObject,QEvent,QPoint,QRectF,QSettings,QSize
 from PySide6.QtGui import QPainter,QPainterPath,QPixmap,QIcon,QPen,QRegion
 from theme import QColor
 from PySide6.QtWidgets import QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout
@@ -56,16 +56,9 @@ HEADER_ICON_SIZE=16
 
 
 def window_glyph(name):
-    """창 버튼(최소화·최대화·닫기): 머리글 아이콘과 같은 16px 칸, 같은 색, 같은 선 굵기, 2배 해상도."""
-    size=HEADER_ICON_SIZE;ratio=2
-    image=QPixmap(size*ratio,size*ratio);image.fill(Qt.transparent);image.setDevicePixelRatio(ratio)
-    painter=QPainter(image);painter.setRenderHint(QPainter.Antialiasing)
-    painter.setPen(QPen(QColor(HEADER_ICON_COLOR),1.25,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin));painter.setBrush(Qt.NoBrush)
-    a,b=3.0,13.0
-    if name=='minimize':painter.drawLine(QPointF(a,8),QPointF(b,8))
-    elif name=='maximize':painter.drawRoundedRect(QRectF(a+.5,a+.5,b-a-1,b-a-1),1.5,1.5)
-    elif name=='close':painter.drawLine(QPointF(a+.5,a+.5),QPointF(b-.5,b-.5));painter.drawLine(QPointF(b-.5,a+.5),QPointF(a+.5,b-.5))
-    painter.end();return QIcon(image)
+    """창 버튼도 머리글 아이콘과 같은 Lucide 아이콘 묶음(같은 선 굵기·크기·색)."""
+    pixmap=tinted_icon({'minimize':'lucide_minus','maximize':'lucide_square','close':'lucide_x'}[name],HEADER_ICON_SIZE,HEADER_ICON_COLOR)
+    return QIcon(pixmap) if pixmap is not None else QIcon()
 
 
 def symbol(name):
@@ -391,8 +384,8 @@ class WindowChrome(QObject):
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
         self.account_chip.installEventFilter(self.hover_tips)
         top.addSpacing(4)
-        self.github_button=self.header_button('github',self.open_github);top.addWidget(self.github_button)
-        self.notes_button=self.header_button('document_text_20_regular',self.open_patch_notes);top.addWidget(self.notes_button)
+        self.github_button=self.header_button('lucide_github',self.open_github);top.addWidget(self.github_button)
+        self.notes_button=self.header_button('lucide_file-text',self.open_patch_notes);top.addWidget(self.notes_button)
         top.addSpacing(8)
         self.controls_holder=QWidget();self.controls_holder.setFixedSize(46*3,40);top.addWidget(self.controls_holder)
         rows.addWidget(first)
@@ -430,7 +423,7 @@ class WindowChrome(QObject):
             if profile:
                 self.account_avatar.setPixmap(discord_auth.default_avatar(20))
             else:
-                pixmap=tinted_icon('person_circle_20_regular',HEADER_ICON_SIZE,HEADER_ICON_COLOR)
+                pixmap=tinted_icon('lucide_circle-user-round',HEADER_ICON_SIZE,HEADER_ICON_COLOR)
                 self.account_avatar.setPixmap(pixmap if pixmap is not None else QPixmap())
             self.finish_account_chip(profile);return
         path=profile['avatar']
@@ -469,7 +462,7 @@ class WindowChrome(QObject):
 
     def refresh_icons(self):
         """아이콘은 그릴 때 색이 정해지므로 테마가 바뀌면 다시 만든다."""
-        for button,name in ((self.github_button,'github'),(self.notes_button,'document_text_20_regular')):
+        for button,name in ((self.github_button,'lucide_github'),(self.notes_button,'lucide_file-text')):
             pixmap=tinted_icon(name,HEADER_ICON_SIZE,HEADER_ICON_COLOR)
             if pixmap is not None:button.setIcon(QIcon(pixmap))
         self.refresh_account()

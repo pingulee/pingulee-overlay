@@ -7,3 +7,4 @@ assets/fonts/Inter.ttf: Inter (Rasmus Andersson, SIL Open Font License 1.1, Goog
 assets/icons/ui/document_text_20_regular.svg: Fluent UI System Icons (Microsoft, MIT License)
 assets/icons/ui/penguin.svg: Material Design Icons 'penguin' (Pictogrammers, Apache License 2.0) - 앱 설정 메뉴 단색 펭귄
 assets/icons/ui/person_circle_20_regular.svg: Fluent UI System Icons (Microsoft, MIT License)
+assets/icons/ui/lucide_*.svg: Lucide icons (ISC License) - 머리글 오른쪽 위 아이콘을 한 묶음으로 통일
