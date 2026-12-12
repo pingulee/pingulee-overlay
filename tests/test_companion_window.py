@@ -147,6 +147,10 @@ assert bg.lightness()>180,bg.name()
 w.grab().save(str(root/'build/light-history-preview.png'))
 w.show_page('ongoing');[app.processEvents() for _ in range(4)];w.grab().save(str(root/'build/light-ongoing-preview.png'))
 w._chrome.change_theme('dark');[app.processEvents() for _ in range(4)]
+# 머리글 버튼 말풍선: 기본 툴팁 대신 검은 둥근 말풍선
+w._chrome.hover_tips.target=w._chrome.language_button;w._chrome.hover_tips.tip.show_below(w._chrome.language_button,w._chrome.language_button.property('hoverTip'))
+app.processEvents();assert w._chrome.hover_tips.tip.isVisible() and w._chrome.language_button.toolTip()==''
+w._chrome.hover_tips.tip.grab().save(str(root/'build/hover-tip.png'));w._chrome.hover_tips.tip.hide()
 # 테마 버튼은 메뉴 없이 누를 때마다 바뀐다.
 import app_settings
 w._chrome.theme_button.click();[app.processEvents() for _ in range(4)];assert app_settings.get('theme')=='light'

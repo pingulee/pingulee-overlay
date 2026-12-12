@@ -177,6 +177,49 @@ class ExpandLine(QWidget):
 GITHUB_URL='https://github.com/pingulee/pingulee-overlay'
 
 
+class HoverTip(QWidget):
+    """버튼에 마우스를 올리면 바로 아래에 뜨는 검은 둥근 말풍선 (흰 글씨)."""
+    def __init__(self):
+        super().__init__(None,Qt.ToolTip|Qt.FramelessWindowHint|Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground,True);self.setAttribute(Qt.WA_ShowWithoutActivating,True)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents,True)
+        self.text=''
+        from PySide6.QtGui import QFont
+        self.font_=QFont(self.font());self.font_.setPixelSize(13);self.font_.setWeight(QFont.DemiBold)
+
+    def show_below(self,button,text):
+        from PySide6.QtGui import QFontMetrics
+        self.text=text;metrics=QFontMetrics(self.font_)
+        self.resize(metrics.horizontalAdvance(text)+24,metrics.height()+14)
+        below=button.mapToGlobal(QPoint(button.width()//2,button.height()+6))
+        self.move(below.x()-self.width()//2,below.y());self.show();self.raise_();self.update()
+
+    def paintEvent(self,event):
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(Qt.NoPen);painter.setBrush(QColor(0,0,0,235))
+        painter.drawRoundedRect(QRectF(self.rect()),7,7)
+        painter.setPen(QColor('#ffffff'));painter.setFont(self.font_)
+        painter.drawText(self.rect(),Qt.AlignCenter,self.text);painter.end()
+
+
+class HoverTipFilter(QObject):
+    """버튼 위에 0.3초 머물면 말풍선을 띄우고, 벗어나거나 누르면 숨긴다. 글은 버튼의 'hoverTip' 속성."""
+    def __init__(self,parent):
+        super().__init__(parent);self.tip=HoverTip();self.target=None
+        from PySide6.QtCore import QTimer
+        self.timer=QTimer(self);self.timer.setSingleShot(True);self.timer.setInterval(300);self.timer.timeout.connect(self.show_tip)
+
+    def show_tip(self):
+        if self.target is not None and self.target.underMouse() and self.target.property('hoverTip'):
+            self.tip.show_below(self.target,self.target.property('hoverTip'))
+
+    def eventFilter(self,obj,event):
+        kind=event.type()
+        if kind==QEvent.Enter:self.target=obj;self.timer.start()
+        elif kind in (QEvent.Leave,QEvent.MouseButtonPress,QEvent.Hide):self.timer.stop();self.tip.hide()
+        return False
+
+
 class NavTab(QPushButton):
     """Blitz 위쪽 가로 메뉴 한 칸. 지금 보는 페이지는 흰 글씨와 아래 주황 줄."""
     def __init__(self,callback):
@@ -283,6 +326,8 @@ class WindowChrome(QObject):
         button=QPushButton();button.setObjectName('headerIcon');button.setFixedSize(32,32);button.setCursor(Qt.PointingHandCursor)
         icon=fluent_icon(icon_name,40)
         if icon is not None:button.setIcon(icon);button.setIconSize(QSize(18,18))
+        if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
+        button.installEventFilter(self.hover_tips)
         button.clicked.connect(callback);return button
 
     def popup_below(self,menu,button):
@@ -390,7 +435,11 @@ class WindowChrome(QObject):
         # 전적 탭에는 연결된 내 롤 닉네임을 쓴다 (연결 전에는 '전적').
         name=getattr(self,'account_name',None)
         if name:self.history.setText(name);self.history.setToolTip(tr('Match History'))
-        self.language_button.setToolTip(tr('Language'));self.github_button.setToolTip('GitHub');self.theme_button.setToolTip(tr('Light') if __import__('app_settings').get('theme')=='dark' else tr('Dark'))
+        # 기본 툴팁 대신 검은 둥근 말풍선(HoverTip)을 쓴다.
+        dark=__import__('app_settings').get('theme')=='dark'
+        for button,text in ((self.language_button,tr('Change language')),(self.github_button,'GitHub'),
+                            (self.theme_button,tr('Switch to light mode') if dark else tr('Switch to dark mode'))):
+            button.setToolTip('');button.setProperty('hoverTip',text);button.setAccessibleName(text)
         self.account.setText(getattr(self,'account_html',''))
 
     # ---------- 창 동작 ----------
