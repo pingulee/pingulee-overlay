@@ -56,18 +56,10 @@ watch(
   { immediate: true }
 )
 
-// 'EMERALD I 86' → 'EMRD I 86' (Akari 와 같은 짧은 표기)
-const SHORT: Record<string, string> = {
-  IRON: 'I',
-  BRONZE: 'B',
-  SILVER: 'S',
-  GOLD: 'G',
-  PLATINUM: 'P',
-  EMERALD: 'EMRD',
-  DIAMOND: 'D',
-  MASTER: 'M',
-  GRANDMASTER: 'GM',
-  CHALLENGER: 'C'
+// 티어는 글자 대신 작은 엠블럼으로 보인다 (Community Dragon 의 ranked-mini-crests, assets/tiers)
+const EMBLEMS = import.meta.glob('../assets/tiers/*.svg', { eager: true, import: 'default' }) as Record<string, string>
+function emblem(tier: string | undefined): string | null {
+  return tier ? EMBLEMS[`../assets/tiers/${tier.toLowerCase()}.svg`] || null : null
 }
 const TIER_COLORS: Record<string, string> = {
   IRON: '#8c7b75',
@@ -81,9 +73,10 @@ const TIER_COLORS: Record<string, string> = {
   GRANDMASTER: '#ef4444',
   CHALLENGER: '#f4c874'
 }
+// 'PLATINUM III 40' → [엠블럼] 'III 40'. 엠블럼이 없는 값(언랭 등)은 글자 그대로
 function rank(e: RankEntry | null): string {
   if (!e) return 'N/A'
-  return [SHORT[e.tier] || e.tier, e.division, e.lp].filter((x) => x !== '').join(' ')
+  return [emblem(e.tier) ? '' : e.tier, e.division, e.lp].filter((x) => x !== '' && x != null).join(' ')
 }
 
 const winColor = computed(() => {
@@ -113,8 +106,9 @@ function date(sec: number): string {
           <span v-if="info?.tag" class="tag">#{{ info.tag }}</span>
         </div>
         <div class="ranks">
-          <span :style="{ color: TIER_COLORS[info?.solo?.tier || ''] || 'var(--muted)' }">{{ rank(info?.solo || null) }}</span>
-          <span :style="{ color: TIER_COLORS[info?.flex?.tier || ''] || 'var(--muted)' }">{{ rank(info?.flex || null) }}</span>
+          <span v-for="(e, i) in [info?.solo || null, info?.flex || null]" :key="i" class="rank" :title="e ? e.tier : ''" :style="{ color: TIER_COLORS[e?.tier || ''] || 'var(--muted)' }"
+            ><img v-if="emblem(e?.tier)" :src="emblem(e?.tier)!" class="emblem" alt="" />{{ rank(e) }}</span
+          >
         </div>
       </div>
       <img v-if="champIcon" :src="champIcon" class="champ" alt="" />
@@ -235,6 +229,16 @@ function date(sec: number): string {
   font-size: 11px;
   font-weight: 600;
   margin-top: 2px;
+}
+.rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.emblem {
+  height: 13px;
+  width: auto;
+  flex: none;
 }
 .champ {
   width: 30px;

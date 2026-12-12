@@ -37,6 +37,12 @@ Object.assign(api, {
   getSettingsLock: async () => false,
   respawn: async () => ({ isDead: false, timeLeft: 0, totalTime: 0 }),
   updateStatus: async () => ({ state: 'idle', current: '1.0.0', latest: null }),
+  ongoingPlayer: async (puuid) => {
+    const tiers = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
+    const i = Number(puuid.slice(1)) || 0
+    const rank = (t) => ({ tier: t, division: i >= 7 ? '' : ['I', 'II', 'III', 'IV'][i % 4], lp: 40 + i, wins: 10, losses: 8 })
+    return { puuid, name: '플레이어' + i, tag: 'KR1', level: 100, icon: null, privacy: false, solo: rank(tiers[i]), flex: i % 3 ? rank(tiers[9 - i]) : null, matches: [], winRate: 55, wins: 10, losses: 8, kda: 3 }
+  },
   syncPull: async () => null,
   syncPush: async () => null,
   overlaySettings: async () => ({
@@ -49,7 +55,10 @@ Object.assign(api, {
     queue: '개인 랭크',
     mapName: '소환사의 협곡',
     myPuuid: 'self',
-    teams: {}
+    teams: {
+      ORDER: [0, 1, 2, 3, 4].map((i) => ({ puuid: 'p' + i, championId: null, position: null })),
+      CHAOS: [5, 6, 7, 8, 9].map((i) => ({ puuid: 'p' + i, championId: null, position: null }))
+    }
   }),
   automation: {
     set: () => {},

@@ -2,7 +2,7 @@
 // 설정 화면 '오버레이' 탭. 다른 설정 탭과 같은 모양(제목·설명 + 켜기/끄기 스위치)으로 보여 준다.
 // 적 스펠 & 궁극기 타이머, 아군 궁극기, 골드 비교, 증강 등급(Python 판 feature_overlay.py).
 // 캡처에서 숨기기는 '스트리머 모드'라는 이름으로 프로그램 탭에 있다.
-// 위치는 게임 안에서 오버레이 오른쪽 위 톱니로 바꾸고, 여기서는 기본 위치로 되돌리기만 한다.
+// 위치·크기는 게임 안에서 오버레이 오른쪽 위 톱니로 바꾼다.
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import type { ChatLearnState } from '../../../preload/index'
 import { NSwitch } from 'naive-ui'
@@ -21,7 +21,6 @@ const spellOverlay = ref(true)
 const allyUltimate = ref(true)
 const itemValue = ref(true)
 const augmentTiers = ref(true)
-const moved = ref(false)
 
 async function load(): Promise<void> {
   const s = await window.pinglee.overlaySettings()
@@ -29,7 +28,6 @@ async function load(): Promise<void> {
   allyUltimate.value = s.features.ally_ultimate
   itemValue.value = s.features.item_value
   augmentTiers.value = s.features.augment_tiers
-  moved.value = s.prefs.position !== null || s.prefs.size !== 1
 }
 
 onMounted(load)
@@ -90,10 +88,6 @@ function previewOngoingWindow(): void {
   window.pinglee.toggleOngoingWindow()
 }
 
-async function resetPosition(): Promise<void> {
-  await window.pinglee.setOverlayPrefs({ position: null, size: 1 })
-  moved.value = false
-}
 </script>
 
 <template>
@@ -141,13 +135,6 @@ async function resetPosition(): Promise<void> {
     <n-switch :value="augmentTiers" @update:value="(v: boolean) => setFeature('augment_tiers', v)" />
   </div>
 
-  <div class="row">
-    <div class="label">
-      <div class="title">{{ t('overlay.layout') }}</div>
-      <div class="desc">{{ t('overlay.layoutDesc') }}</div>
-    </div>
-    <button class="reset" :disabled="!moved" @click="resetPosition">{{ t('overlay.reset') }}</button>
-  </div>
 
   <div class="row">
     <div class="label">

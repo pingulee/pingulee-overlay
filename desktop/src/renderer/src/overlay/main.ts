@@ -146,7 +146,8 @@ function draw(): void {
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
 
-  const passed = (Date.now() - frame.at) / 1000
+  // 본체와 이 창의 시계가 몇 ms 어긋나면 음수가 되어 쓰지 않은 칸(0)에 1 이 떴다
+  const passed = Math.max(0, (Date.now() - frame.at) / 1000)
   frame.rows.forEach((player, row) => {
     // 초상화: 둥글게 자르고 금색 테두리
     const portrait = portraitRect(row)
@@ -185,7 +186,7 @@ function draw(): void {
       ctx.strokeStyle = '#785A28'
       ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1)
       const remaining = player.remaining[kind] - passed
-      if (remaining > 0) drawCountdown(rect, remaining)
+      if (player.remaining[kind] > 0 && remaining > 0) drawCountdown(rect, remaining)
     })
   })
   if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
