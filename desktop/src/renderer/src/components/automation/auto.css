@@ -1,0 +1,198 @@
+/* 설정 > 자동화 화면 공용 모양. SettingsView.vue 의 줄(.row)·소제목(.group) 모양과 같다. */
+.auto-page .row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--shell-border);
+}
+.auto-page .row.sub {
+  padding-left: 18px;
+}
+.auto-page .label {
+  flex: 1;
+  min-width: 0;
+}
+.auto-page .title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.auto-page .desc {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.auto-page .desc.accent {
+  color: #c084fc;
+}
+.auto-page .control {
+  width: 140px;
+  flex: 0 0 auto;
+}
+.auto-page .control.small {
+  width: 120px;
+}
+.auto-page .control.wide {
+  width: 260px;
+}
+.auto-page .group {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 30px 0 2px;
+}
+.auto-page .group:first-child {
+  margin-top: 4px;
+}
+.auto-page .subgroup {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 18px 0 0;
+}
+.auto-page .action-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auto-page .action-btn:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+.auto-page .action-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.auto-page .action-btn.primary {
+  border-color: #a855f7;
+  background: #a855f7;
+  color: #fff;
+}
+.auto-page .action-btn.primary:hover:not(:disabled) {
+  background: #9333ea;
+}
+.auto-page .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.auto-chip {
+  position: relative;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--shell-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auto-chip:hover {
+  background: var(--row-hover);
+}
+.auto-chip.active {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.16);
+  color: #d8b4fe;
+}
+.auto-chip .live {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.auto-icons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.auto-icons .more {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 2px;
+}
+.auto-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+.auto-input {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.auto-input:focus {
+  border-color: #a855f7;
+}
+.auto-modal {
+  width: min(920px, 92vw);
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-bg);
+  color: var(--shell-text);
+  border: 1px solid var(--shell-border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  font-family: inherit;
+}
+.auto-modal .modal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.auto-modal .modal-title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 700;
+}
+.auto-modal .modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.auto-modal .action-btn {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auto-modal .action-btn:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+.auto-modal .action-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.auto-modal .action-btn.primary {
+  border-color: #a855f7;
+  background: #a855f7;
+  color: #fff;
+}

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { automationApi } from './automation'
 
 export interface ClientEntry {
   kind: 'tcls' | 'wegame' | 'riot'
@@ -173,6 +174,8 @@ const api = {
     ipcRenderer.on('update:status', (_e, s: UpdateStatus) => cb(s))
   },
   setAutomation: (value: { autoAccept: boolean; acceptDelay: number }) => ipcRenderer.send('automation:set', value),
+  // 자동화 (설정 > 자동화): 게임 흐름·픽밴·챔피언 설정·자동 답장
+  automation: automationApi,
   // 게임 오버레이 설정 (설정 화면 '오버레이' 탭)
   overlaySettings: (): Promise<OverlaySettings> => ipcRenderer.invoke('overlay:settings'),
   setOverlayFeatures: (changes: Partial<OverlayFeatures>): Promise<OverlayFeatures> =>

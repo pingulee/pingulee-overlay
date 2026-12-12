@@ -144,6 +144,69 @@ export async function post(endpoint: string): Promise<boolean> {
   }
 }
 
+/**
+ * 본문(JSON)을 실을 수 있는 요청. 메서드는 GET/POST/PUT/PATCH/DELETE.
+ * 실패하면 ok=false 와 응답 본문의 message 를 돌려준다.
+ */
+export async function request<T = unknown>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  endpoint: string,
+  body?: unknown
+): Promise<{ ok: boolean; status: number; data: T | null; message: string }> {
+  const fail = (message: string): { ok: false; status: number; data: null; message: string } => ({
+    ok: false,
+    status: 0,
+    data: null,
+    message
+  })
+  if (disconnected) return fail('disconnected')
+  const lock = await ensureLock()
+  if (!lock) return fail('not-connected')
+  const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf-8')
+  try {
+    const res = await new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+      const req = httpsRequest(
+        {
+          host: '127.0.0.1',
+          port: lock.port,
+          path: endpoint,
+          method,
+          agent,
+          timeout: 6000,
+          headers: {
+            Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64'),
+            Accept: 'application/json',
+            ...(payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {})
+          }
+        },
+        (r) => {
+          const chunks: Buffer[] = []
+          r.on('data', (c) => chunks.push(c))
+          r.on('end', () => resolve({ status: r.statusCode || 0, body: Buffer.concat(chunks) }))
+        }
+      )
+      req.on('error', reject)
+      req.on('timeout', () => req.destroy(new Error('timeout')))
+      if (payload) req.write(payload)
+      req.end()
+    })
+    let data: unknown = null
+    const text = res.body.toString('utf-8')
+    if (text) {
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = text
+      }
+    }
+    const ok = res.status >= 200 && res.status < 300
+    const message = ok ? '' : String((data as { message?: string } | null)?.message || res.status)
+    return { ok, status: res.status, data: ok ? (data as T) : null, message }
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : String(e))
+  }
+}
+
 async function getBinary(endpoint: string): Promise<Buffer | null> {
   if (disconnected) return null
   const lock = await ensureLock()
@@ -213,7 +276,7 @@ export async function profileIcon(id: number | undefined): Promise<string | null
   return assetDataUrl(`/lol-game-data/assets/v1/profile-icons/${id}.jpg`, 'pi-' + id)
 }
 
-async function assetByPath(path: string | null | undefined): Promise<string | null> {
+export async function assetByPath(path: string | null | undefined): Promise<string | null> {
   if (!path) return null
   let p = path.startsWith('/') ? path : '/' + path
   if (!p.startsWith('/lol-game-data/assets/')) return null
