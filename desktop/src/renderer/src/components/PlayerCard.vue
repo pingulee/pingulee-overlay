@@ -9,7 +9,8 @@ import { status } from '../lcu'
 import { openPlayer } from '../players'
 import { dateTime } from '../format'
 
-const props = defineProps<{ member: TeamMember; self: boolean }>()
+// reloadKey: 현재 큐·단계. 모드가 바뀌면(같은 사람이라도) 그 모드 전적으로 다시 불러온다.
+const props = defineProps<{ member: TeamMember; self: boolean; reloadKey?: string }>()
 const t = useT()
 
 const info = ref<PlayerInfo | null>(null)
@@ -47,7 +48,7 @@ const metTitle = computed(() => {
   return e.length ? t.value('pl.met.last', { t: dateTime(e[0].at) }) : ''
 })
 
-watch(() => props.member.puuid, () => void load(), { immediate: true })
+watch([() => props.member.puuid, () => props.reloadKey], () => void load(), { immediate: true })
 watch(
   () => props.member.championId,
   async (id) => {
