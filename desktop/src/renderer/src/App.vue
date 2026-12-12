@@ -10,17 +10,26 @@ import MatchHistoryView from './views/MatchHistoryView.vue'
 import LoginView from './views/LoginView.vue'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
-import { startPolling } from './lcu'
+import { startPolling, status as lcuStatus } from './lcu'
 
 const t = useT()
 const tab = ref<'history' | 'ongoing' | 'settings'>('history')
 const maximized = ref(false)
 
+// Akari 처럼 클라이언트에 연결되지 않으면 '진행 중인 게임' 탭을 비활성화한다.
 const tabs = computed(() => [
-  { key: 'history', label: t.value('nav.history') },
-  { key: 'ongoing', label: t.value('nav.ongoing') },
-  { key: 'settings', label: t.value('nav.settings') }
+  { key: 'history', label: t.value('nav.history'), disabled: false },
+  { key: 'ongoing', label: t.value('nav.ongoing'), disabled: !lcuStatus.value.connected },
+  { key: 'settings', label: t.value('nav.settings'), disabled: false }
 ])
+
+// 보고 있던 중에 연결이 끊기면 전적 탭으로 돌아간다.
+watch(
+  () => lcuStatus.value.connected,
+  (connected) => {
+    if (!connected && tab.value === 'ongoing') tab.value = 'history'
+  }
+)
 
 function openAccount(): void {
   tab.value = 'settings'
@@ -66,6 +75,7 @@ onMounted(async () => {
               :key="item.key"
               class="tab"
               :class="{ active: tab === item.key }"
+              :disabled="item.disabled"
               @click="tab = item.key as typeof tab"
             >
               {{ item.label }}
@@ -145,8 +155,12 @@ onMounted(async () => {
   padding: 0 14px;
   cursor: pointer;
 }
-.tab:hover {
+.tab:hover:not(:disabled) {
   color: var(--shell-text);
+}
+.tab:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .tab.active {
   color: var(--shell-text);
@@ -161,9 +175,18 @@ onMounted(async () => {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 70%;
-  background: radial-gradient(ellipse 28px 100% at 50% 100%, rgba(168, 85, 247, 0.28), transparent 75%);
+  height: 100%;
+  /* Blitz 처럼 막대에서 위로, 글자 전체를 은은하게 비춘다 */
+  background: radial-gradient(
+    ellipse 50% 100% at 50% 100%,
+    rgba(168, 85, 247, 0.38),
+    rgba(168, 85, 247, 0.14) 50%,
+    transparent 100%
+  );
   pointer-events: none;
+}
+.tab.active {
+  text-shadow: 0 0 14px rgba(168, 85, 247, 0.7);
 }
 /* Blitz 와 같은 크기: 글자 길이와 상관없이 폭 24px · 높이 3px, 가운데 */
 .tab.active::after {

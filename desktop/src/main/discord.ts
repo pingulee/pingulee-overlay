@@ -13,6 +13,9 @@ import { createServer, type Server, type IncomingMessage, type ServerResponse } 
 import { createHmac, timingSafeEqual, randomBytes } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'fs'
 import { join, dirname } from 'path'
+import fontPath from '../../resources/Pretendard-SemiBold.ttf?asset'
+import titleFontPath from '../../resources/Comfortaa-Regular.woff2?asset'
+import logoPath from '../../resources/logo-192.png?asset'
 
 const CLIENT_ID = '1581245307658961038' // Discord 앱 'pingulee overlay' Client ID (공개 값)
 const REDIRECT_PORT = 53134
@@ -153,15 +156,43 @@ async function fetchProfile(token: string): Promise<DiscordProfile> {
   return profile
 }
 
-const CALLBACK_PAGE = (doneText: string): string => `<!doctype html><html><head><meta charset="utf-8"><title>pinglee</title>
-<style>body{background:#141416;color:#e6e6ea;font-family:"Segoe UI","Malgun Gothic",sans-serif;display:flex;
-align-items:center;justify-content:center;height:100vh;margin:0}div{font-size:18px}</style></head>
-<body><div id="m">pinglee</div><script>
+// 브라우저에 뜨는 로그인 완료 페이지. 앱 로그인 화면과 같은 모양(로고 + Comfortaa 제목 + Pretendard 본문).
+const CALLBACK_PAGE = (doneText: string): string => `<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>pingulee</title>
+<style>
+@font-face{font-family:Pretendard;src:url(/font.ttf) format('truetype');font-weight:600}
+@font-face{font-family:Comfortaa;src:url(/title.woff2) format('woff2')}
+html,body{height:100%;margin:0}
+body{background:#141416;color:#e4e4e7;font-family:Pretendard,"Malgun Gothic",sans-serif;
+ display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased}
+.card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 48px}
+img{width:96px;height:96px;filter:drop-shadow(0 0 24px rgba(168,85,247,.55))}
+h1{font-family:Comfortaa,sans-serif;font-weight:700;font-size:30px;margin:14px 0 0;letter-spacing:.5px}
+#m{margin-top:22px;font-size:15px;font-weight:600;line-height:1.6;color:rgba(255,255,255,.72);max-width:380px;word-break:keep-all}
+#m.done{color:#e4e4e7}
+.check{display:none;width:44px;height:44px;margin-top:26px;border-radius:50%;background:#22c55e;
+ align-items:center;justify-content:center}
+.check.on{display:flex}
+.check svg{width:22px;height:22px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style></head>
+<body><div class="card">
+<img src="/logo.png" alt="">
+<h1>pingulee</h1>
+<div class="check" id="c"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+<div id="m">&middot; &middot; &middot;</div>
+</div><script>
 const p=new URLSearchParams(location.hash.slice(1));
 fetch('/token',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({token:p.get('access_token'),state:p.get('state'),error:new URLSearchParams(location.search).get('error')})})
-.then(()=>{document.getElementById('m').textContent=${JSON.stringify(doneText)}});
+.then(()=>{const m=document.getElementById('m');m.textContent=${JSON.stringify(doneText)};m.className='done';
+ document.getElementById('c').className='check on'});
 </script></body></html>`
+
+const STATIC: Record<string, [string, string]> = {
+  '/font.ttf': [fontPath, 'font/ttf'],
+  '/title.woff2': [titleFontPath, 'font/woff2'],
+  '/logo.png': [logoPath, 'image/png']
+}
 
 export interface LoginResult {
   profile?: DiscordProfile
@@ -183,7 +214,7 @@ export function login(doneText: string, timeoutMs = 180000): Promise<LoginResult
       if (server) {
         const s = server
         server = null
-        s.close()
+        setTimeout(() => s.close(), 5000)
       }
       if (data.error || !data.token) return resolve({ error: data.error || 'cancelled' })
       if (data.state !== state) return resolve({ error: 'state mismatch' })
@@ -201,6 +232,16 @@ export function login(doneText: string, timeoutMs = 180000): Promise<LoginResult
       if (req.method === 'GET' && url.startsWith('/callback')) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         res.end(CALLBACK_PAGE(doneText))
+      } else if (req.method === 'GET' && STATIC[url]) {
+        const [file, type] = STATIC[url]
+        try {
+          const body = readFileSync(file)
+          res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
+          res.end(body)
+        } catch {
+          res.writeHead(404)
+          res.end()
+        }
       } else if (req.method === 'POST' && url === '/token') {
         let body = ''
         req.on('data', (c) => {

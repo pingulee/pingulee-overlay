@@ -1,7 +1,7 @@
 import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage } from 'electron'
-import { join } from 'path'
+import { join, normalize } from 'path'
 import { spawn, execFile } from 'child_process'
-import { existsSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import { loadProfile, login, signOut, avatarDataUrl, type DiscordProfile } from './discord'
 import * as lcu from './lcu'
 import appIcon from '../../resources/icon.png?asset'
@@ -104,30 +104,53 @@ ipcMain.on('window:close', () => mainWindow?.close())
 ipcMain.handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false)
 
 // ---- 설치된 롤 클라이언트 찾기 (중국 TCLS/WeGame, Riot) ----
-function regQuery(root: string, key: string, value: string): Promise<string | null> {
+// 레지스트리 값을 UTF-8 로 읽는다. reg.exe 는 시스템 코드페이지(GBK 등)로 내보내
+// '英雄联盟' 같은 한자 경로가 깨지므로 PowerShell 로 읽는다.
+function regValue(path: string, value: string): Promise<string | null> {
+  const command =
+    "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new(); " +
+    `(Get-ItemProperty -LiteralPath '${path}' -Name '${value}' -ErrorAction SilentlyContinue).'${value}'`
   return new Promise((resolve) => {
-    execFile('reg', ['query', `${root}\\${key}`, '/v', value], { windowsHide: true }, (err, stdout) => {
-      if (err || !stdout) return resolve(null)
-      const match = stdout.match(new RegExp(value + '\\s+REG_\\w+\\s+(.+)', 'i'))
-      resolve(match ? match[1].trim() : null)
-    })
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', command],
+      { windowsHide: true, timeout: 8000, encoding: 'utf8' },
+      (err, stdout) => resolve(err ? null : stdout.trim() || null)
+    )
   })
 }
 
+// 중국 서버(텐센트) 롤은 설치 프로그램이 Tencent\LOL 의 InstallPath 에 설치 폴더를 적는다. (Python 판과 동일)
+const TENCENT_KEYS = ['Software\\Tencent\\LOL', 'SOFTWARE\\WOW6432Node\\Tencent\\LOL']
+
 async function tencentRoot(): Promise<string | null> {
-  for (const root of ['HKCU', 'HKLM']) {
-    const path = await regQuery(root, 'Software\\Tencent\\LOL', 'InstallPath')
-    if (path && existsSync(path)) return path
+  for (const hive of ['HKCU:', 'HKLM:']) {
+    for (const key of TENCENT_KEYS) {
+      const path = await regValue(`${hive}\\${key}`, 'InstallPath')
+      if (path && existsSync(path)) return path
+    }
   }
   return null
 }
 
-async function riotRoot(): Promise<string | null> {
-  const candidates = [
-    'C:\\Riot Games\\Riot Client\\RiotClientServices.exe',
-    'D:\\Riot Games\\Riot Client\\RiotClientServices.exe'
-  ]
-  for (const c of candidates) if (existsSync(c)) return c
+// RiotClientInstalls.json 에 적힌 Riot 클라이언트 중 실제로 있는 것. (Python 판과 동일)
+function riotRoot(): string | null {
+  const file = join(process.env['ProgramData'] || 'C:\\ProgramData', 'Riot Games', 'RiotClientInstalls.json')
+  let data: Record<string, unknown>
+  try {
+    data = JSON.parse(readFileSync(file, 'utf-8'))
+  } catch {
+    return null
+  }
+  const candidates: string[] = []
+  const associated = data['associated_client']
+  if (associated && typeof associated === 'object') {
+    for (const v of Object.values(associated as Record<string, unknown>)) if (typeof v === 'string') candidates.push(v)
+  }
+  for (const k of ['rc_default', 'rc_live']) if (typeof data[k] === 'string') candidates.push(data[k] as string)
+  for (const c of candidates) {
+    if (/riotclientservices\.exe$/i.test(c) && existsSync(c)) return normalize(c)
+  }
   return null
 }
 
@@ -135,6 +158,7 @@ export interface ClientEntry {
   kind: 'tcls' | 'wegame' | 'riot'
   title: string
   path: string
+  icon?: string | null
 }
 
 async function installedClients(): Promise<ClientEntry[]> {
@@ -146,12 +170,23 @@ async function installedClients(): Promise<ClientEntry[]> {
     const wegame = join(tencent, 'WeGameLauncher', 'launcher.exe')
     if (existsSync(wegame)) list.push({ kind: 'wegame', title: 'WeGame', path: wegame })
   }
-  const riot = await riotRoot()
+  const riot = riotRoot()
   if (riot) list.push({ kind: 'riot', title: 'Riot Client', path: riot })
   return list
 }
 
-ipcMain.handle('clients:list', () => installedClients())
+// 실행 파일 아이콘(Python 판 QFileIconProvider 와 같은 것)을 data URL 로 붙인다.
+ipcMain.handle('clients:list', async () => {
+  const list = await installedClients()
+  for (const entry of list) {
+    try {
+      entry.icon = (await app.getFileIcon(entry.path, { size: 'large' })).toDataURL()
+    } catch {
+      entry.icon = null
+    }
+  }
+  return list
+})
 ipcMain.handle('clients:launch', (_e, entry: ClientEntry) => {
   try {
     if (entry.kind === 'riot') {

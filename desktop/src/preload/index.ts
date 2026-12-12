@@ -4,6 +4,7 @@ export interface ClientEntry {
   kind: 'tcls' | 'wegame' | 'riot'
   title: string
   path: string
+  icon?: string | null
 }
 
 export interface DiscordProfile {

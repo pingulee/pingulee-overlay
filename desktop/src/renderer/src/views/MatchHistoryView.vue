@@ -4,6 +4,8 @@ import { status } from '../lcu'
 import { useT, lang } from '../i18n'
 import type { MatchRow } from '../../../preload/index'
 import SummonerCard from '../components/SummonerCard.vue'
+import AuraLogo from '../components/AuraLogo.vue'
+import ClientList from '../components/ClientList.vue'
 
 const t = useT()
 const matches = ref<MatchRow[]>([])
@@ -57,8 +59,12 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
 </script>
 
 <template>
-  <div v-if="!status.connected" class="center">
-    <p class="muted">{{ t('history.connect') }}</p>
+  <!-- 클라이언트가 안 켜져 있으면: Python 판처럼 오오라 로고 + 이름 + 버전 + 설치된 클라이언트 -->
+  <div v-if="!status.connected" class="startup">
+    <AuraLogo :logo-size="120" />
+    <div class="brand-title">pingulee</div>
+    <div class="brand-ver">v2.0.0</div>
+    <ClientList class="clients" :none="t('client.none')" />
   </div>
 
   <div v-else class="history">
@@ -109,6 +115,29 @@ const resultLabel = computed(() => (m: MatchRow) => t.value('match.' + m.result)
 </template>
 
 <style scoped>
+.startup {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0 40px;
+}
+.brand-title {
+  font-family: 'Comfortaa', sans-serif;
+  font-weight: 700;
+  font-size: 30px;
+  letter-spacing: 0.5px;
+  margin-top: -6px;
+}
+.brand-ver {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.clients {
+  margin-top: 40px;
+}
 .center {
   height: 100%;
   display: flex;
