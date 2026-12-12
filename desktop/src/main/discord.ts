@@ -135,7 +135,7 @@ function saveToken(token: string, expiresInSec: number): void {
   writeFileSync(tokenPath(), safeStorage.encryptString(body))
 }
 
-function loadToken(): string | null {
+export function loadToken(): string | null {
   try {
     if (!safeStorage.isEncryptionAvailable()) return null
     const data = JSON.parse(safeStorage.decryptString(readFileSync(tokenPath())))

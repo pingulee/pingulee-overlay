@@ -37,6 +37,8 @@ Object.assign(api, {
   getSettingsLock: async () => false,
   respawn: async () => ({ isDead: false, timeLeft: 0, totalTime: 0 }),
   updateStatus: async () => ({ state: 'idle', current: '1.0.0', latest: null }),
+  syncPull: async () => null,
+  syncPush: async () => null,
   overlaySettings: async () => ({
     features: { spell_overlay: true, ally_ultimate: true, item_value: true, augment_tiers: true },
     prefs: { capture_protection: true, position: null, size: 1 }

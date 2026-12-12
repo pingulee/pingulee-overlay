@@ -9,7 +9,14 @@ async function mount(): Promise<void> {
   let root: Component
   if (location.hash === '#login') root = (await import('./LoginApp.vue')).default
   else if (location.hash === '#ongoing') root = (await import('./OngoingWindowApp.vue')).default
-  else root = (await import('./App.vue')).default
+  else {
+    // 본 창: 계정에 저장된 설정을 먼저 받아 적용한 뒤 화면을 띄운다(설정 모듈들이 적용된 값을 읽도록)
+    const sync = await import('./settingsSync')
+    await sync.pullBeforeStart().catch(() => undefined)
+    applyShellVars() // 받아 온 테마 반영
+    root = (await import('./App.vue')).default
+    sync.watchChanges()
+  }
   createApp(root).mount('#app')
 }
 void mount()

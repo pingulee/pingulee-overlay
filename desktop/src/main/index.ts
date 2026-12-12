@@ -9,6 +9,7 @@ import * as updater from './updater'
 import * as ongoing from './ongoing'
 import { registerPlayerIpc } from './players'
 import * as clientTools from './clientTools'
+import { registerSettingsSync } from './settingsSync'
 import { registerToolkit } from './toolkit'
 import { loadWindowState, trackWindowState } from './windowState'
 import { startOverlay, stopOverlay } from './overlay'
@@ -358,6 +359,7 @@ ipcMain.handle('client:lock-set', (_e, locked: boolean) => clientTools.setSettin
 ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fixWindow(w, h))
 ipcMain.on('automation:set', (_e, value: Partial<automation.AutomationSettings>) => automation.configure(value))
 automation.init()
+registerSettingsSync()
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 // 도구 탭 (Akari toolkit 이식)
 registerToolkit()

@@ -220,6 +220,11 @@ const api = {
   setOverlayPrefs: (changes: Partial<OverlayPrefs>): Promise<OverlayPrefs> =>
     ipcRenderer.invoke('overlay:set-prefs', changes),
   setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value),
+  // 계정별 설정 동기화 (src/main/settingsSync.ts)
+  syncPull: (): Promise<{ account: string; settings: Record<string, unknown> | null; updatedAt: number } | null> =>
+    ipcRenderer.invoke('sync:pull'),
+  syncPush: (settings: unknown): Promise<{ account: string; updatedAt: number } | null> =>
+    ipcRenderer.invoke('sync:push', settings),
   // 도구 탭: 액션 이름과 인자를 보내고 { ok, data } / { ok: false, error } 를 받는다 (src/main/toolkit.ts)
   toolkit: (action: string, ...args: unknown[]): Promise<{ ok: boolean; data?: any; error?: string }> =>
     ipcRenderer.invoke('toolkit:call', action, ...args),
