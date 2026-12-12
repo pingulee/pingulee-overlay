@@ -25,12 +25,18 @@ import type { AllyUlt, AugmentEntry, AugmentMatch, FeatureFrame, Scoreboard } fr
 type Json = Record<string, any>
 
 const VK_TAB = 0x09
+const VK_RETURN = 0x0d
+const VK_ESCAPE = 0x1b
 let win: BrowserWindow | null = null
 let raw: Json | null = null
 let rawAt = 0
 let features: Features = loadFeatures()
 let featuresAt = 0
 let tabDown = false
+// 채팅 입력 중인지: 롤은 Enter 로 채팅을 열고(보내면 닫힘), Esc 로 닫는다. 입력 중 Tab 에는 점수판이 안 뜬다
+let chatOpen = false
+let enterDown = false
+let escDown = false
 let lastBounds = ''
 let shown = false
 let lastGameTime: number | null = null
@@ -641,12 +647,21 @@ function tick(): void {
 
 /** Tab 키: 롤 창이 맨 앞일 때만. 떼는 즉시 골드 비교를 지우도록 따로 자주 본다. */
 function watchTab(): void {
-  let down = win32.keyDown(VK_TAB)
+  // 8ms 마다 도는 곳이라 키가 바뀐 때만 롤 창이 앞에 있는지 확인한다
+  const front = (): boolean => {
+    const game = win32.findGame()
+    return Boolean(game) && win32.foregroundWindow() === game
+  }
+  const enter = win32.keyDown(VK_RETURN)
+  const esc = win32.keyDown(VK_ESCAPE)
+  if (enter && !enterDown && front()) chatOpen = !chatOpen
+  if (esc && !escDown && front()) chatOpen = false
+  enterDown = enter
+  escDown = esc
+  if (!raw) chatOpen = false // 게임이 끝나면 처음 상태로
+  let down = win32.keyDown(VK_TAB) && !chatOpen
   if (down !== tabDown) {
-    if (down) {
-      const game = win32.findGame()
-      down = Boolean(game) && win32.foregroundWindow() === game
-    }
+    if (down) down = front()
     if (down !== tabDown) {
       tabDown = down
       send('features:tab', down)
