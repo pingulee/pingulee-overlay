@@ -20,7 +20,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-CLIENT_ID = ''  # Discord 앱 Client ID (공개 값)
+CLIENT_ID = '1581245307658961038'  # Discord 앱 'pingulee overlay' Client ID (공개 값, 비밀 아님)
 REDIRECT_PORT = 53134
 REDIRECT_URI = f'http://127.0.0.1:{REDIRECT_PORT}/callback'
 SCOPES = 'identify'
