@@ -106,14 +106,14 @@ with tempfile.TemporaryDirectory() as directory:
  # 앱 설정: 언어를 한국어로 바꾸면 사이드바와 패널이 바로 바뀐다.
  dialog.show_page('app');app.processEvents()
  import app_settings
- combo=dialog.controls['language'];combo.setCurrentIndex([c for c,_ in app_settings.LANGUAGES].index('ko'));app.processEvents();app.processEvents()
+ combo=dialog.controls['language'];combo.choose([c for c,_ in app_settings.LANGUAGES].index('ko'));app.processEvents();app.processEvents()
  assert app_settings.get('language')=='ko'
  assert w._chrome.preferences.text().strip()=='설정',w._chrome.preferences.text()
  assert w.settings_panel.title.text()=='설정 - 앱',w.settings_panel.title.text()
  w.grab().save(str(root/'build/app-settings-preview.png'))
  # 닫기 버튼만으로 닫힌다.
  w.settings_panel.close_button.click();app.processEvents();assert w.settings_panel.isHidden()
- combo=w.settings_panel.controls['language'];combo.setCurrentIndex(0);app.processEvents();app.processEvents()
+ combo=w.settings_panel.controls['language'];combo.choose(0);app.processEvents();app.processEvents()
  assert app_settings.get('language')=='en'
  assert not feature_settings.FeatureSettings(pathlib.Path(directory)/'features.json').enabled('ally_ultimate')
 # 전적 페이지(Blitz 모양): 가짜 데이터로 그려 본다. 실제 클라이언트 조회는 막는다.
@@ -148,13 +148,27 @@ w.grab().save(str(root/'build/light-history-preview.png'))
 w.show_page('ongoing');[app.processEvents() for _ in range(4)];w.grab().save(str(root/'build/light-ongoing-preview.png'))
 w._chrome.change_theme('dark');[app.processEvents() for _ in range(4)]
 # 머리글 버튼 말풍선: 기본 툴팁 대신 검은 둥근 말풍선
-w._chrome.hover_tips.target=w._chrome.language_button;w._chrome.hover_tips.tip.show_below(w._chrome.language_button,w._chrome.language_button.property('hoverTip'))
-app.processEvents();assert w._chrome.hover_tips.tip.isVisible() and w._chrome.language_button.toolTip()==''
+b=w._chrome.github_button;w._chrome.hover_tips.target=b;w._chrome.hover_tips.tip.show_below(b,b.property('hoverTip'))
+app.processEvents();assert w._chrome.hover_tips.tip.isVisible() and b.toolTip()==''
+assert not hasattr(w._chrome,'language_button') and not hasattr(w._chrome,'theme_button')
 w._chrome.hover_tips.tip.grab().save(str(root/'build/hover-tip.png'));w._chrome.hover_tips.tip.hide()
+# 설정을 열면 위쪽 메뉴까지 어둡게 덮여 뒤를 누를 수 없다.
+w.open_settings('app');[app.processEvents() for _ in range(4)]
+panel=w.settings_panel;tab=w._chrome.history
+center=tab.mapTo(w,tab.rect().center())
+assert panel.geometry().top()<=2 and w.childAt(center) is not tab,(panel.geometry(),w.childAt(center))
+w.grab().save(str(root/'build/settings-modal.png'));panel.close_panel();app.processEvents()
+assert w.childAt(center) is tab
 # 테마 버튼은 메뉴 없이 누를 때마다 바뀐다.
 import app_settings
-w._chrome.theme_button.click();[app.processEvents() for _ in range(4)];assert app_settings.get('theme')=='light'
-w._chrome.theme_button.click();[app.processEvents() for _ in range(4)];assert app_settings.get('theme')=='dark'
+# 설정의 선택 목록: 휠로는 안 바뀌고 클릭해서 고른다.
+w.open_settings('app');[app.processEvents() for _ in range(4)]
+from settings_panel import Dropdown
+theme_box=w.settings_panel.controls['theme'];assert isinstance(theme_box,Dropdown)
+theme_box.open_popup();app.processEvents();theme_box.popup.grab().save(str(root/'build/dropdown-popup.png'));theme_box.popup.close()
+theme_box.choose(1);[app.processEvents() for _ in range(6)];assert app_settings.get('theme')=='light'
+w.settings_panel.controls['theme'].choose(0);[app.processEvents() for _ in range(6)];assert app_settings.get('theme')=='dark'
+w.settings_panel.close_panel()
 img=w.grab().toImage();assert img.pixelColor(img.width()//2,img.height()-30).lightness()<60
 w.hide()
 """.replace('ROOT',repr(str(ROOT)),1)

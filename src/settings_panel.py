@@ -2,7 +2,7 @@
 
 왼쪽: 앱 설정 / 오버레이, 오른쪽: 선택한 페이지.
 """
-from PySide6.QtCore import Qt, QRectF, QSize, QPropertyAnimation, Property, QEasingCurve, QEvent
+from PySide6.QtCore import Qt, QRectF, QSize, QPoint, Signal, QPropertyAnimation, Property, QEasingCurve, QEvent
 from PySide6.QtGui import QPainter, QPainterPath, QFont
 from theme import QColor
 from PySide6.QtWidgets import (QWidget, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -28,6 +28,8 @@ STYLE = '''
   QFrame#rowDivider {background:#262930;border:0;max-height:1px;min-height:1px;}
   QLabel#rowTitle {color:#ececf0;font-size:14px;font-weight:600;}
   QLabel#rowDescription {color:#8d919c;font-size:12px;}
+  QPushButton#dropdown {background:#262a33;color:#ececf0;border:1px solid #31353f;border-radius:8px;padding:6px 10px;font-size:13px;min-width:120px;text-align:left;}
+  QPushButton#dropdown:hover {border-color:#454a56;}
   QComboBox {background:#262a33;color:#ececf0;border:1px solid #31353f;border-radius:8px;padding:6px 10px;font-size:13px;min-width:140px;}
   QComboBox:hover {border-color:#454a56;}
   QComboBox::drop-down {border:0;width:22px;}
@@ -41,8 +43,104 @@ STYLE = '''
 
 
 def ui_icon(name, size=20):
+    if name == 'pingulee':
+        # 앱 설정 메뉴의 펭귄(프로그램 로고) 아이콘
+        from paths import resource_root
+        from PySide6.QtGui import QIcon
+        return QIcon(str(resource_root() / 'assets/pingulee.png'))
     from companion_chrome import fluent_icon
     return fluent_icon(name, size)
+
+
+class DropdownPopup(QFrame):
+    """Blitz 같은 선택 목록: 둥근 어두운 상자, 고른 항목은 밝은 바탕과 오른쪽 체크 표시."""
+    def __init__(self, dropdown):
+        super().__init__(None, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WA_DeleteOnClose, True)
+        box = QFrame(self)
+        box.setObjectName('dropdownBox')
+        box.setStyleSheet('''
+          QFrame#dropdownBox {background:#1b1d22;border:1px solid #2c2f37;border-radius:10px;}
+          QPushButton {background:transparent;border:0;border-radius:7px;color:#e6e6ea;font-size:13px;text-align:left;padding:0 12px;min-height:34px;}
+          QPushButton:hover {background:#24272e;}
+          QPushButton[selected="true"] {background:#33363e;color:#ffffff;}
+        ''')
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(box)
+        rows = QVBoxLayout(box)
+        rows.setContentsMargins(6, 6, 6, 6)
+        rows.setSpacing(2)
+        check = ui_icon('checkmark_16_regular', 32)
+        for index, (label, _data) in enumerate(dropdown.items):
+            row = QPushButton()
+            row.setCursor(Qt.PointingHandCursor)
+            row.setProperty('selected', index == dropdown.index)
+            line = QHBoxLayout(row)
+            line.setContentsMargins(12, 0, 10, 0)
+            text = QLabel(label)
+            text.setStyleSheet('background:transparent;color:inherit;font-size:13px;')
+            text.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+            line.addWidget(text, 1)
+            if index == dropdown.index and check is not None:
+                mark = QLabel()
+                mark.setPixmap(check.pixmap(QSize(16, 16)))
+                mark.setStyleSheet('background:transparent;')
+                mark.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+                line.addWidget(mark)
+            row.clicked.connect(lambda checked=False, index=index: (self.close(), dropdown.choose(index)))
+            rows.addWidget(row)
+        self.adjustSize()
+        self.resize(max(self.width(), dropdown.width() + 16, 150), self.height())
+
+
+class Dropdown(QPushButton):
+    """클릭으로만 여는 선택 상자 (마우스 휠로는 바뀌지 않음). changed(data) 신호를 낸다."""
+    changed = Signal(object)
+
+    def __init__(self, items, current=None, parent=None):
+        super().__init__(parent)
+        self.setObjectName('dropdown')
+        self.setCursor(Qt.PointingHandCursor)
+        self.items = list(items)
+        datas = [data for _label, data in self.items]
+        self.index = datas.index(current) if current in datas else 0
+        self.setLayoutDirection(Qt.RightToLeft)  # 화살표 아이콘을 오른쪽에
+        arrow = ui_icon('chevron_down_16_regular', 32)
+        if arrow is not None:
+            self.setIcon(arrow)
+            self.setIconSize(QSize(12, 12))
+        self.clicked.connect(self.open_popup)
+        self.refresh()
+
+    def refresh(self):
+        self.setText(self.items[self.index][0] if self.items else '')
+
+    def data(self):
+        return self.items[self.index][1] if self.items else None
+
+    def choose(self, index):
+        if index == self.index:
+            return
+        self.index = index
+        self.refresh()
+        self.changed.emit(self.data())
+
+    def open_popup(self):
+        popup = DropdownPopup(self)
+        bottom_right = self.mapToGlobal(QPoint(self.width(), -4))
+        popup.move(bottom_right.x() - popup.width(), bottom_right.y() - popup.height())
+        screen = self.screen().availableGeometry() if self.screen() else None
+        if screen is not None and popup.y() < screen.top():
+            # 위에 자리가 없으면 아래로 연다.
+            below = self.mapToGlobal(QPoint(self.width(), self.height() + 4))
+            popup.move(below.x() - popup.width(), below.y())
+        popup.show()
+        self.popup = popup
+
+    def wheelEvent(self, event):
+        event.ignore()  # 휠은 스크롤에 넘긴다
 
 
 class ToggleSwitch(QAbstractButton):
@@ -142,17 +240,13 @@ class SettingsPanel(QWidget):
         self.hide()
 
     # ---------- 배치 ----------
-    def top_offset(self):
-        # 위쪽 머리글(로고·가로 메뉴) 아래부터 덮는다.
-        header = getattr(getattr(self.window, '_chrome', None), 'header', None)
-        return header.height() + 1 if header is not None else 36
-
     def place(self):
-        area = self.host.rect().adjusted(2, 2 + self.top_offset(), -2, -2)
+        # Blitz처럼 위쪽 메뉴까지 창 전체를 어둡게 덮어 뒤를 누를 수 없게 하고, 패널은 가운데에 띄운다.
+        area = self.host.rect().adjusted(2, 2, -2, -2)
         self.setGeometry(area)
-        width = min(1100, max(600, area.width() - 96))
-        height = min(900, max(420, area.height() - 44))
-        self.panel.setGeometry((area.width() - width) // 2, 12, width, height)
+        width = min(1200, max(600, area.width() - 128))
+        height = min(900, max(420, area.height() - 80))
+        self.panel.setGeometry((area.width() - width) // 2, (area.height() - height) // 2, width, height)
 
     def eventFilter(self, watched, event):
         if watched is self.host and event.type() == QEvent.Resize and not self.isHidden():
@@ -164,15 +258,8 @@ class SettingsPanel(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         path = QPainterPath()
         rect = QRectF(self.rect())
-        radius = 12
-        # 위는 각지고(제목 줄 아래), 아래 두 모서리만 창 모서리처럼 둥글게
-        path.moveTo(rect.left(), rect.top())
-        path.lineTo(rect.right(), rect.top())
-        path.lineTo(rect.right(), rect.bottom() - radius)
-        path.quadTo(rect.right(), rect.bottom(), rect.right() - radius, rect.bottom())
-        path.lineTo(rect.left() + radius, rect.bottom())
-        path.quadTo(rect.left(), rect.bottom(), rect.left(), rect.bottom() - radius)
-        path.closeSubpath()
+        # 창 전체를 덮으므로 네 모서리 모두 창 모서리처럼 둥글게
+        path.addRoundedRect(rect, 12, 12)
         painter.fillPath(path, QColor(0, 0, 0, 150))
         painter.end()
 
@@ -240,7 +327,7 @@ class SettingsPanel(QWidget):
         side.addLayout(brand)
         side.addSpacing(18)
         self.nav_buttons = {}
-        for key, label, icon in (('app', tr('App Settings'), 'flash_20_filled'), ('overlay', tr('Overlay'), 'layer_20_filled')):
+        for key, label, icon in (('app', tr('App Settings'), 'pingulee'), ('overlay', tr('Overlay'), 'layer_20_filled')):
             button = QPushButton('  ' + label)
             button.setObjectName('navItem')
             button.setCheckable(True)
@@ -325,19 +412,12 @@ class SettingsPanel(QWidget):
         rows.setSpacing(0)
         self.controls = {}
 
-        language = QComboBox()
-        for code, label in app_settings.LANGUAGES:
-            language.addItem(label, code)
-        language.setCurrentIndex(max(0, [c for c, _ in app_settings.LANGUAGES].index(app_settings.get('language'))
-                                     if app_settings.get('language') in [c for c, _ in app_settings.LANGUAGES] else 0))
-        language.currentIndexChanged.connect(lambda index: self.change_language(language.itemData(index)))
+        language = Dropdown([(label, code) for code, label in app_settings.LANGUAGES], app_settings.get('language'))
+        language.changed.connect(self.change_language)
         self.controls['language'] = language
 
-        theme = QComboBox()
-        theme.addItem(tr('Dark'), 'dark')
-        theme.addItem(tr('Light'), 'light')
-        theme.setCurrentIndex(max(0, theme.findData(app_settings.get('theme'))))
-        theme.currentIndexChanged.connect(lambda index: self.change_theme(theme.itemData(index)))
+        theme = Dropdown([(tr('Dark'), 'dark'), (tr('Light'), 'light')], app_settings.get('theme'))
+        theme.changed.connect(self.change_theme)
         self.controls['theme'] = theme
 
         entries = [

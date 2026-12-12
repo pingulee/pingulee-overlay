@@ -1,4 +1,4 @@
-﻿"""접히는 사이드바와 둥근 테두리를 가진 전적 창 프레임."""
+"""접히는 사이드바와 둥근 테두리를 가진 전적 창 프레임."""
 from i18n import tr
 from PySide6.QtCore import Qt,QObject,QEvent,QPoint,QRectF,QSettings,QSize
 from PySide6.QtGui import QPainter,QPainterPath,QPixmap,QIcon,QPen,QRegion
@@ -299,9 +299,7 @@ class WindowChrome(QObject):
             version=''
         self.version=QLabel(version);self.version.setObjectName('versionText');top.addWidget(self.version)
         top.addStretch(1)
-        self.language_button=self.header_button('translate_20_regular',self.open_language_menu);top.addWidget(self.language_button)
         self.github_button=self.header_button('github',self.open_github);top.addWidget(self.github_button)
-        self.theme_button=self.header_button(self.theme_icon_name(),self.toggle_theme);top.addWidget(self.theme_button)
         top.addSpacing(8)
         self.controls_holder=QWidget();self.controls_holder.setFixedSize(46*3,40);top.addWidget(self.controls_holder)
         rows.addWidget(first)
@@ -330,42 +328,10 @@ class WindowChrome(QObject):
         button.installEventFilter(self.hover_tips)
         button.clicked.connect(callback);return button
 
-    def popup_below(self,menu,button):
-        menu.exec(button.mapToGlobal(QPoint(button.width()-menu.sizeHint().width(),button.height()+4)))
-
-    def open_language_menu(self):
-        from PySide6.QtWidgets import QMenu
-        import app_settings
-        menu=QMenu(self.window);current=app_settings.get('language')
-        for code,label in app_settings.LANGUAGES:
-            action=menu.addAction(label);action.setCheckable(True);action.setChecked(code==current)
-            action.triggered.connect(lambda checked=False,code=code:self.change_language(code))
-        self.popup_below(menu,self.language_button)
-
-    def change_language(self,code):
-        import app_settings
-        if code==app_settings.get('language'):return
-        app_settings.set('language',code)
-        if hasattr(self.window,'retranslate'):self.window.retranslate()
-        panel=getattr(self.window,'settings_panel',None)
-        if panel is not None:
-            page=panel.page;panel.build();panel.show_page(page)
-
     def open_github(self):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
         QDesktopServices.openUrl(QUrl(GITHUB_URL))
-
-    def toggle_theme(self):
-        """누를 때마다 다크 <-> 라이트."""
-        import app_settings
-        self.change_theme('light' if app_settings.get('theme')=='dark' else 'dark')
-
-    @staticmethod
-    def theme_icon_name():
-        # 지금 다크면 달, 라이트면 해
-        import app_settings
-        return 'weather_sunny_20_regular' if app_settings.get('theme')=='light' else 'weather_moon_20_regular'
 
     def change_theme(self,code):
         import app_settings,theme
@@ -376,7 +342,7 @@ class WindowChrome(QObject):
 
     def refresh_icons(self):
         """아이콘은 그릴 때 색이 정해지므로 테마가 바뀌면 다시 만든다."""
-        for button,name in ((self.language_button,'translate_20_regular'),(self.github_button,'github'),(self.theme_button,self.theme_icon_name())):
+        for button,name in ((self.github_button,'github'),):
             icon=fluent_icon(name,40)
             if icon is not None:button.setIcon(icon)
         for button,name in zip(self.titlebar.controls.findChildren(QPushButton),('minimize','maximize','close')):button.setIcon(symbol(name))
@@ -436,9 +402,7 @@ class WindowChrome(QObject):
         name=getattr(self,'account_name',None)
         if name:self.history.setText(name);self.history.setToolTip(tr('Match History'))
         # 기본 툴팁 대신 검은 둥근 말풍선(HoverTip)을 쓴다.
-        dark=__import__('app_settings').get('theme')=='dark'
-        for button,text in ((self.language_button,tr('Change language')),(self.github_button,'GitHub'),
-                            (self.theme_button,tr('Switch to light mode') if dark else tr('Switch to dark mode'))):
+        for button,text in ((self.github_button,'GitHub'),):
             button.setToolTip('');button.setProperty('hoverTip',text);button.setAccessibleName(text)
         self.account.setText(getattr(self,'account_html',''))
 
@@ -461,6 +425,8 @@ class WindowChrome(QObject):
             target=self.window.childAt(int(px),int(py))
             while target is not None and target is not self.header:
                 if isinstance(target,QPushButton) or target is self.profile or target is self.titlebar.controls:return None
+                # 설정 패널이 머리글 위에 떠 있으면 그 안은 그대로 누를 수 있어야 한다.
+                if target.objectName()=='settingsPanel':return None
                 target=target.parentWidget()
             return 2
         return None

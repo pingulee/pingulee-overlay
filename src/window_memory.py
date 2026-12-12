@@ -1,4 +1,4 @@
-﻿"""창을 닫거나 숨길 때 위치·크기(최대화 여부 포함)를 기억하고, 다음에 열 때 그대로 되살린다."""
+"""창을 닫거나 숨길 때 위치·크기(최대화 여부 포함)를 기억하고, 다음에 열 때 그대로 되살린다."""
 from PySide6.QtCore import QObject, QEvent, QSettings, QTimer, QByteArray, QRect
 from PySide6.QtGui import QGuiApplication
 
