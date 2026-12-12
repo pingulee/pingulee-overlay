@@ -7,6 +7,14 @@ export interface ClientEntry {
   icon?: string | null
 }
 
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error' | 'dev'
+  current: string
+  latest: string | null
+  percent: number
+  error: string | null
+}
+
 export interface DiscordProfile {
   id: string
   name: string
@@ -94,6 +102,14 @@ const api = {
   lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
     ipcRenderer.invoke('lcu:matches', begin, count),
   lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value),
+  updateCheck: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
+  updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
+  setAutoUpdate: (value: boolean) => ipcRenderer.send('update:set-auto', value),
+  updateDownload: () => ipcRenderer.send('update:download'),
+  updateInstall: () => ipcRenderer.send('update:install'),
+  onUpdateStatus: (cb: (s: UpdateStatus) => void) => {
+    ipcRenderer.on('update:status', (_e, s: UpdateStatus) => cb(s))
+  },
   setAutomation: (value: { autoAccept: boolean; acceptDelay: number }) => ipcRenderer.send('automation:set', value)
 }
 

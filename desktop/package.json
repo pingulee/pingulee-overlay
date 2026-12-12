@@ -16,6 +16,7 @@
     "dist": "electron-vite build && electron-builder --win"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "naive-ui": "^2.40.4",
     "vue": "^3.5.13"
   },
@@ -27,5 +28,46 @@
     "typescript": "^5.7.3",
     "vite": "^5.4.11",
     "vue-tsc": "^2.2.0"
+  },
+  "build": {
+    "appId": "com.pingulee.pinglee",
+    "productName": "pinglee",
+    "copyright": "pingulee",
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.ico",
+      "artifactName": "pinglee-setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "pinglee"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "pingulee",
+        "repo": "pingulee-overlay",
+        "releaseType": "release"
+      }
+    ]
   }
 }

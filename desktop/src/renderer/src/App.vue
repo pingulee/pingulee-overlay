@@ -11,6 +11,8 @@ import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
 import { startPolling, status as lcuStatus } from './lcu'
 import './automation'
+import './updates'
+import { settingsPage } from './navigation'
 
 const t = useT()
 const tab = ref<'history' | 'ongoing' | 'settings'>('history')
@@ -38,8 +40,16 @@ watch(
   }
 )
 
+// 오른쪽 위 계정 칩: 설정의 계정 페이지
 function openAccount(): void {
+  settingsPage.value = 'account'
   tab.value = 'settings'
+}
+
+// 헤더 탭: '설정'을 누르면 프로그램 페이지부터
+function openTab(key: typeof tab.value): void {
+  if (key === 'settings') settingsPage.value = 'program'
+  tab.value = key
 }
 
 function syncTrayLabels(): void {
@@ -82,7 +92,7 @@ onMounted(async () => {
               class="tab"
               :class="{ active: tab === item.key }"
               :disabled="item.disabled"
-              @click="tab = item.key as typeof tab"
+              @click="openTab(item.key as typeof tab)"
             >
               {{ item.label }}
             </button>

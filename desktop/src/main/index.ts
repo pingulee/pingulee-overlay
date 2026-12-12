@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'fs'
 import { loadProfile, login, signOut, avatarDataUrl, checkAccess, openInvite, type DiscordProfile } from './discord'
 import * as lcu from './lcu'
 import * as automation from './automation'
+import * as updater from './updater'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -319,6 +320,12 @@ app.on('before-quit', () => {
 // ---- LCU(롤 클라이언트) IPC ----
 ipcMain.handle('lcu:status', () => lcu.status())
 ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHistory(begin, count))
+// ---- 자동 업데이트 IPC ----
+ipcMain.handle('update:check', () => updater.check())
+ipcMain.handle('update:status', () => ({ ...updater.getStatus(), newer: updater.newerAvailable() }))
+ipcMain.on('update:set-auto', (_e, value: boolean) => updater.setAuto(Boolean(value)))
+ipcMain.on('update:download', () => void updater.download())
+ipcMain.on('update:install', () => updater.installNow())
 ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 

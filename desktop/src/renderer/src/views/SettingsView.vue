@@ -2,9 +2,11 @@
 import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
+import { settingsPage } from '../navigation'
 import { profile, avatar, logout } from '../auth'
 import { performance } from '../lcu'
 import { autoAccept, acceptDelay } from '../automation'
+import { autoUpdate, updateStatus, checkNow } from '../updates'
 
 const props = defineProps<{
   lang: Lang
@@ -18,7 +20,8 @@ const emit = defineEmits<{
 }>()
 
 const t = useT()
-const page = ref<'account' | 'program' | 'client' | 'automation' | 'overlay'>('account')
+// 헤더에서 정한 페이지(설정 탭: 프로그램, 계정 칩: 계정)
+const page = settingsPage
 
 const navItems = computed(() => [
   { key: 'account', label: t.value('settings.account') },
@@ -33,6 +36,44 @@ const themeOptions = computed(() => [
   { label: t.value('theme.dark'), value: 'dark' },
   { label: t.value('theme.light'), value: 'light' }
 ])
+
+// 업데이트 상태 문구
+const updateText = computed(() => {
+  const s = updateStatus.value
+  if (!s) return ''
+  switch (s.state) {
+    case 'checking':
+      return t.value('update.checking')
+    case 'latest':
+      return t.value('update.latest')
+    case 'available':
+      return t.value('update.available', { v: s.latest || '' })
+    case 'downloading':
+      return t.value('update.downloading', { p: s.percent })
+    case 'ready':
+      return t.value('update.ready', { v: s.latest || '' })
+    case 'error':
+      return t.value('update.error')
+    case 'dev':
+      return s.latest ? t.value('update.devLatest', { v: s.latest }) : t.value('update.latest')
+    default:
+      return ''
+  }
+})
+const updateBusy = computed(() => ['checking', 'downloading'].includes(updateStatus.value?.state || ''))
+
+function updateAction(): void {
+  const s = updateStatus.value?.state
+  if (s === 'ready') window.pinglee.updateInstall()
+  else if (s === 'available') window.pinglee.updateDownload()
+  else void checkNow()
+}
+const updateButton = computed(() => {
+  const s = updateStatus.value?.state
+  if (s === 'ready') return t.value('update.restart')
+  if (s === 'available') return t.value('update.download')
+  return t.value('update.check')
+})
 
 const autostart = ref(localStorage.getItem('pinglee.autostart') === 'true')
 const tray = ref(localStorage.getItem('pinglee.tray') !== 'false')
@@ -129,6 +170,22 @@ watch(autostart, (v) => {
             <div class="desc">{{ t('settings.performanceDesc') }}</div>
           </div>
           <n-switch v-model:value="performance" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('update.auto') }}</div>
+            <div class="desc">{{ t('update.autoDesc') }}</div>
+          </div>
+          <n-switch v-model:value="autoUpdate" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('update.version') }} v{{ updateStatus?.current || '' }}</div>
+            <div class="desc" :class="{ ready: updateStatus?.state === 'ready' }">{{ updateText }}</div>
+          </div>
+          <button class="action-btn" :disabled="updateBusy" @click="updateAction">{{ updateButton }}</button>
         </div>
       </template>
 
@@ -276,5 +333,28 @@ watch(autostart, (v) => {
 }
 .control.small {
   width: 120px;
+}
+.action-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.action-btn:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.desc.ready {
+  color: #22c55e;
 }
 </style>
