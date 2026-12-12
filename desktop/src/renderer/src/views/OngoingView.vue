@@ -58,13 +58,7 @@ function teamLabel(key: string): string {
     <div v-for="[key, members] in teamList" :key="key" class="team">
       <div class="team-label" :class="key">{{ teamLabel(key) }}</div>
       <div class="cards">
-        <PlayerCard
-          v-for="m in members"
-          :key="m.puuid"
-          :member="m"
-          :self="m.puuid === data?.myPuuid"
-          :reload-key="(data?.queue || '') + '|' + (data?.stage || '')"
-        />
+        <PlayerCard v-for="m in members" :key="m.puuid" :member="m" :self="m.puuid === data?.myPuuid" />
       </div>
     </div>
     </div>
