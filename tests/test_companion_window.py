@@ -152,6 +152,10 @@ b=w._chrome.github_button;w._chrome.hover_tips.target=b;w._chrome.hover_tips.tip
 app.processEvents();assert w._chrome.hover_tips.tip.isVisible() and b.toolTip()==''
 assert not hasattr(w._chrome,'language_button') and not hasattr(w._chrome,'theme_button')
 w._chrome.hover_tips.tip.grab().save(str(root/'build/hover-tip.png'));w._chrome.hover_tips.tip.hide()
+# 설정은 계정(Discord 로그인) 화면부터 연다.
+w.open_settings();[app.processEvents() for _ in range(4)]
+assert w.settings_panel.page=='account',w.settings_panel.page
+w.grab().save(str(root/'build/settings-account.png'));w.settings_panel.close_panel()
 # 설정을 열면 위쪽 메뉴까지 어둡게 덮여 뒤를 누를 수 없다.
 w.open_settings('app');[app.processEvents() for _ in range(4)]
 panel=w.settings_panel;tab=w._chrome.history

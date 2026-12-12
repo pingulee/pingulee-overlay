@@ -31,6 +31,20 @@ def github_connection():
 
 
 @contextmanager
+def discord_connection():
+    """Discord 로그인 뒤 프로필 읽기: discord.com, cdn.discordapp.com 443 만 잠깐 허용한다."""
+    previous=getattr(_approved,'discord',False)
+    _approved.discord=True
+    try:
+        yield
+    finally:
+        _approved.discord=previous
+
+
+DISCORD_HOSTS=('discord.com',b'discord.com','cdn.discordapp.com',b'cdn.discordapp.com')
+
+
+@contextmanager
 def local_client_connection(port):
     port=int(port)
     if not 1024<=port<=65535:
@@ -52,7 +66,7 @@ def _audit(event, args):
         address = args[1]
         if isinstance(address,tuple) and address[0]=='127.0.0.1' and address[1]==getattr(_approved,'client_port',None):
             return
-        if (getattr(_approved,'opgg',False) or getattr(_approved,'github',False)) and isinstance(address,tuple) and str(address[1])=='443':
+        if (getattr(_approved,'opgg',False) or getattr(_approved,'github',False) or getattr(_approved,'discord',False)) and isinstance(address,tuple) and str(address[1])=='443':
             return
         if not isinstance(address, tuple) or not _local_endpoint(*address[:2]):
             raise PermissionError('Only the local LoL API (127.0.0.1:2999) is allowed.')
@@ -62,6 +76,8 @@ def _audit(event, args):
         if getattr(_approved,'opgg',False) and args[0] in ('op.gg',b'op.gg') and str(args[1])=='443':
             return
         if getattr(_approved,'github',False) and args[0] in ('api.github.com',b'api.github.com') and str(args[1])=='443':
+            return
+        if getattr(_approved,'discord',False) and args[0] in DISCORD_HOSTS and str(args[1])=='443':
             return
         if not _local_endpoint(args[0], args[1]):
             raise PermissionError('External host resolution is disabled.')

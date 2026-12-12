@@ -372,7 +372,7 @@ class WindowChrome(QObject):
         name=(me or {}).get('name')
         if not name:return
         tag=(me or {}).get('tag')
-        self.account_name=name
+        self.account_name=name+('#'+tag if tag else '')
         from html import escape
         self.account_html='<b>'+escape(name)+'</b>'+('<span style="color:rgba(255,255,255,0.6)">#'+escape(tag)+'</span>' if tag else '')
         self.profile.setToolTip(name+('#'+tag if tag else ''))
@@ -398,7 +398,7 @@ class WindowChrome(QObject):
             self.profile.setToolTip(tr('Not Connected'))
         for button,text in ((self.history,'Match History'),(self.ongoing,'Ongoing Game'),(self.preferences,'Settings')):
             button.setText(tr(text));button.setAccessibleName(tr(text))
-        # 전적 탭에는 연결된 내 롤 닉네임을 쓴다 (연결 전에는 '전적').
+        # 전적 탭에는 연결된 내 롤 닉네임#태그를 쓴다 (연결 전에는 '전적').
         name=getattr(self,'account_name',None)
         if name:self.history.setText(name);self.history.setToolTip(tr('Match History'))
         # 기본 툴팁 대신 검은 둥근 말풍선(HoverTip)을 쓴다.

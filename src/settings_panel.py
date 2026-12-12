@@ -3,19 +3,32 @@
 왼쪽: 앱 설정 / 오버레이, 오른쪽: 선택한 페이지.
 """
 from PySide6.QtCore import Qt, QRectF, QSize, QPoint, Signal, QPropertyAnimation, Property, QEasingCurve, QEvent
-from PySide6.QtGui import QPainter, QPainterPath, QFont
+from PySide6.QtGui import QPainter, QPainterPath
 from theme import QColor
 from PySide6.QtWidgets import (QWidget, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QGridLayout,
-                               QScrollArea, QStackedWidget, QComboBox, QAbstractButton)
+                               QScrollArea, QStackedWidget, QAbstractButton)
 from i18n import tr
 import app_settings
 
 STYLE = '''
   QFrame#settingsPanel {background:#16181d;border:1px solid #2a2d35;border-radius:12px;}
   QFrame#settingsNav {background:#121419;border:0;border-right:1px solid #24272e;border-top-left-radius:12px;border-bottom-left-radius:12px;}
-  QWidget#settingsPage, QWidget#settingsHost {background:transparent;}
+  QWidget#settingsPage, QWidget#settingsHost, QWidget#settingsViewport {background:transparent;}
   QLabel {background:transparent;}
   QLabel#navBrand {color:#ffffff;}
+  QPushButton#accountCard {background:#1a1d23;border:0;border-radius:10px;text-align:left;padding:0;min-height:58px;}
+  QPushButton#accountCard:hover {background:#20232b;}
+  QPushButton#accountCard:checked {background:#262a33;}
+  QLabel#accountCardName {color:#ffffff;font-size:15px;font-weight:700;background:transparent;}
+  QLabel#accountCardSub {color:rgba(255,255,255,0.55);font-size:12px;background:transparent;}
+  QFrame#accountBanner {background:#2a2d35;border:0;border-top-left-radius:12px;border-top-right-radius:12px;min-height:46px;max-height:46px;}
+  QLabel#accountName {color:#ffffff;font-size:20px;font-weight:700;}
+  QLabel#accountHandle {color:rgba(255,255,255,0.55);font-size:13px;}
+  QPushButton#discordButton {background:#5865f2;color:#ffffff;border:0;border-radius:8px;font-size:14px;font-weight:700;padding:0 18px;min-height:40px;}
+  QPushButton#discordButton:hover {background:#4752c4;}
+  QPushButton#discordButton:disabled {background:#3a3e48;color:rgba(255,255,255,0.5);}
+  QPushButton#signOutButton {background:#f0143c;color:#ffffff;border:0;border-radius:8px;font-size:13px;font-weight:700;padding:0 16px;min-height:34px;}
+  QPushButton#signOutButton:hover {background:#d0102f;}
   QPushButton#navItem {background:transparent;border:0;border-radius:8px;color:rgba(255,255,255,0.75);font-size:14px;text-align:left;padding:0 10px;min-height:38px;}
   QPushButton#navItem:hover {background:#1d2027;color:#ffffff;}
   QPushButton#navItem:checked {background:#262a33;color:#ffffff;}
@@ -218,14 +231,14 @@ def setting_row(title, description, control):
 
 class SettingsPanel(QWidget):
     """창 내용 위를 어둡게 덮고 가운데에 고정 패널을 띄운다."""
-    PAGES = ('app', 'overlay')
+    PAGES = ('account', 'app', 'overlay')
 
     def __init__(self, window, host):
         super().__init__(host)
         self.window = window
         self.host = host
         self.cards = {}
-        self.page = 'app'
+        self.page = 'account'  # 처음 화면은 계정
         self.setObjectName('settingsBackdrop')
         self.setAttribute(Qt.WA_StyledBackground, False)
         self.setFocusPolicy(Qt.StrongFocus)
@@ -275,8 +288,8 @@ class SettingsPanel(QWidget):
 
     # ---------- 열고 닫기 ----------
     def open(self, page=None):
-        if page in self.PAGES:
-            self.show_page(page)
+        # 설정 버튼으로 열면 항상 계정 화면부터
+        self.show_page(page if page in self.PAGES else 'account')
         self.place()
         self.show()
         self.raise_()
@@ -306,27 +319,9 @@ class SettingsPanel(QWidget):
         side = QVBoxLayout(nav)
         side.setContentsMargins(14, 18, 14, 16)
         side.setSpacing(4)
-        brand = QHBoxLayout()
-        brand.setSpacing(10)
-        logo = QLabel()
-        from overlay_settings_ui import resource_root
-        from PySide6.QtGui import QPixmap
-        pixmap = QPixmap(str(resource_root() / 'assets/pingulee.png'))
-        if pixmap.isNull():
-            pixmap = QPixmap(str(resource_root() / 'assets/pingulee.ico'))
-        if not pixmap.isNull():
-            logo.setPixmap(pixmap.scaled(28, 28, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        brand.addWidget(logo)
-        name = QLabel('pingulee')
-        name.setObjectName('navBrand')
-        font = QFont('Comfortaa')
-        font.setPixelSize(16)
-        font.setWeight(QFont.Bold)
-        name.setFont(font)
-        brand.addWidget(name, 1)
-        side.addLayout(brand)
-        side.addSpacing(18)
-        self.nav_buttons = {}
+        self.nav_buttons = {'account': self.account_card()}
+        side.addWidget(self.nav_buttons['account'])
+        side.addSpacing(12)
         for key, label, icon in (('app', tr('App Settings'), 'pingulee'), ('overlay', tr('Overlay'), 'layer_20_filled')):
             button = QPushButton('  ' + label)
             button.setObjectName('navItem')
@@ -378,6 +373,7 @@ class SettingsPanel(QWidget):
         divider.setObjectName('panelDivider')
         body.addWidget(divider)
         self.stack = QStackedWidget()
+        self.stack.addWidget(self.account_page())
         self.stack.addWidget(self.app_page())
         self.stack.addWidget(self.overlay_page())
         body.addWidget(self.stack, 1)
@@ -389,7 +385,7 @@ class SettingsPanel(QWidget):
         self.stack.setCurrentIndex(self.PAGES.index(key))
         for name, button in self.nav_buttons.items():
             button.setChecked(name == key)
-        self.title.setText(tr('Settings - App') if key == 'app' else tr('Settings - Overlay'))
+        self.title.setText({'account': tr('Account - Settings'), 'app': tr('Settings - App')}.get(key, tr('Settings - Overlay')))
 
     def scroll_page(self, content):
         scroll = QScrollArea()
@@ -397,7 +393,7 @@ class SettingsPanel(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         content.setObjectName('settingsHost')
         scroll.setWidget(content)
-        scroll.viewport().setStyleSheet('background:transparent;')
+        scroll.viewport().setObjectName('settingsViewport')
         return scroll
 
     def app_page(self):
@@ -483,6 +479,156 @@ class SettingsPanel(QWidget):
         self.build()
         self.show_page(page)
         self.place()
+
+    # ---------- 계정 (Discord 로그인) ----------
+    def account_avatar(self, size):
+        """Discord 아바타를 둥글게. 로그인 전이면 펭귄 로고."""
+        from PySide6.QtGui import QPixmap
+        import discord_auth
+        from paths import resource_root
+        profile = discord_auth.load_profile()
+        path = (profile or {}).get('avatar') or str(resource_root() / 'assets/pingulee.png')
+        source = QPixmap(path)
+        ratio = 2.0
+        canvas = QPixmap(round(size * ratio), round(size * ratio))
+        canvas.fill(Qt.transparent)
+        canvas.setDevicePixelRatio(ratio)
+        painter = QPainter(canvas)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        clip = QPainterPath()
+        clip.addEllipse(QRectF(0, 0, size, size))
+        painter.fillPath(clip, QColor('#2a2d35'))
+        painter.setClipPath(clip)
+        if not source.isNull():
+            inset = 0 if profile and profile.get('avatar') else size * 0.12
+            painter.drawPixmap(QRectF(inset, inset, size - 2 * inset, size - 2 * inset), source, QRectF(source.rect()))
+        painter.end()
+        return canvas
+
+    def account_card(self):
+        """사이드바 맨 위 카드: 아바타 + 이름 + 상세 보기 (누르면 계정 화면)."""
+        import discord_auth
+        profile = discord_auth.load_profile()
+        card = QPushButton()
+        card.setObjectName('accountCard')
+        card.setCheckable(True)
+        card.setCursor(Qt.PointingHandCursor)
+        line = QHBoxLayout(card)
+        line.setContentsMargins(10, 8, 10, 8)
+        line.setSpacing(10)
+        avatar = QLabel()
+        avatar.setPixmap(self.account_avatar(40))
+        avatar.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        line.addWidget(avatar)
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        name = QLabel(profile['name'] if profile else tr('Sign in'))
+        name.setObjectName('accountCardName')
+        sub = QLabel(tr('View details') if profile else 'Discord')
+        sub.setObjectName('accountCardSub')
+        for label in (name, sub):
+            label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+            text.addWidget(label)
+        line.addLayout(text, 1)
+        card.clicked.connect(lambda: self.show_page('account'))
+        return card
+
+    def account_page(self):
+        import discord_auth
+        profile = discord_auth.load_profile()
+        host = QWidget()
+        outer = QVBoxLayout(host)
+        outer.setContentsMargins(24, 20, 24, 24)
+        outer.setSpacing(16)
+        card = QFrame()
+        card.setObjectName('settingsCard')
+        rows = QVBoxLayout(card)
+        rows.setContentsMargins(0, 0, 0, 20)
+        rows.setSpacing(0)
+        banner = QFrame()
+        banner.setObjectName('accountBanner')
+        rows.addWidget(banner)
+        rows.addSpacing(16)
+        head = QHBoxLayout()
+        head.setContentsMargins(24, 0, 24, 0)
+        head.setSpacing(16)
+        avatar = QLabel()
+        avatar.setPixmap(self.account_avatar(72))
+        avatar.setStyleSheet('background:transparent;')
+        head.addWidget(avatar)
+        names = QVBoxLayout()
+        names.setSpacing(2)
+        title = QLabel(profile['name'] if profile else tr('Sign in with Discord'))
+        title.setObjectName('accountName')
+        names.addWidget(title)
+        handle = QLabel('@' + profile['username'] if profile else tr('Sign in to keep your pinglee account.'))
+        handle.setObjectName('accountHandle')
+        handle.setWordWrap(True)
+        names.addWidget(handle)
+        head.addLayout(names, 1)
+        rows.addLayout(head)
+        rows.addSpacing(18)
+        actions = QHBoxLayout()
+        actions.setContentsMargins(24, 0, 24, 0)
+        if profile:
+            button = QPushButton(tr('Sign out'))
+            button.setObjectName('signOutButton')
+            button.setCursor(Qt.PointingHandCursor)
+            button.clicked.connect(self.sign_out)
+        else:
+            button = QPushButton('  ' + tr('Sign in with Discord'))
+            button.setObjectName('discordButton')
+            button.setCursor(Qt.PointingHandCursor)
+            logo = ui_icon('discord', 36)
+            if logo is not None:
+                button.setIcon(logo)
+                button.setIconSize(QSize(18, 18))
+            button.clicked.connect(self.sign_in)
+            if not discord_auth.configured():
+                button.setEnabled(False)
+                button.setToolTip(tr('Coming soon'))
+        self.login_button = button
+        actions.addWidget(button)
+        actions.addStretch(1)
+        rows.addLayout(actions)
+        self.login_status = QLabel('')
+        self.login_status.setObjectName('rowDescription')
+        self.login_status.setContentsMargins(24, 10, 24, 0)
+        self.login_status.setWordWrap(True)
+        rows.addWidget(self.login_status)
+        outer.addWidget(card)
+        outer.addStretch(1)
+        return self.scroll_page(host)
+
+    def sign_in(self):
+        import discord_auth
+        self.login_button.setEnabled(False)
+        self.login_status.setText(tr('Finish signing in in your browser.'))
+
+        def done(profile, error):
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(0, self, lambda: self.finish_sign_in(profile, error))
+
+        try:
+            self.login_flow = discord_auth.LoginFlow(done, tr('Signed in. You can close this tab and return to pinglee.'))
+            self.login_flow.start()
+        except OSError as error:
+            self.finish_sign_in(None, str(error))
+
+    def finish_sign_in(self, profile, error):
+        if profile:
+            self.build()
+            self.show_page('account')
+            return
+        self.login_button.setEnabled(True)
+        self.login_status.setText(tr('Could not sign in.') + (' (' + error + ')' if error else ''))
+
+    def sign_out(self):
+        import discord_auth
+        discord_auth.sign_out()
+        self.build()
+        self.show_page('account')
 
     def overlay_page(self):
         from overlay_settings_ui import CARDS, OverlayCard
