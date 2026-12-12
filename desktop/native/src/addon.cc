@@ -5,6 +5,8 @@
 //   - terminateForegroundGame(): League of Legends.exe 가 맨 앞 창일 때만 종료 (Akari terminateGameClient + IsProcessForeground)
 //   - fixLeagueClientWindow(zoom, width, height): FixWindowMethodA 와 같은 계산.
 //     다만 같은 이름의 숨은 RCLIENT 창이 있을 수 있어서 LeagueClientUx.exe 의 보이는 RCLIENT 창을 먼저 찾는다.
+//   - isGameForeground(): 게임 창이 맨 앞인지
+//   - sendKey(vk, down) / sendString(text): 게임 채팅 보내기용 키 입력 (Akari 의 nativeInput 과 같은 SendInput)
 //
 // N-API 만 쓰므로 Electron 버전을 올려도 다시 빌드할 필요가 없다.
 
@@ -96,6 +98,69 @@ napi_value TerminateForegroundGame(napi_env env, napi_callback_info) {
   return MakeBool(env, killed);
 }
 
+// isGameForeground(): boolean
+napi_value IsGameForeground(napi_env env, napi_callback_info) {
+  DWORD fg = ForegroundPid();
+  for (DWORD pid : PidsByName(L"League of Legends.exe")) {
+    if (pid == fg) return MakeBool(env, true);
+  }
+  return MakeBool(env, false);
+}
+
+// sendKey(vk: number, down: boolean): boolean
+// 가상 키와 스캔 코드를 함께 보낸다 (게임이 스캔 코드로 읽는 경우가 있어서).
+napi_value SendKey(napi_env env, napi_callback_info info) {
+  size_t argc = 2;
+  napi_value argv[2];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc < 2) {
+    napi_throw_type_error(env, nullptr, "vk, down 이 필요합니다");
+    return nullptr;
+  }
+  uint32_t vk = 0;
+  bool down = true;
+  napi_get_value_uint32(env, argv[0], &vk);
+  napi_get_value_bool(env, argv[1], &down);
+  INPUT in{};
+  in.type = INPUT_KEYBOARD;
+  in.ki.wVk = static_cast<WORD>(vk);
+  in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+  in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+  return MakeBool(env, SendInput(1, &in, sizeof(INPUT)) == 1);
+}
+
+// sendString(text: string): boolean
+// 글자마다 유니코드 키 입력(KEYEVENTF_UNICODE)으로 보낸다. 한글·이모지(서로게이트 쌍)도 그대로 들어간다.
+napi_value SendString(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc < 1) {
+    napi_throw_type_error(env, nullptr, "text 가 필요합니다");
+    return nullptr;
+  }
+  size_t len = 0;
+  napi_get_value_string_utf16(env, argv[0], nullptr, 0, &len);
+  std::u16string text(len + 1, u'\0'); // 끝의 널 문자 자리까지
+  napi_get_value_string_utf16(env, argv[0], text.data(), len + 1, &len);
+  text.resize(len);
+  std::vector<INPUT> inputs;
+  inputs.reserve(len * 2);
+  for (char16_t ch : text) {
+    INPUT d{};
+    d.type = INPUT_KEYBOARD;
+    d.ki.wScan = static_cast<WORD>(ch);
+    d.ki.dwFlags = KEYEVENTF_UNICODE;
+    INPUT u = d;
+    u.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+    inputs.push_back(d);
+    inputs.push_back(u);
+  }
+  if (inputs.empty()) return MakeBool(env, true);
+  UINT sent = SendInput(static_cast<UINT>(inputs.size()), inputs.data(), sizeof(INPUT));
+  return MakeBool(env, sent == inputs.size());
+}
+
 // fixLeagueClientWindow(zoom: number, width: number, height: number): 'ok' | 'no-window' | 'error'
 napi_value FixLeagueClientWindow(napi_env env, napi_callback_info info) {
   size_t argc = 3;
@@ -129,6 +194,9 @@ napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor props[] = {
       {"terminateForegroundGame", nullptr, TerminateForegroundGame, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"fixLeagueClientWindow", nullptr, FixLeagueClientWindow, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"isGameForeground", nullptr, IsGameForeground, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"sendKey", nullptr, SendKey, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"sendString", nullptr, SendString, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
   return exports;

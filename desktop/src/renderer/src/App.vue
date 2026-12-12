@@ -13,6 +13,7 @@ import PlayerView from './views/PlayerView.vue'
 import PlayerTabsBar from './components/PlayerTabsBar.vue'
 import RespawnTimer from './components/RespawnTimer.vue'
 import { respawnEnabled } from './gameWindows'
+import './inGameSend' // 채팅 보내기 단축키를 앱이 켜질 때 등록
 import { activePlayer, showMyHistory } from './players'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'

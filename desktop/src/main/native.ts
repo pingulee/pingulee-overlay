@@ -11,6 +11,9 @@ import { existsSync } from 'fs'
 export interface NativeApi {
   terminateForegroundGame(): boolean
   fixLeagueClientWindow(zoom: number, width: number, height: number): 'ok' | 'no-window' | 'error'
+  isGameForeground(): boolean
+  sendKey(vk: number, down: boolean): boolean
+  sendString(text: string): boolean
 }
 
 let cached: NativeApi | null | undefined

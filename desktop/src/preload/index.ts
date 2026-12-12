@@ -9,6 +9,19 @@ export interface ClientEntry {
   icon?: string | null
 }
 
+export interface InGameSendConfig {
+  enabled: boolean
+  interval: number
+  cancelShortcut: string | null
+  texts: { id: string; title: string; content: string; shortcut: string | null }[]
+  summary: {
+    shortcuts: Record<'friendly' | 'enemy' | 'all', string | null>
+    rank: boolean
+    winRate: boolean
+    kda: boolean
+  }
+}
+
 export interface RespawnInfo {
   isDead: boolean
   timeLeft: number
@@ -173,6 +186,11 @@ const api = {
   setOngoingWindow: (v: { enabled: boolean; shortcut: string | null }): Promise<boolean> =>
     ipcRenderer.invoke('ongoing-window:configure', v),
   hideOngoingWindow: (): void => ipcRenderer.send('ongoing-window:hide'),
+  // 게임 채팅 보내기 (main/inGameSend.ts)
+  setInGameSend: (c: InGameSendConfig): Promise<string[]> => ipcRenderer.invoke('in-game-send:configure', c),
+  inGameSendSummary: (target: 'friendly' | 'enemy' | 'all'): Promise<string[]> =>
+    ipcRenderer.invoke('in-game-send:summary', target),
+  inGameSend: (lines: string[]): Promise<string> => ipcRenderer.invoke('in-game-send:send', lines),
   toggleOngoingWindow: (): void => ipcRenderer.send('ongoing-window:toggle'),
   ongoingWindowVisible: (): Promise<boolean> => ipcRenderer.invoke('ongoing-window:visible-get'),
   onOngoingWindowVisible: (cb: (visible: boolean) => void): void => {
