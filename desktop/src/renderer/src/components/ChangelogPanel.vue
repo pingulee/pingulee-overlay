@@ -301,13 +301,4 @@ li {
 li::marker {
   color: rgba(255, 255, 255, 0.6);
 }
-.list::-webkit-scrollbar,
-.detail::-webkit-scrollbar {
-  width: 8px;
-}
-.list::-webkit-scrollbar-thumb,
-.detail::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 3px;
-}
 </style>

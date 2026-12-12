@@ -361,14 +361,11 @@ function date(sec: number): string {
   font-weight: 700;
   white-space: nowrap;
 }
+/* 카드 안 전적 목록은 좁아서 더 얇게 (색은 전역 스크롤바와 같음) */
 .matches::-webkit-scrollbar {
-  width: 4px;
+  width: 8px;
 }
 .matches::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 2px;
-}
-.matches::-webkit-scrollbar-track {
-  background: transparent;
+  border-width: 2px;
 }
 </style>
