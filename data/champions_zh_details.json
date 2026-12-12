@@ -1,0 +1,1213 @@
+{
+  "Aatrox": {
+    "name": "暗裔剑魔",
+    "title": "亚托克斯",
+    "ult": {
+      "name": "大灭"
+    }
+  },
+  "Ahri": {
+    "name": "九尾妖狐",
+    "title": "阿狸",
+    "ult": {
+      "name": "灵魄突袭"
+    }
+  },
+  "Akali": {
+    "name": "离群之刺",
+    "title": "阿卡丽",
+    "ult": {
+      "name": "我流秘奥义！表里杀缭乱"
+    }
+  },
+  "Akshan": {
+    "name": "影哨",
+    "title": "阿克尚",
+    "ult": {
+      "name": "恩怨相抵"
+    }
+  },
+  "Alistar": {
+    "name": "牛头酋长",
+    "title": "阿利斯塔",
+    "ult": {
+      "name": "坚定意志"
+    }
+  },
+  "Ambessa": {
+    "name": "铁血狼母",
+    "title": "安蓓萨",
+    "ult": {
+      "name": "公开处刑"
+    }
+  },
+  "Amumu": {
+    "name": "殇之木乃伊",
+    "title": "阿木木",
+    "ult": {
+      "name": "木乃伊之咒"
+    }
+  },
+  "Anivia": {
+    "name": "冰晶凤凰",
+    "title": "艾尼维亚",
+    "ult": {
+      "name": "冰川风暴"
+    }
+  },
+  "Annie": {
+    "name": "黑暗之女",
+    "title": "安妮",
+    "ult": {
+      "name": "提伯斯之怒"
+    }
+  },
+  "Aphelios": {
+    "name": "残月之肃",
+    "title": "厄斐琉斯",
+    "ult": {
+      "name": "清辉夜凝"
+    }
+  },
+  "Ashe": {
+    "name": "寒冰射手",
+    "title": "艾希",
+    "ult": {
+      "name": "魔法水晶箭"
+    }
+  },
+  "AurelionSol": {
+    "name": "铸星龙王",
+    "title": "奥瑞利安·索尔",
+    "ult": {
+      "name": "星天落瀑"
+    }
+  },
+  "Aurora": {
+    "name": "双界灵兔",
+    "title": "阿萝拉",
+    "ult": {
+      "name": "双界合一"
+    }
+  },
+  "Azir": {
+    "name": "沙漠皇帝",
+    "title": "阿兹尔",
+    "ult": {
+      "name": "禁军之墙"
+    }
+  },
+  "Bard": {
+    "name": "星界游神",
+    "title": "巴德",
+    "ult": {
+      "name": "调和命运"
+    }
+  },
+  "Belveth": {
+    "name": "虚空女皇",
+    "title": "卑尔维斯",
+    "ult": {
+      "name": "万载豪筵"
+    }
+  },
+  "Blitzcrank": {
+    "name": "蒸汽机器人",
+    "title": "布里茨",
+    "ult": {
+      "name": "静电力场"
+    }
+  },
+  "Brand": {
+    "name": "复仇焰魂",
+    "title": "布兰德",
+    "ult": {
+      "name": "烈焰风暴"
+    }
+  },
+  "Braum": {
+    "name": "弗雷尔卓德之心",
+    "title": "布隆",
+    "ult": {
+      "name": "冰川裂隙"
+    }
+  },
+  "Briar": {
+    "name": "狂厄蔷薇",
+    "title": "贝蕾亚",
+    "ult": {
+      "name": "毙除"
+    }
+  },
+  "Caitlyn": {
+    "name": "皮城女警",
+    "title": "凯特琳",
+    "ult": {
+      "name": "让子弹飞"
+    }
+  },
+  "Camille": {
+    "name": "青钢影",
+    "title": "卡蜜尔",
+    "ult": {
+      "name": "海克斯最后通牒"
+    }
+  },
+  "Cassiopeia": {
+    "name": "魔蛇之拥",
+    "title": "卡西奥佩娅",
+    "ult": {
+      "name": "石化凝视"
+    }
+  },
+  "Chogath": {
+    "name": "虚空恐惧",
+    "title": "科加斯",
+    "ult": {
+      "name": "盛宴"
+    }
+  },
+  "Corki": {
+    "name": "英勇投弹手",
+    "title": "库奇",
+    "ult": {
+      "name": "火箭轰击"
+    }
+  },
+  "Darius": {
+    "name": "诺克萨斯之手",
+    "title": "德莱厄斯",
+    "ult": {
+      "name": "诺克萨斯断头台"
+    }
+  },
+  "Diana": {
+    "name": "皎月女神",
+    "title": "黛安娜",
+    "ult": {
+      "name": "月之降临"
+    }
+  },
+  "Draven": {
+    "name": "荣耀行刑官",
+    "title": "德莱文",
+    "ult": {
+      "name": "冷血追命"
+    }
+  },
+  "DrMundo": {
+    "name": "祖安狂人",
+    "title": "蒙多医生",
+    "ult": {
+      "name": "极限剂量"
+    }
+  },
+  "Ekko": {
+    "name": "时间刺客",
+    "title": "艾克",
+    "ult": {
+      "name": "时空断裂"
+    }
+  },
+  "Elise": {
+    "name": "蜘蛛女皇",
+    "title": "伊莉丝",
+    "ult": {
+      "name": "蜘蛛形态"
+    }
+  },
+  "Evelynn": {
+    "name": "痛苦之拥",
+    "title": "伊芙琳",
+    "ult": {
+      "name": "最终抚慰"
+    }
+  },
+  "Ezreal": {
+    "name": "探险家",
+    "title": "伊泽瑞尔",
+    "ult": {
+      "name": "精准弹幕"
+    }
+  },
+  "Fiddlesticks": {
+    "name": "远古恐惧",
+    "title": "费德提克",
+    "ult": {
+      "name": "群鸦风暴"
+    }
+  },
+  "Fiora": {
+    "name": "无双剑姬",
+    "title": "菲奥娜",
+    "ult": {
+      "name": "无双挑战"
+    }
+  },
+  "Fizz": {
+    "name": "潮汐海灵",
+    "title": "菲兹",
+    "ult": {
+      "name": "巨鲨强袭"
+    }
+  },
+  "Galio": {
+    "name": "正义巨像",
+    "title": "加里奥",
+    "ult": {
+      "name": "英雄登场"
+    }
+  },
+  "Gangplank": {
+    "name": "海洋之灾",
+    "title": "普朗克",
+    "ult": {
+      "name": "加农炮幕"
+    }
+  },
+  "Garen": {
+    "name": "德玛西亚之力",
+    "title": "盖伦",
+    "ult": {
+      "name": "德玛西亚正义"
+    }
+  },
+  "Gnar": {
+    "name": "迷失之牙",
+    "title": "纳尔",
+    "ult": {
+      "name": "呐啊！"
+    }
+  },
+  "Gragas": {
+    "name": "酒桶",
+    "title": "古拉加斯",
+    "ult": {
+      "name": "爆破酒桶"
+    }
+  },
+  "Graves": {
+    "name": "法外狂徒",
+    "title": "格雷福斯",
+    "ult": {
+      "name": "终极爆弹"
+    }
+  },
+  "Gwen": {
+    "name": "灵罗娃娃",
+    "title": "格温",
+    "ult": {
+      "name": "引针簇射"
+    }
+  },
+  "Hecarim": {
+    "name": "战争之影",
+    "title": "赫卡里姆",
+    "ult": {
+      "name": "暗影冲击"
+    }
+  },
+  "Heimerdinger": {
+    "name": "大发明家",
+    "title": "黑默丁格",
+    "ult": {
+      "name": "升级！！！"
+    }
+  },
+  "Hwei": {
+    "name": "异画师",
+    "title": "彗",
+    "ult": {
+      "name": "焚心绚华绘"
+    }
+  },
+  "Illaoi": {
+    "name": "海兽祭司",
+    "title": "俄洛伊",
+    "ult": {
+      "name": "过界信仰"
+    }
+  },
+  "Irelia": {
+    "name": "刀锋舞者",
+    "title": "艾瑞莉娅",
+    "ult": {
+      "name": "先锋之刃"
+    }
+  },
+  "Ivern": {
+    "name": "翠神",
+    "title": "艾翁",
+    "ult": {
+      "name": "小菊！"
+    }
+  },
+  "Janna": {
+    "name": "风暴之怒",
+    "title": "迦娜",
+    "ult": {
+      "name": "复苏季风"
+    }
+  },
+  "JarvanIV": {
+    "name": "德玛西亚皇子",
+    "title": "嘉文四世",
+    "ult": {
+      "name": "天崩地裂"
+    }
+  },
+  "Jax": {
+    "name": "武器大师",
+    "title": "贾克斯",
+    "ult": {
+      "name": "武器大师"
+    }
+  },
+  "Jayce": {
+    "name": "未来守护者",
+    "title": "杰斯",
+    "ult": {
+      "name": "墨丘利之炮 / 墨丘利之锤"
+    }
+  },
+  "Jhin": {
+    "name": "戏命师",
+    "title": "烬",
+    "ult": {
+      "name": "完美谢幕"
+    }
+  },
+  "Jinx": {
+    "name": "暴走萝莉",
+    "title": "金克丝",
+    "ult": {
+      "name": "超究极死神飞弹！"
+    }
+  },
+  "Kaisa": {
+    "name": "虚空之女",
+    "title": "卡莎",
+    "ult": {
+      "name": "猎手本能"
+    }
+  },
+  "Kalista": {
+    "name": "复仇之矛",
+    "title": "卡莉丝塔",
+    "ult": {
+      "name": "命运的召唤"
+    }
+  },
+  "Karma": {
+    "name": "天启者",
+    "title": "卡尔玛",
+    "ult": {
+      "name": "梵咒"
+    }
+  },
+  "Karthus": {
+    "name": "死亡颂唱者",
+    "title": "卡尔萨斯",
+    "ult": {
+      "name": "安魂曲"
+    }
+  },
+  "Kassadin": {
+    "name": "虚空行者",
+    "title": "卡萨丁",
+    "ult": {
+      "name": "虚空行走"
+    }
+  },
+  "Katarina": {
+    "name": "不祥之刃",
+    "title": "卡特琳娜",
+    "ult": {
+      "name": "死亡莲华"
+    }
+  },
+  "Kayle": {
+    "name": "正义天使",
+    "title": "凯尔",
+    "ult": {
+      "name": "圣裁之刻"
+    }
+  },
+  "Kayn": {
+    "name": "影流之镰",
+    "title": "凯隐",
+    "ult": {
+      "name": "裂舍影"
+    }
+  },
+  "Kennen": {
+    "name": "狂暴之心",
+    "title": "凯南",
+    "ult": {
+      "name": "秘奥义！万雷天牢引"
+    }
+  },
+  "Khazix": {
+    "name": "虚空掠夺者",
+    "title": "卡兹克",
+    "ult": {
+      "name": "虚空来袭"
+    }
+  },
+  "Kindred": {
+    "name": "永猎双子",
+    "title": "千珏",
+    "ult": {
+      "name": "羊灵生息"
+    }
+  },
+  "Kled": {
+    "name": "暴怒骑士",
+    "title": "克烈",
+    "ult": {
+      "name": "冲啊——！！"
+    }
+  },
+  "KogMaw": {
+    "name": "深渊巨口",
+    "title": "克格莫",
+    "ult": {
+      "name": "活体大炮"
+    }
+  },
+  "KSante": {
+    "name": "纳祖芒荣耀",
+    "title": "奎桑提",
+    "ult": {
+      "name": "傲岸雄姿"
+    }
+  },
+  "Leblanc": {
+    "name": "诡术妖姬",
+    "title": "乐芙兰",
+    "ult": {
+      "name": "故技重施"
+    }
+  },
+  "LeeSin": {
+    "name": "盲僧",
+    "title": "李青",
+    "ult": {
+      "name": "猛龙摆尾"
+    }
+  },
+  "Leona": {
+    "name": "曙光女神",
+    "title": "蕾欧娜",
+    "ult": {
+      "name": "日炎耀斑"
+    }
+  },
+  "Lillia": {
+    "name": "含羞蓓蕾",
+    "title": "莉莉娅",
+    "ult": {
+      "name": "夜阑谣"
+    }
+  },
+  "Lissandra": {
+    "name": "冰霜女巫",
+    "title": "丽桑卓",
+    "ult": {
+      "name": "冰封陵墓"
+    }
+  },
+  "Locke": {
+    "name": "灰烬驱魔人",
+    "title": "洛克",
+    "ult": {
+      "name": "万魔狱"
+    }
+  },
+  "Lucian": {
+    "name": "圣枪游侠",
+    "title": "卢锡安",
+    "ult": {
+      "name": "圣枪洗礼"
+    }
+  },
+  "Lulu": {
+    "name": "仙灵女巫",
+    "title": "璐璐",
+    "ult": {
+      "name": "狂野生长"
+    }
+  },
+  "Lux": {
+    "name": "光辉女郎",
+    "title": "拉克丝",
+    "ult": {
+      "name": "终极闪光"
+    }
+  },
+  "Malphite": {
+    "name": "熔岩巨兽",
+    "title": "墨菲特",
+    "ult": {
+      "name": "势不可挡"
+    }
+  },
+  "Malzahar": {
+    "name": "虚空先知",
+    "title": "玛尔扎哈",
+    "ult": {
+      "name": "冥府之握"
+    }
+  },
+  "Maokai": {
+    "name": "扭曲树精",
+    "title": "茂凯",
+    "ult": {
+      "name": "自然之握"
+    }
+  },
+  "MasterYi": {
+    "name": "无极剑圣",
+    "title": "易",
+    "ult": {
+      "name": "高原血统"
+    }
+  },
+  "Mel": {
+    "name": "流光镜影",
+    "title": "梅尔",
+    "ult": {
+      "name": "鎏金蚀日"
+    }
+  },
+  "Milio": {
+    "name": "明烛",
+    "title": "米利欧",
+    "ult": {
+      "name": "生生不息"
+    }
+  },
+  "MissFortune": {
+    "name": "赏金猎人",
+    "title": "厄运小姐",
+    "ult": {
+      "name": "弹幕时间"
+    }
+  },
+  "MonkeyKing": {
+    "name": "齐天大圣",
+    "title": "孙悟空",
+    "ult": {
+      "name": "大闹天宫"
+    }
+  },
+  "Mordekaiser": {
+    "name": "铁铠冥魂",
+    "title": "莫德凯撒",
+    "ult": {
+      "name": "轮回绝境"
+    }
+  },
+  "Morgana": {
+    "name": "堕落天使",
+    "title": "莫甘娜",
+    "ult": {
+      "name": "灵魂镣铐"
+    }
+  },
+  "Naafiri": {
+    "name": "百裂冥犬",
+    "title": "纳亚菲利",
+    "ult": {
+      "name": "猎狗血性"
+    }
+  },
+  "Nami": {
+    "name": "唤潮鲛姬",
+    "title": "娜美",
+    "ult": {
+      "name": "怒涛之啸"
+    }
+  },
+  "Nasus": {
+    "name": "沙漠死神",
+    "title": "内瑟斯",
+    "ult": {
+      "name": "死神降临"
+    }
+  },
+  "Nautilus": {
+    "name": "深海泰坦",
+    "title": "诺提勒斯",
+    "ult": {
+      "name": "深海冲击"
+    }
+  },
+  "Neeko": {
+    "name": "万花通灵",
+    "title": "妮蔻",
+    "ult": {
+      "name": "怒放"
+    }
+  },
+  "Nidalee": {
+    "name": "狂野女猎手",
+    "title": "奈德丽",
+    "ult": {
+      "name": "美洲狮形态"
+    }
+  },
+  "Nilah": {
+    "name": "不羁之悦",
+    "title": "尼菈",
+    "ult": {
+      "name": "神恩激荡"
+    }
+  },
+  "Nocturne": {
+    "name": "永恒梦魇",
+    "title": "魔腾",
+    "ult": {
+      "name": "鬼影重重"
+    }
+  },
+  "Nunu": {
+    "name": "雪原双子",
+    "title": "努努和威朗普",
+    "ult": {
+      "name": "绝对零度"
+    }
+  },
+  "Olaf": {
+    "name": "狂战士",
+    "title": "奥拉夫",
+    "ult": {
+      "name": "诸神黄昏"
+    }
+  },
+  "Orianna": {
+    "name": "发条魔灵",
+    "title": "奥莉安娜",
+    "ult": {
+      "name": "指令：冲击波"
+    }
+  },
+  "Ornn": {
+    "name": "山隐之焰",
+    "title": "奥恩",
+    "ult": {
+      "name": "熔铸之神的召唤"
+    }
+  },
+  "Pantheon": {
+    "name": "不屈之枪",
+    "title": "潘森",
+    "ult": {
+      "name": "大荒星陨"
+    }
+  },
+  "Poppy": {
+    "name": "圣锤之毅",
+    "title": "波比",
+    "ult": {
+      "name": "持卫的裁决"
+    }
+  },
+  "Pyke": {
+    "name": "血港鬼影",
+    "title": "派克",
+    "ult": {
+      "name": "涌泉之恨"
+    }
+  },
+  "Qiyana": {
+    "name": "元素女皇",
+    "title": "奇亚娜",
+    "ult": {
+      "name": "惊才绝景"
+    }
+  },
+  "Quinn": {
+    "name": "德玛西亚之翼",
+    "title": "奎因",
+    "ult": {
+      "name": "深入敌后"
+    }
+  },
+  "Rakan": {
+    "name": "幻翎",
+    "title": "洛",
+    "ult": {
+      "name": "惊鸿过隙"
+    }
+  },
+  "Rammus": {
+    "name": "披甲龙龟",
+    "title": "拉莫斯",
+    "ult": {
+      "name": "冲天猛撞"
+    }
+  },
+  "RekSai": {
+    "name": "虚空遁地兽",
+    "title": "雷克塞",
+    "ult": {
+      "name": "虚空猛冲"
+    }
+  },
+  "Rell": {
+    "name": "镕铁少女",
+    "title": "芮尔",
+    "ult": {
+      "name": "极涌"
+    }
+  },
+  "Renata": {
+    "name": "炼金男爵",
+    "title": "烈娜塔 · 戈拉斯克",
+    "ult": {
+      "name": "恶意收购"
+    }
+  },
+  "Renekton": {
+    "name": "荒漠屠夫",
+    "title": "雷克顿",
+    "ult": {
+      "name": "终极统治"
+    }
+  },
+  "Rengar": {
+    "name": "傲之追猎者",
+    "title": "雷恩加尔",
+    "ult": {
+      "name": "狩猎律动"
+    }
+  },
+  "Riven": {
+    "name": "放逐之刃",
+    "title": "锐雯",
+    "ult": {
+      "name": "放逐之锋"
+    }
+  },
+  "Rumble": {
+    "name": "机械公敌",
+    "title": "兰博",
+    "ult": {
+      "name": "恒温灼烧"
+    }
+  },
+  "Ryze": {
+    "name": "符文法师",
+    "title": "瑞兹",
+    "ult": {
+      "name": "曲境折跃"
+    }
+  },
+  "Samira": {
+    "name": "沙漠玫瑰",
+    "title": "莎弥拉",
+    "ult": {
+      "name": "炼狱扳机"
+    }
+  },
+  "Sejuani": {
+    "name": "北地之怒",
+    "title": "瑟庄妮",
+    "ult": {
+      "name": "极冰寒狱"
+    }
+  },
+  "Senna": {
+    "name": "涤魂圣枪",
+    "title": "赛娜",
+    "ult": {
+      "name": "暗影燎原"
+    }
+  },
+  "Seraphine": {
+    "name": "星籁歌姬",
+    "title": "萨勒芬妮",
+    "ult": {
+      "name": "炫音返场"
+    }
+  },
+  "Sett": {
+    "name": "腕豪",
+    "title": "瑟提",
+    "ult": {
+      "name": "叹为观止"
+    }
+  },
+  "Shaco": {
+    "name": "恶魔小丑",
+    "title": "萨科",
+    "ult": {
+      "name": "幻像"
+    }
+  },
+  "Shen": {
+    "name": "暮光之眼",
+    "title": "慎",
+    "ult": {
+      "name": "秘奥义！慈悲度魂落"
+    }
+  },
+  "Shyvana": {
+    "name": "龙血武姬",
+    "title": "希瓦娜",
+    "ult": {
+      "name": "魔龙降世"
+    }
+  },
+  "Singed": {
+    "name": "炼金术士",
+    "title": "辛吉德",
+    "ult": {
+      "name": "疯狂药剂"
+    }
+  },
+  "Sion": {
+    "name": "亡灵战神",
+    "title": "赛恩",
+    "ult": {
+      "name": "蛮横冲撞"
+    }
+  },
+  "Sivir": {
+    "name": "战争女神",
+    "title": "希维尔",
+    "ult": {
+      "name": "狩猎"
+    }
+  },
+  "Skarner": {
+    "name": "上古领主",
+    "title": "斯卡纳",
+    "ult": {
+      "name": "毒刺贯体"
+    }
+  },
+  "Smolder": {
+    "name": "炽炎雏龙",
+    "title": "斯莫德",
+    "ult": {
+      "name": "妈----！"
+    }
+  },
+  "Sona": {
+    "name": "琴瑟仙女",
+    "title": "娑娜",
+    "ult": {
+      "name": "狂舞终乐章"
+    }
+  },
+  "Soraka": {
+    "name": "众星之子",
+    "title": "索拉卡",
+    "ult": {
+      "name": "祈愿"
+    }
+  },
+  "Swain": {
+    "name": "诺克萨斯统领",
+    "title": "斯维因",
+    "ult": {
+      "name": "恶魔升华"
+    }
+  },
+  "Sylas": {
+    "name": "解脱者",
+    "title": "塞拉斯",
+    "ult": {
+      "name": "其人之道"
+    }
+  },
+  "Syndra": {
+    "name": "暗黑元首",
+    "title": "辛德拉",
+    "ult": {
+      "name": "能量倾泻"
+    }
+  },
+  "TahmKench": {
+    "name": "河流之王",
+    "title": "塔姆",
+    "ult": {
+      "name": "大快朵颐"
+    }
+  },
+  "Taliyah": {
+    "name": "岩雀",
+    "title": "塔莉垭",
+    "ult": {
+      "name": "墙幔"
+    }
+  },
+  "Talon": {
+    "name": "刀锋之影",
+    "title": "泰隆",
+    "ult": {
+      "name": "暗影突袭"
+    }
+  },
+  "Taric": {
+    "name": "瓦洛兰之盾",
+    "title": "塔里克",
+    "ult": {
+      "name": "宇宙之辉"
+    }
+  },
+  "Teemo": {
+    "name": "迅捷斥候",
+    "title": "提莫",
+    "ult": {
+      "name": "种蘑菇"
+    }
+  },
+  "Thresh": {
+    "name": "魂锁典狱长",
+    "title": "锤石",
+    "ult": {
+      "name": "幽冥监牢"
+    }
+  },
+  "Tristana": {
+    "name": "麦林炮手",
+    "title": "崔丝塔娜",
+    "ult": {
+      "name": "毁灭射击"
+    }
+  },
+  "Trundle": {
+    "name": "巨魔之王",
+    "title": "特朗德尔",
+    "ult": {
+      "name": "强权至上"
+    }
+  },
+  "Tryndamere": {
+    "name": "蛮族之王",
+    "title": "泰达米尔",
+    "ult": {
+      "name": "无尽怒火"
+    }
+  },
+  "TwistedFate": {
+    "name": "卡牌大师",
+    "title": "崔斯特",
+    "ult": {
+      "name": "命运"
+    }
+  },
+  "Twitch": {
+    "name": "瘟疫之源",
+    "title": "图奇",
+    "ult": {
+      "name": "火力全开"
+    }
+  },
+  "Udyr": {
+    "name": "兽灵行者",
+    "title": "乌迪尔",
+    "ult": {
+      "name": "极凌飓风"
+    }
+  },
+  "Urgot": {
+    "name": "无畏战车",
+    "title": "厄加特",
+    "ult": {
+      "name": "超越死亡的恐惧"
+    }
+  },
+  "Varus": {
+    "name": "惩戒之箭",
+    "title": "韦鲁斯",
+    "ult": {
+      "name": "腐败锁链"
+    }
+  },
+  "Vayne": {
+    "name": "暗夜猎手",
+    "title": "薇恩",
+    "ult": {
+      "name": "终极时刻"
+    }
+  },
+  "Veigar": {
+    "name": "邪恶小法师",
+    "title": "维迦",
+    "ult": {
+      "name": "能量爆裂"
+    }
+  },
+  "Velkoz": {
+    "name": "虚空之眼",
+    "title": "维克兹",
+    "ult": {
+      "name": "生命形态瓦解射线"
+    }
+  },
+  "Vex": {
+    "name": "愁云使者",
+    "title": "薇古丝",
+    "ult": {
+      "name": "愁煞"
+    }
+  },
+  "Vi": {
+    "name": "皮城执法官",
+    "title": "蔚",
+    "ult": {
+      "name": "天霸横空烈轰"
+    }
+  },
+  "Viego": {
+    "name": "破败之王",
+    "title": "佛耶戈",
+    "ult": {
+      "name": "痛贯天灵"
+    }
+  },
+  "Viktor": {
+    "name": "奥术先驱",
+    "title": "维克托",
+    "ult": {
+      "name": "奥术风暴"
+    }
+  },
+  "Vladimir": {
+    "name": "猩红收割者",
+    "title": "弗拉基米尔",
+    "ult": {
+      "name": "血之瘟疫"
+    }
+  },
+  "Volibear": {
+    "name": "不灭狂雷",
+    "title": "沃利贝尔",
+    "ult": {
+      "name": "天声震落"
+    }
+  },
+  "Warwick": {
+    "name": "祖安怒兽",
+    "title": "沃里克",
+    "ult": {
+      "name": "无尽束缚"
+    }
+  },
+  "Xayah": {
+    "name": "逆羽",
+    "title": "霞",
+    "ult": {
+      "name": "暴风羽刃"
+    }
+  },
+  "Xerath": {
+    "name": "远古巫灵",
+    "title": "泽拉斯",
+    "ult": {
+      "name": "奥术仪式"
+    }
+  },
+  "XinZhao": {
+    "name": "德邦总管",
+    "title": "赵信",
+    "ult": {
+      "name": "新月护卫"
+    }
+  },
+  "Yasuo": {
+    "name": "疾风剑豪",
+    "title": "亚索",
+    "ult": {
+      "name": "狂风绝息斩"
+    }
+  },
+  "Yone": {
+    "name": "封魔剑魂",
+    "title": "永恩",
+    "ult": {
+      "name": "封尘绝念斩"
+    }
+  },
+  "Yorick": {
+    "name": "牧魂人",
+    "title": "约里克",
+    "ult": {
+      "name": "海屿悼词"
+    }
+  },
+  "Yunara": {
+    "name": "不破之誓",
+    "title": "芸阿娜",
+    "ult": {
+      "name": "定圣诀"
+    }
+  },
+  "Yuumi": {
+    "name": "魔法猫咪",
+    "title": "悠米",
+    "ult": {
+      "name": "魔典终章"
+    }
+  },
+  "Zaahen": {
+    "name": "不落魔锋",
+    "title": "亚恒",
+    "ult": {
+      "name": "大赦"
+    }
+  },
+  "Zac": {
+    "name": "生化魔人",
+    "title": "扎克",
+    "ult": {
+      "name": "动感弹球"
+    }
+  },
+  "Zed": {
+    "name": "影流之主",
+    "title": "劫",
+    "ult": {
+      "name": "禁奥义！瞬狱影杀阵"
+    }
+  },
+  "Zeri": {
+    "name": "祖安花火",
+    "title": "泽丽",
+    "ult": {
+      "name": "超限爆闪"
+    }
+  },
+  "Ziggs": {
+    "name": "爆破鬼才",
+    "title": "吉格斯",
+    "ult": {
+      "name": "科学的地狱火炮"
+    }
+  },
+  "Zilean": {
+    "name": "时光守护者",
+    "title": "基兰",
+    "ult": {
+      "name": "时光倒流"
+    }
+  },
+  "Zoe": {
+    "name": "暮光星灵",
+    "title": "佐伊",
+    "ult": {
+      "name": "折返跃迁"
+    }
+  },
+  "Zyra": {
+    "name": "荆棘之兴",
+    "title": "婕拉",
+    "ult": {
+      "name": "绞杀之藤"
+    }
+  }
+}

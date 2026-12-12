@@ -1,0 +1,436 @@
+﻿"""접히는 사이드바와 둥근 테두리를 가진 전적 창 프레임."""
+from i18n import tr
+from PySide6.QtCore import Qt,QObject,QEvent,QPoint,QRectF,QSettings,QSize
+from PySide6.QtGui import QPainter,QPainterPath,QPixmap,QIcon,QPen,QRegion
+from theme import QColor
+from PySide6.QtWidgets import QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout
+
+
+def fluent_icon(name,size=44):
+    """League Akari 사이드바와 같은 Fluent UI 아이콘(MIT)을 SVG에서 선명하게 그린다."""
+    from PySide6.QtGui import QImageReader
+    from overlay_settings_ui import resource_root
+    reader=QImageReader(str(resource_root()/'assets/icons/ui'/(name+'.svg')))
+    reader.setScaledSize(QSize(size,size))
+    image=reader.read()
+    if image.isNull():return None
+    import theme
+    if theme.is_light():
+        # 라이트 테마: 밝은 회색 아이콘을 어두운 회색으로 칠한다.
+        image=image.convertToFormat(image.Format.Format_ARGB32_Premultiplied)
+        painter=QPainter(image);painter.setCompositionMode(QPainter.CompositionMode_SourceIn);painter.fillRect(image.rect(),QColor('#d4d4d8'));painter.end()
+    return QIcon(QPixmap.fromImage(image))
+
+
+def tinted_icon(name,size,color):
+    """SVG 아이콘을 원하는 색으로 칠한 그림."""
+    icon=fluent_icon(name,size*2)
+    if icon is None:return None
+    image=icon.pixmap(QSize(size*2,size*2)).toImage()
+    painter=QPainter(image);painter.setCompositionMode(QPainter.CompositionMode_SourceIn);painter.fillRect(image.rect(),QColor(color));painter.end()
+    pixmap=QPixmap.fromImage(image);pixmap.setDevicePixelRatio(2);return pixmap
+
+
+def level_avatar(path,xp):
+    """Akari 사이드바 프로필: 20px 아이콘 둘레에 24px 경험치 원(아래 45도 비움)."""
+    from companion_window import portrait_pixmap
+    scale=3;size=24*scale
+    icon=portrait_pixmap(path,20*scale)
+    image=QPixmap(size,size);image.fill(Qt.transparent)
+    painter=QPainter(image);painter.setRenderHint(QPainter.Antialiasing)
+    if not icon.isNull():painter.drawPixmap(2*scale,2*scale,icon)
+    # Akari(Naive UI 다크): 굵기 4/104 = 24px에서 약 1px, 레일 흰색 12%, 채움 info 색 #70c0e8
+    stroke=1.0*scale;rect=QRectF(stroke/2,stroke/2,size-stroke,size-stroke)
+    # 아래 가운데(270도)를 중심으로 45도를 비우고, 왼쪽 아래 끝에서 시계 방향으로 채운다.
+    start=270-22.5;span=-(360-45)
+    painter.setPen(QPen(QColor(255,255,255,31),stroke,Qt.SolidLine,Qt.RoundCap));painter.drawArc(rect,round(start*16),round(span*16))
+    fill=max(0.0,min(1.0,float(xp or 0)))
+    if fill>0:
+        painter.setPen(QPen(QColor('#70c0e8'),stroke,Qt.SolidLine,Qt.RoundCap));painter.drawArc(rect,round(start*16),round(span*fill*16))
+    painter.end();image.setDevicePixelRatio(scale)
+    return image
+
+
+def symbol(name):
+    if name in ('game','settings'):
+        icon=fluent_icon({'game':'games_24_filled','settings':'settings_28_filled'}[name])
+        if icon is not None:return icon
+    image=QPixmap(20,20);image.fill(Qt.transparent)
+    painter=QPainter(image);painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(QColor('#c4c6ce'),1.5));painter.setBrush(Qt.NoBrush)
+    if name=='game':
+        painter.drawRoundedRect(QRectF(2,6,16,10),4,4)
+        painter.drawLine(5,11,10,11);painter.drawLine(7,9,7,13)
+        painter.drawEllipse(QRectF(13,9,1,1));painter.drawEllipse(QRectF(15,12,1,1))
+    elif name=='settings':
+        painter.drawEllipse(QRectF(5,5,10,10));painter.drawEllipse(QRectF(8,8,4,4))
+        for a,b in (((10,1),(10,5)),((10,15),(10,19)),((1,10),(5,10)),((15,10),(19,10)),((3,3),(6,6)),((14,14),(17,17)),((3,17),(6,14)),((14,6),(17,3))):painter.drawLine(QPoint(*a),QPoint(*b))
+    elif name=='minimize':painter.drawLine(5,10,15,10)
+    elif name=='maximize':painter.drawRect(QRectF(5,5,10,10))
+    elif name=='close':painter.drawLine(5,5,15,15);painter.drawLine(15,5,5,15)
+    painter.end();return QIcon(image)
+
+
+FONT_FAMILY='"Segoe UI","Malgun Gothic"'
+
+
+def load_fonts():
+    """League Akari와 같은 글꼴: 본문은 Windows 기본(Segoe UI·맑은 고딕), 로고 글자는 Comfortaa."""
+    import os,pathlib
+    from PySide6.QtGui import QFontDatabase
+    from overlay_settings_ui import resource_root
+    for path in (resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
+        if path.is_file():QFontDatabase.addApplicationFont(str(path))
+
+
+class TitleBar(QWidget):
+    def __init__(self,window,holder=None):
+        super().__init__();self.window=window;self.holder=holder;self.setFixedHeight(40)
+        line=QHBoxLayout(self);line.setContentsMargins(24,8,0,0);line.setSpacing(2)
+        # Akari: 제목 앞에 현재 모드의 지도 아이콘 18px, 오른쪽 여백 4px
+        self.map_icon=QLabel();self.map_icon.setFixedSize(22,18);self.map_icon.hide();self.map_icon_path=None;line.addWidget(self.map_icon)
+        self.title=QLabel('');self.title.setObjectName('windowCaption');line.addWidget(self.title,1)
+        # 창 버튼은 내용 여백과 상관없이 창 오른쪽 위 끝에 붙인다.
+        self.controls=QWidget(window);self.controls.setObjectName('windowControls')
+        buttons=QHBoxLayout(self.controls);buttons.setContentsMargins(0,0,0,0);buttons.setSpacing(0)
+        for name,label,callback in (('minimize',tr('Minimize'),window.showMinimized),('maximize',tr('Maximize'),self.maximize),('close',tr('Close'),window.close)):
+            button=QPushButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(18,18));button.setFixedSize(46,36)
+            button.setAccessibleName(label);button.setToolTip(label);button.clicked.connect(callback);buttons.addWidget(button)
+        self.controls.adjustSize();self.place_controls()
+
+    def set_map_icon(self,path):
+        if path==self.map_icon_path:return
+        self.map_icon_path=path
+        pixmap=QPixmap()
+        if path:
+            from PySide6.QtGui import QImageReader
+            reader=QImageReader(path);ratio=max(1.0,self.devicePixelRatioF());reader.setScaledSize(QSize(round(18*ratio),round(18*ratio)))
+            image=reader.read()
+            if not image.isNull():pixmap=QPixmap.fromImage(image);pixmap.setDevicePixelRatio(ratio)
+        if pixmap.isNull():self.map_icon.clear();self.map_icon.hide();return
+        canvas=QPixmap(round(22*pixmap.devicePixelRatio()),round(18*pixmap.devicePixelRatio()));canvas.fill(Qt.transparent);canvas.setDevicePixelRatio(pixmap.devicePixelRatio())
+        painter=QPainter(canvas);painter.setRenderHint(QPainter.SmoothPixmapTransform);painter.drawPixmap(0,0,pixmap);painter.end()
+        self.map_icon.setPixmap(canvas);self.map_icon.show()
+
+    def place_controls(self):
+        inset=0 if self.window.isMaximized() else 1
+        self.controls.move(self.window.width()-self.controls.width()-inset,inset);self.controls.raise_();self.controls.show()
+
+    def setVisible(self,visible):
+        # 제목 줄을 숨겨도 창 버튼(창에 직접 붙어 있음)은 그대로 둔다.
+        super().setVisible(visible)
+
+    def maximize(self):
+        if self.window.isMaximized():self.window.showNormal()
+        else:self.window.showMaximized()
+
+
+
+class LogoText(QWidget):
+    """Akari 로고 글씨(Comfortaa 14px 굵게)를 직접 그린다. 버튼 글씨로 그리면 굵기가 제대로 안 나온다."""
+    def __init__(self,parent,text,size=14):
+        super().__init__(parent);self.text=text;self.size=size;self.setAttribute(Qt.WA_TransparentForMouseEvents)
+
+    def paintEvent(self,event):
+        from PySide6.QtGui import QFont
+        painter=QPainter(self);painter.setRenderHint(QPainter.TextAntialiasing)
+        from PySide6.QtGui import QFontMetricsF
+        from PySide6.QtCore import QPointF
+        painter.setRenderHint(QPainter.Antialiasing)
+        font=QFont('Comfortaa');font.setPixelSize(self.size);font.setWeight(QFont.Bold)
+        # Akari(브라우저)의 굵게 그리기처럼 글자 외곽을 0.5px 두껍게 한다.
+        metrics=QFontMetricsF(font);baseline=(self.height()+metrics.ascent()-metrics.descent())/2
+        path=QPainterPath();path.addText(QPointF(0,baseline),font,self.text)
+        painter.setPen(QPen(QColor('#ffffff'),.5,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin));painter.setBrush(QColor('#ffffff'))
+        painter.drawPath(path);painter.end()
+
+
+class ExpandLine(QWidget):
+    def __init__(self,parent,on_click):
+        super().__init__(parent);self.on_click=on_click;self.hover=False;self.alpha=0.0
+        self.setCursor(Qt.SizeHorCursor);self.setAttribute(Qt.WA_Hover,True);self.setToolTip(tr('Collapse / Expand sidebar'))
+        from PySide6.QtCore import QVariantAnimation
+        self.fade=QVariantAnimation(self);self.fade.setDuration(400)
+        self.fade.valueChanged.connect(self.set_alpha)
+
+    def set_alpha(self,value):self.alpha=float(value);self.update()
+
+    def fade_to(self,target):
+        import app_settings
+        if not app_settings.get('animations'):
+            self.fade.stop();self.set_alpha(target);return
+        self.fade.stop();self.fade.setStartValue(self.alpha);self.fade.setEndValue(float(target))
+        self.fade.setDuration(int(400*abs(target-self.alpha)) or 1);self.fade.start()
+
+    def enterEvent(self,event):self.hover=True;self.fade_to(1.0)
+    def leaveEvent(self,event):self.hover=False;self.fade_to(0.0)
+
+    def mousePressEvent(self,event):
+        if event.button()==Qt.LeftButton:self.on_click()
+
+    def paintEvent(self,event):
+        if self.alpha<=0:return
+        color=QColor('#8b5cf6');color.setAlphaF(self.alpha)
+        painter=QPainter(self);painter.fillRect(QRectF(self.width()/2-1,0,2,self.height()),color);painter.end()
+
+
+GITHUB_URL='https://github.com/pingulee/pingulee-overlay'
+
+
+class NavTab(QPushButton):
+    """Blitz 위쪽 가로 메뉴 한 칸. 지금 보는 페이지는 흰 글씨와 아래 주황 줄."""
+    def __init__(self,callback):
+        super().__init__();self.setObjectName('topTab');self.setCursor(Qt.PointingHandCursor);self.setProperty('active',False)
+        self.clicked.connect(callback)
+
+    def set_active(self,active):
+        self.setProperty('active',bool(active));self.style().unpolish(self);self.style().polish(self)
+
+
+class WindowChrome(QObject):
+    """Blitz처럼 위쪽 두 줄: 1줄 로고·버전·언어·GitHub·테마·창 버튼, 2줄 내 프로필과 가로 메뉴."""
+    def __init__(self,window):
+        super().__init__(window);self.window=window
+        self.settings=QSettings(QSettings.defaultFormat(),QSettings.UserScope,'pingulee','dashboard')
+        self.collapsed=False
+        window.setWindowFlags(Qt.Window|Qt.FramelessWindowHint)
+        window.setAttribute(Qt.WA_TranslucentBackground,True)
+        central=window.takeCentralWidget()
+        shell=QFrame();shell.setObjectName('appShell')
+        wrapper=QVBoxLayout(shell);wrapper.setContentsMargins(1,1,1,1);wrapper.setSpacing(0)
+        self.header=self.build_header();wrapper.addWidget(self.header)
+        line=QFrame();line.setObjectName('headerLine');wrapper.addWidget(line)
+        wrapper.addWidget(central)
+        window.setCentralWidget(shell)
+        # 예전 왼쪽 사이드바는 쓰지 않는다.
+        sidebar=central.layout().itemAt(0).widget();self.sidebar=sidebar;sidebar.setFixedWidth(0);sidebar.hide()
+        content=central.layout().itemAt(1).widget()
+        # 진행 중인 게임 제목(지도 그림 + 모드 이름)은 본문 맨 위 한 줄로 둔다.
+        self.titlebar=TitleBar(window,self.controls_holder);content.layout().insertWidget(0,self.titlebar)
+        window.setStyleSheet(window.styleSheet()+'''
+          QFrame#appShell {background:#141416;border:2px solid #3b3c42;border-radius:14px;}
+          QWidget#topHeader {background:#101012;border-top-left-radius:12px;border-top-right-radius:12px;}
+          QWidget#topHeader QWidget {background:transparent;}
+          QFrame#headerLine {background:#232327;max-height:1px;min-height:1px;border:0;}
+          QLabel#windowCaption {font-size:14px;font-weight:700;color:#ffffff;}
+          QLabel#versionText {color:rgba(255,255,255,0.4);font-size:11px;}
+          QWidget#windowControls {background:transparent;}
+          QPushButton#windowControl,QPushButton#closeControl {padding:0;background:transparent;border:0;border-radius:0;text-align:center;}
+          QPushButton#windowControl:hover {background:#2e2f36;}
+          QPushButton#closeControl:hover {background:#c42b1c;border-top-right-radius:12px;}
+          QPushButton#headerIcon {padding:0;background:transparent;border:0;border-radius:6px;text-align:center;}
+          QPushButton#headerIcon:hover {background:#26272d;}
+          QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 2px;margin:0 12px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:600;text-align:center;min-height:40px;max-height:40px;}
+          QPushButton#topTab:hover {color:#ffffff;background:transparent;}
+          QPushButton#topTab[active="true"] {color:#ffffff;border-bottom:2px solid #f5a524;}
+          QWidget#profileRow {background:transparent;border-radius:6px;}
+          QWidget#profileRow:hover {background:#1d1e23;}
+          QLabel#accountName {font-size:13px;color:#ffffff;}
+          QMenu {background:#1f1f24;color:#e8e8ec;border:1px solid #33343b;border-radius:8px;padding:4px;}
+          QMenu::item {padding:6px 22px 6px 22px;border-radius:5px;}
+          QMenu::item:selected {background:#2c2d34;}
+          QMenu::item:disabled {color:rgba(255,255,255,0.35);}
+        ''')
+        self.connection=None;self.set_connection(None)
+        self.apply_labels();self.set_active('ongoing')
+        shell.installEventFilter(self);window.installEventFilter(self)
+
+    # ---------- 위쪽 머리글 ----------
+    def build_header(self):
+        from overlay_settings_ui import resource_root
+        header=QWidget();header.setObjectName('topHeader')
+        rows=QVBoxLayout(header);rows.setContentsMargins(0,0,0,0);rows.setSpacing(0)
+        # 1줄: 로고·버전 … 언어·GitHub·테마 (창 버튼 자리는 비워 둔다)
+        first=QWidget();first.setFixedHeight(40)
+        top=QHBoxLayout(first);top.setContentsMargins(14,0,0,0);top.setSpacing(8)
+        self.logo=QLabel();self.logo.setFixedSize(26,26)
+        image=QPixmap(str(resource_root()/'assets/pingulee.png'))
+        if not image.isNull():
+            image=image.scaled(52,52,Qt.KeepAspectRatio,Qt.SmoothTransformation);image.setDevicePixelRatio(2);self.logo.setPixmap(image)
+        top.addWidget(self.logo)
+        holder=QWidget();holder.setFixedSize(84,40);self.logo_text=LogoText(holder,'pingulee',18);self.logo_text.setGeometry(0,0,84,40);top.addWidget(holder)
+        try:
+            from version import LOCAL_VERSION
+            version='v'+LOCAL_VERSION.split('-')[0]
+        except Exception:
+            version=''
+        self.version=QLabel(version);self.version.setObjectName('versionText');top.addWidget(self.version)
+        top.addStretch(1)
+        self.language_button=self.header_button('translate_20_regular',self.open_language_menu);top.addWidget(self.language_button)
+        self.github_button=self.header_button('github',self.open_github);top.addWidget(self.github_button)
+        self.theme_button=self.header_button('weather_moon_20_regular',self.open_theme_menu);top.addWidget(self.theme_button)
+        top.addSpacing(8)
+        self.controls_holder=QWidget();self.controls_holder.setFixedSize(46*3,40);top.addWidget(self.controls_holder)
+        rows.addWidget(first)
+        # 2줄: 내 프로필 | 전적 · 진행 중인 게임 · 오버레이 · 설정
+        second=QWidget();second.setFixedHeight(42)
+        nav=QHBoxLayout(second);nav.setContentsMargins(10,0,14,0);nav.setSpacing(0)
+        self.profile=QWidget();self.profile.setObjectName('profileRow');self.profile.setFixedHeight(32);self.profile.setAttribute(Qt.WA_StyledBackground,True)
+        row=QHBoxLayout(self.profile);row.setContentsMargins(6,0,10,0);row.setSpacing(6)
+        self.avatar=QLabel();self.avatar.setFixedSize(24,24);self.avatar.setAlignment(Qt.AlignCenter);row.addWidget(self.avatar)
+        self.account=QLabel('');self.account.setObjectName('accountName');self.account.setTextFormat(Qt.RichText);row.addWidget(self.account)
+        self.profile.setCursor(Qt.PointingHandCursor);self.profile.installEventFilter(self)
+        # 예전 연결 상태(프로필/Not Connected) 표시는 쓰지 않는다. 다른 코드가 참조하므로 위젯만 숨겨 둔다.
+        self.profile.hide();nav.addSpacing(4)
+        self.history=NavTab(lambda:self.window.show_page('history'));nav.addWidget(self.history)
+        self.ongoing=NavTab(lambda:self.window.show_page('ongoing'));nav.addWidget(self.ongoing)
+        self.overlay_tab=NavTab(lambda:self.window.open_settings('overlay'));nav.addWidget(self.overlay_tab)
+        self.preferences=NavTab(lambda:self.window.open_settings('app'));nav.addWidget(self.preferences)
+        nav.addStretch(1)
+        rows.addWidget(second)
+        return header
+
+    def header_button(self,icon_name,callback):
+        button=QPushButton();button.setObjectName('headerIcon');button.setFixedSize(32,32);button.setCursor(Qt.PointingHandCursor)
+        icon=fluent_icon(icon_name,40)
+        if icon is not None:button.setIcon(icon);button.setIconSize(QSize(18,18))
+        button.clicked.connect(callback);return button
+
+    def popup_below(self,menu,button):
+        menu.exec(button.mapToGlobal(QPoint(button.width()-menu.sizeHint().width(),button.height()+4)))
+
+    def open_language_menu(self):
+        from PySide6.QtWidgets import QMenu
+        import app_settings
+        menu=QMenu(self.window);current=app_settings.get('language')
+        for code,label in app_settings.LANGUAGES:
+            action=menu.addAction(label);action.setCheckable(True);action.setChecked(code==current)
+            action.triggered.connect(lambda checked=False,code=code:self.change_language(code))
+        self.popup_below(menu,self.language_button)
+
+    def change_language(self,code):
+        import app_settings
+        if code==app_settings.get('language'):return
+        app_settings.set('language',code)
+        if hasattr(self.window,'retranslate'):self.window.retranslate()
+        panel=getattr(self.window,'settings_panel',None)
+        if panel is not None:
+            page=panel.page;panel.build();panel.show_page(page)
+
+    def open_github(self):
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        QDesktopServices.openUrl(QUrl(GITHUB_URL))
+
+    def open_theme_menu(self):
+        from PySide6.QtWidgets import QMenu
+        menu=QMenu(self.window)
+        import app_settings
+        current=app_settings.get('theme')
+        for code,label in (('dark','Dark'),('light','Light')):
+            action=menu.addAction(tr(label));action.setCheckable(True);action.setChecked(code==current)
+            action.triggered.connect(lambda checked=False,code=code:self.change_theme(code))
+        self.popup_below(menu,self.theme_button)
+
+    def change_theme(self,code):
+        import app_settings,theme
+        if code==app_settings.get('theme'):return
+        app_settings.set('theme',code)
+        theme.refresh();self.refresh_icons()
+        if hasattr(self.window,'apply_theme'):self.window.apply_theme()
+
+    def refresh_icons(self):
+        """아이콘은 그릴 때 색이 정해지므로 테마가 바뀌면 다시 만든다."""
+        for button,name in ((self.language_button,'translate_20_regular'),(self.github_button,'github'),(self.theme_button,'weather_moon_20_regular')):
+            icon=fluent_icon(name,40)
+            if icon is not None:button.setIcon(icon)
+        for button,name in zip(self.titlebar.controls.findChildren(QPushButton),('minimize','maximize','close')):button.setIcon(symbol(name))
+        if self.connection is not None:
+            self.avatar_key=None;self.set_connection(self.connection)
+
+    # ---------- 프로필 ----------
+    def open_connection(self):
+        from client_connection import ConnectionPopup
+        feed=getattr(self.window,'feed',None)
+        if feed is None:return
+        ConnectionPopup(self.window,feed.client,self.connection).show_beside(self.profile)
+
+    def set_connection(self,connection):
+        """연결되면 내 프로필, 아니면 플러그 아이콘과 Not Connected."""
+        self.connection=connection
+        if (connection or {}).get('state')=='connected':
+            self.set_profile((connection or {}).get('me'));return
+        self.account_name=None
+        self.account_html='<span style="color:rgba(255,255,255,0.6)">'+tr('Not Connected')+'</span>'
+        self.profile.setToolTip(tr('Not Connected'));self.icon_path=None;self.avatar_key=None
+        icon=fluent_icon('plug_disconnected_20_filled',60)
+        if icon is not None:self.avatar.setPixmap(icon.pixmap(QSize(16,16)))
+        self.apply_labels()
+
+    def set_profile(self,me):
+        name=(me or {}).get('name')
+        if not name:return
+        tag=(me or {}).get('tag')
+        self.account_name=name
+        from html import escape
+        self.account_html='<b>'+escape(name)+'</b>'+('<span style="color:rgba(255,255,255,0.6)">#'+escape(tag)+'</span>' if tag else '')
+        self.profile.setToolTip(name+('#'+tag if tag else ''))
+        icon=(me or {}).get('icon')
+        level=(me or {}).get('level');xp=(me or {}).get('xp') or 0
+        if level:self.profile.setToolTip(self.profile.toolTip()+'\nLv. '+str(level))
+        key=(icon,round(xp,3))
+        if icon and key!=getattr(self,'avatar_key',None):
+            pixmap=level_avatar(icon,xp)
+            if not pixmap.isNull():self.avatar.setPixmap(pixmap);self.icon_path=icon;self.avatar_key=key
+        self.apply_labels()
+
+    # ---------- 메뉴 ----------
+    def set_active(self,page):
+        self.history.set_active(page=='history');self.ongoing.set_active(page=='ongoing')
+
+    def apply_sidebar(self):self.apply_labels()
+    def place_expand_line(self):pass
+
+    def apply_labels(self):
+        if getattr(self,'account_html','').startswith('<span style="color:rgba(255,255,255,0.6)">'):
+            self.account_html='<span style="color:rgba(255,255,255,0.6)">'+tr('Not Connected')+'</span>'
+            self.profile.setToolTip(tr('Not Connected'))
+        for button,text in ((self.history,'Match History'),(self.ongoing,'Ongoing Game'),(self.overlay_tab,'Overlay'),(self.preferences,'Settings')):
+            button.setText(tr(text));button.setAccessibleName(tr(text))
+        # 전적 탭에는 연결된 내 롤 닉네임을 쓴다 (연결 전에는 '전적').
+        name=getattr(self,'account_name',None)
+        if name:self.history.setText(name);self.history.setToolTip(tr('Match History'))
+        self.language_button.setToolTip(tr('Language'));self.github_button.setToolTip('GitHub');self.theme_button.setToolTip(tr('Theme'))
+        self.account.setText(getattr(self,'account_html',''))
+
+    # ---------- 창 동작 ----------
+    def hit_test(self,message):
+        """프레임 없는 창에 Windows 기본 제목 줄·크기 조절 동작을 붙인다 (끌기, 화면 가장자리 맞춤, 두 번 클릭 최대화)."""
+        import ctypes,ctypes.wintypes as wintypes
+        msg=wintypes.MSG.from_address(int(message))
+        if msg.message!=0x0084:return None
+        x=ctypes.c_short(msg.lParam&0xFFFF).value;y=ctypes.c_short((msg.lParam>>16)&0xFFFF).value
+        point=wintypes.POINT(x,y);ctypes.windll.user32.ScreenToClient(wintypes.HWND(msg.hWnd),ctypes.byref(point))
+        ratio=self.window.devicePixelRatioF() or 1
+        px,py=point.x/ratio,point.y/ratio;w,h=self.window.width(),self.window.height()
+        if not self.window.isMaximized():
+            edge=6;left,right,top,bottom=px<edge,px>=w-edge,py<edge,py>=h-edge
+            for hit,code in (((top and left),13),((top and right),14),((bottom and left),16),((bottom and right),17),(left,10),(right,11),(top,12),(bottom,15)):
+                if hit:return code
+        # 머리글의 빈 곳은 창 끌기, 버튼·탭·프로필 위는 그대로 누르기
+        if py<self.header.height()+1:
+            target=self.window.childAt(int(px),int(py))
+            while target is not None and target is not self.header:
+                if isinstance(target,QPushButton) or target is self.profile or target is self.titlebar.controls:return None
+                target=target.parentWidget()
+            return 2
+        return None
+
+    def eventFilter(self,obj,event):
+        if obj is getattr(self,'profile',None):
+            if event.type()==QEvent.MouseButtonRelease and event.button()==Qt.LeftButton:
+                self.open_connection();return True
+            return False
+        if obj is self.window and event.type() in (QEvent.Resize,QEvent.Show,QEvent.WindowStateChange):
+            self.titlebar.place_controls()
+            path=QPainterPath();path.addRoundedRect(QRectF(self.window.rect()),0 if self.window.isMaximized() else 14,0 if self.window.isMaximized() else 14)
+            self.window.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        if event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
+            point=self.window.mapFromGlobal(event.globalPosition().toPoint());edges=Qt.Edge(0)
+            if point.x()<6:edges|=Qt.LeftEdge
+            if point.x()>=self.window.width()-6:edges|=Qt.RightEdge
+            if point.y()<6:edges|=Qt.TopEdge
+            if point.y()>=self.window.height()-6:edges|=Qt.BottomEdge
+            if edges and self.window.windowHandle() and not self.window.isMaximized():
+                self.window.windowHandle().startSystemResize(edges);return True
+        return False
