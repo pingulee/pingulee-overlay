@@ -353,7 +353,6 @@ ipcMain.handle('update:status', () => ({ ...updater.getStatus(), newer: updater.
 ipcMain.on('update:set-auto', (_e, value: boolean) => updater.setAuto(Boolean(value)))
 ipcMain.on('update:download', () => void updater.download())
 ipcMain.on('update:install', () => updater.installNow())
-ipcMain.handle('client:terminate-set', (_e, v: clientTools.TerminateSettings) => clientTools.configureTerminate(v))
 ipcMain.handle('client:lock-get', () => clientTools.getSettingsLock())
 ipcMain.handle('client:lock-set', (_e, locked: boolean) => clientTools.setSettingsLock(locked))
 ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fixWindow(w, h))

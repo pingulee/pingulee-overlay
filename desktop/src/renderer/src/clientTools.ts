@@ -1,22 +1,12 @@
-// 클라이언트 도구 설정 (localStorage 에 두고 메인에 알린다)
+// 클라이언트 도구 설정 (localStorage 에 둔다)
+// 없앤 게임 강제 종료 단축키 저장값 정리
+localStorage.removeItem('pinglee.terminateEnabled')
+localStorage.removeItem('pinglee.terminateShortcut')
 import { ref, watch } from 'vue'
 
-export const terminateEnabled = ref(localStorage.getItem('pinglee.terminateEnabled') === '1')
-export const terminateShortcut = ref<string | null>(localStorage.getItem('pinglee.terminateShortcut'))
-export const shortcutFailed = ref(false)
 export const windowWidth = ref(Number(localStorage.getItem('pinglee.lcuWidth')) || 1280)
 export const windowHeight = ref(Number(localStorage.getItem('pinglee.lcuHeight')) || 720)
 
-watch(
-  [terminateEnabled, terminateShortcut],
-  async ([enabled, shortcut]) => {
-    localStorage.setItem('pinglee.terminateEnabled', enabled ? '1' : '0')
-    if (shortcut) localStorage.setItem('pinglee.terminateShortcut', shortcut)
-    else localStorage.removeItem('pinglee.terminateShortcut')
-    shortcutFailed.value = !(await window.pinglee.setTerminateShortcut({ enabled, shortcut }))
-  },
-  { immediate: true }
-)
 watch([windowWidth, windowHeight], ([w, h]) => {
   localStorage.setItem('pinglee.lcuWidth', String(w))
   localStorage.setItem('pinglee.lcuHeight', String(h))

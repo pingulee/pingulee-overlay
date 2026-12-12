@@ -63,7 +63,8 @@ function drawIcon(img: HTMLImageElement, rect: Rect): void {
 function drawGear(rect: Rect): void {
   const cx = rect.x + rect.w / 2
   const cy = rect.y + rect.h / 2
-  const outer = rect.w / 2
+  // 창 가장자리에 붙어 있어 반지름을 칸보다 조금 작게 해야 잘리지 않는다
+  const outer = rect.w / 2 - 1
   if (editing) {
     // 위치 조정 중: 금색 동그라미 안 체크 표시. 누르면 위치·크기를 저장하고 끝낸다
     ctx.save()
@@ -87,7 +88,7 @@ function drawGear(rect: Rect): void {
   const teeth = 8
   ctx.save()
   ctx.beginPath()
-  ctx.arc(cx, cy, outer + 1, 0, Math.PI * 2)
+  ctx.arc(cx, cy, outer + 0.5, 0, Math.PI * 2)
   ctx.fillStyle = editing ? 'rgba(20, 16, 8, 0.85)' : 'rgba(0, 0, 0, 0.55)'
   ctx.fill()
   ctx.beginPath()

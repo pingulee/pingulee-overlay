@@ -11,24 +11,8 @@ function defaults(): Omit<AutomationSettings, 'lang'> {
     autoAccept: localStorage.getItem('pinglee.autoAccept') === 'true',
     acceptDelay: Number(localStorage.getItem('pinglee.acceptDelay') ?? '0') || 0,
     playAgain: false,
-    autoReconnect: false,
     autoHonor: false,
-    honorStrategy: 'prefer-lobby-member',
-    autoMatchmaking: false,
-    matchmakingMinMembers: 1,
-    matchmakingDelay: 5,
-    matchmakingWaitInvitees: true,
-    rematchStrategy: 'never',
-    rematchFixedDuration: 2,
-    autoSkipLeader: false,
-    autoHandleInvitations: false,
-    rejectInvitationWhenAway: false,
-    invitationStrategies: {},
-    aramTeamSide: false,
-    aramTeamSideVisible: false,
-    autoReply: false,
-    autoReplyOnAway: false,
-    autoReplyText: ''
+    honorStrategy: 'prefer-lobby-member'
   }
 }
 
@@ -37,8 +21,8 @@ function load(): Omit<AutomationSettings, 'lang'> {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null')
     if (saved && typeof saved === 'object') {
-      // 없앤 자동 픽·밴, 챔피언별 룬·주문 설정 값은 버린다
-      for (const k of ['pickConfig', 'banConfig', 'champConfig', 'runes', 'spells', 'normalModeEnabled', 'expectedChampions', 'selectTeammateIntendedChampion', 'showIntent', 'pickStrategy', 'lockInDelaySeconds', 'banEnabled', 'bannedChampions', 'banTeammateIntendedChampion', 'banDelaySeconds', 'benchModeEnabled', 'benchExpectedChampions', 'benchSelectFirstAvailableChampion', 'benchHandleTradeEnabled', 'grabDelaySeconds', 'champConfigEnabled', 'runesV2', 'summonerSpells'])
+      // 없앤 기능(자동 픽·밴, 룬·주문, 자동 매칭, 초대 처리, 자동 답장 등)의 저장값은 버린다
+      for (const k of ['pickConfig', 'banConfig', 'champConfig', 'runes', 'spells', 'normalModeEnabled', 'expectedChampions', 'selectTeammateIntendedChampion', 'showIntent', 'pickStrategy', 'lockInDelaySeconds', 'banEnabled', 'bannedChampions', 'banTeammateIntendedChampion', 'banDelaySeconds', 'benchModeEnabled', 'benchExpectedChampions', 'benchSelectFirstAvailableChampion', 'benchHandleTradeEnabled', 'grabDelaySeconds', 'champConfigEnabled', 'runesV2', 'summonerSpells', 'autoReconnect', 'autoMatchmaking', 'matchmakingMinMembers', 'matchmakingDelay', 'matchmakingWaitInvitees', 'rematchStrategy', 'rematchFixedDuration', 'autoSkipLeader', 'autoHandleInvitations', 'rejectInvitationWhenAway', 'invitationStrategies', 'aramTeamSide', 'aramTeamSideVisible', 'autoReply', 'autoReplyOnAway', 'autoReplyText'])
         delete saved[k]
       return { ...base, ...saved }
     }

@@ -51,11 +51,7 @@ Object.assign(api, {
   }),
   automation: {
     set: () => {},
-    state: async () => ({
-      gameflow: { willAcceptAt: -1, willSearchMatchAt: -1, inLobby: false, friendsToBeInvited: [] },
-      champions: { error: '', applied: '', upcomingPick: null, upcomingBan: null, upcomingGrab: null }
-    }),
-    friends: async () => []
+    state: async () => ({ gameflow: { willAcceptAt: -1 } })
   },
   players: {
     history: async () => ({ connected: true, matches: [], more: false }),

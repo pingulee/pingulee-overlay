@@ -1,41 +1,12 @@
 /**
- * 클라이언트 도구: 게임 강제 종료 단축키, 게임 설정 잠금, 롤 클라이언트 창 크기 조정.
+ * 클라이언트 도구: 게임 설정 잠금, 롤 클라이언트 창 크기 조정.
  * League Akari(MIT, Hanxven)의 game-client / league-client 기능을 옮겼다.
  * Win32 API 는 Akari 처럼 C++ 애드온(native/src/addon.cc)으로 부른다.
  */
 import { promises as fs } from 'fs'
 import { resolve, join } from 'path'
-import { globalShortcut } from 'electron'
 import * as lcu from './lcu'
 import { native } from './native'
-
-// ---- 게임 강제 종료 ----
-// 게임(League of Legends.exe)이 앞에 떠 있을 때만 끝낸다. (Akari 와 같음)
-export function terminateGame(): boolean {
-  return native()?.terminateForegroundGame() ?? false
-}
-export interface TerminateSettings {
-  enabled: boolean
-  shortcut: string | null // Electron accelerator (예: Ctrl+Shift+F12)
-}
-
-let registered: string | null = null
-
-/** 단축키를 다시 등록한다. 등록하지 못하면(다른 프로그램이 쓰는 중 등) false. */
-export function configureTerminate(s: TerminateSettings): boolean {
-  if (registered) {
-    globalShortcut.unregister(registered)
-    registered = null
-  }
-  if (!s.enabled || !s.shortcut) return true
-  try {
-    const ok = globalShortcut.register(s.shortcut, () => terminateGame())
-    if (ok) registered = s.shortcut
-    return ok
-  } catch {
-    return false
-  }
-}
 
 // ---- 게임 설정 잠금 ----
 // PersistedSettings.json 을 읽기 전용으로 만들어 게임 안에서 바꾼 설정이 덮어쓰지 못하게 한다.

@@ -9,14 +9,7 @@ import { profile, avatar, logout } from '../auth'
 import { performance, status } from '../lcu'
 import AutomationSettings from '../components/automation/AutomationSettings.vue'
 import { autoUpdate, updateStatus, checkNow } from '../updates'
-import {
-  terminateEnabled,
-  terminateShortcut,
-  shortcutFailed,
-  windowWidth,
-  windowHeight,
-  toAccelerator
-} from '../clientTools'
+import { windowWidth, windowHeight } from '../clientTools'
 
 // 스트리머 모드: 게임 오버레이를 녹화·방송 화면에서 숨긴다 (오버레이 설정의 capture_protection)
 const streamerMode = ref(true)
@@ -93,24 +86,6 @@ const updateButton = computed(() => {
 })
 
 // ---- 클라이언트 ----
-const recording = ref(false)
-function startRecording(): void {
-  recording.value = true
-  const onKey = (e: KeyboardEvent): void => {
-    e.preventDefault()
-    if (e.code === 'Escape') return stop()
-    const acc = toAccelerator(e)
-    if (!acc) return // 조합키만 눌렀으면 계속 기다린다
-    terminateShortcut.value = acc
-    stop()
-  }
-  const stop = (): void => {
-    recording.value = false
-    window.removeEventListener('keydown', onKey, true)
-  }
-  window.addEventListener('keydown', onKey, true)
-}
-
 const settingsLock = ref<boolean | null>(null)
 const lockBusy = ref(false)
 async function refreshLock(): Promise<void> {
@@ -258,25 +233,6 @@ watch(autostart, (v) => {
       <!-- 클라이언트 설정: 나중에 채울 자리 (설치된 클라이언트 목록은 전적 탭 시작 화면에 있음) -->
       <template v-else-if="page === 'client'">
         <div class="group">{{ t('client.game') }}</div>
-        <!-- 강제 종료: 켜기와 단축키 고르기를 한 줄에 -->
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('client.terminate') }}</div>
-            <div class="desc">{{ t('client.terminateDesc') }}</div>
-            <div v-if="shortcutFailed && terminateEnabled && terminateShortcut" class="desc warn">
-              {{ t('client.shortcutFailed') }}
-            </div>
-          </div>
-          <span v-if="terminateShortcut && !recording" class="kbd">{{ terminateShortcut }}</span>
-          <button class="action-btn" :class="{ on: recording }" @click="startRecording">
-            {{ recording ? t('client.recording') : t('client.select') }}
-          </button>
-          <button class="link-btn" :disabled="!terminateShortcut" @click="terminateShortcut = null">
-            {{ t('client.unset') }}
-          </button>
-          <n-switch v-model:value="terminateEnabled" />
-        </div>
-
         <div class="row">
           <div class="label">
             <div class="title">{{ t('client.lock') }}</div>
