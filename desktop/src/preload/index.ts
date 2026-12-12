@@ -14,8 +14,11 @@ export interface DiscordProfile {
   avatar: string | null
 }
 
+export type DiscordAccess = 'ok' | 'not-member' | 'relogin' | 'offline'
+
 export interface DiscordState {
   profile: DiscordProfile | null
+  access?: DiscordAccess
   avatar: string | null
   error?: string
 }
@@ -82,6 +85,8 @@ const api = {
   discordProfile: (): Promise<DiscordState> => ipcRenderer.invoke('discord:profile'),
   discordLogin: (doneText: string): Promise<DiscordState> => ipcRenderer.invoke('discord:login', doneText),
   discordLogout: (): Promise<boolean> => ipcRenderer.invoke('discord:logout'),
+  discordCheck: (): Promise<DiscordAccess> => ipcRenderer.invoke('discord:check'),
+  discordInvite: () => ipcRenderer.send('discord:invite'),
   setMinimizeToTray: (value: boolean) => ipcRenderer.send('app:set-minimize-to-tray', value),
   setTrayLabels: (labels: { open: string; quit: string }) => ipcRenderer.send('app:tray-labels', labels),
   setAutostart: (value: boolean) => ipcRenderer.send('app:set-autostart', value),

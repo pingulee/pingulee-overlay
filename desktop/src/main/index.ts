@@ -2,7 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage } from 'ele
 import { join, normalize } from 'path'
 import { spawn, execFile } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
-import { loadProfile, login, signOut, avatarDataUrl, type DiscordProfile } from './discord'
+import { loadProfile, login, signOut, avatarDataUrl, checkAccess, openInvite, type DiscordProfile } from './discord'
 import * as lcu from './lcu'
 import * as automation from './automation'
 import appIcon from '../../resources/icon.png?asset'
@@ -212,10 +212,15 @@ function withAvatar(profile: DiscordProfile | null): {
   return { profile, avatar: avatarDataUrl(profile) }
 }
 
-ipcMain.handle('discord:profile', () => withAvatar(loadProfile()))
+ipcMain.handle('discord:profile', async () => {
+  const profile = loadProfile()
+  return { ...withAvatar(profile), access: await checkAccess(profile) }
+})
+ipcMain.handle('discord:check', () => checkAccess(loadProfile()))
+ipcMain.on('discord:invite', () => openInvite())
 ipcMain.handle('discord:login', async (_e, doneText: string) => {
   const result = await login(doneText || 'Signed in. You can close this tab and return to pinglee.')
-  if (result.profile) return { ...withAvatar(result.profile) }
+  if (result.profile) return { ...withAvatar(result.profile), access: result.access }
   return { error: result.error }
 })
 ipcMain.handle('discord:logout', () => {

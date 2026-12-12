@@ -13,6 +13,13 @@ const ko: Dict = {
   'settings.client': '클라이언트',
   'settings.overlay': '오버레이',
   'settings.automation': '자동화',
+  'gate.notMember': '{name} 님, 핑구리는 핑구리 Discord 서버 멤버만 쓸 수 있어요. 서버에 참가한 뒤 다시 확인을 눌러 주세요.',
+  'gate.join': '핑구리 서버 참가하기',
+  'gate.recheck': '다시 확인',
+  'gate.checking': '확인하는 중...',
+  'gate.stillNot': '아직 서버 멤버로 확인되지 않았어요.',
+  'gate.offline': 'Discord에 연결할 수 없어 서버 가입 여부를 확인하지 못했어요. 인터넷 연결을 확인해 주세요.',
+  'gate.other': '다른 계정으로 로그인',
   'auto.accept': '자동 수락',
   'auto.acceptDesc': '매칭이 잡히면 자동으로 수락합니다.',
   'auto.delay': '수락 대기 시간',
@@ -80,6 +87,13 @@ const en: Dict = {
   'settings.client': 'Client',
   'settings.overlay': 'Overlay',
   'settings.automation': 'Automation',
+  'gate.notMember': 'Hi {name}, pinglee is only available to members of the pingulee Discord server. Join the server, then press Check again.',
+  'gate.join': 'Join the pingulee server',
+  'gate.recheck': 'Check again',
+  'gate.checking': 'Checking...',
+  'gate.stillNot': 'You are not a server member yet.',
+  'gate.offline': 'Could not reach Discord to check your server membership. Please check your internet connection.',
+  'gate.other': 'Sign in with another account',
   'auto.accept': 'Auto accept',
   'auto.acceptDesc': 'Automatically accept when a match is found.',
   'auto.delay': 'Accept delay',
@@ -147,6 +161,13 @@ const zh: Dict = {
   'settings.client': '客户端',
   'settings.overlay': '覆盖层',
   'settings.automation': '自动化',
+  'gate.notMember': '{name}，pinglee 仅限 pingulee Discord 服务器成员使用。加入服务器后请点击“重新检查”。',
+  'gate.join': '加入 pingulee 服务器',
+  'gate.recheck': '重新检查',
+  'gate.checking': '正在检查...',
+  'gate.stillNot': '尚未确认为服务器成员。',
+  'gate.offline': '无法连接 Discord，未能确认服务器成员身份。请检查网络连接。',
+  'gate.other': '使用其他账号登录',
   'auto.accept': '自动接受',
   'auto.acceptDesc': '匹配成功时自动接受对局。',
   'auto.delay': '接受延迟',
@@ -222,5 +243,10 @@ export function setLang(value: Lang): void {
 }
 
 export function useT() {
-  return computed(() => (key: string) => tables[lang.value][key] ?? tables.en[key] ?? key)
+  // '{name}' 같은 자리는 params 값으로 채운다.
+  return computed(() => (key: string, params?: Record<string, string | number>) => {
+    let text = tables[lang.value][key] ?? tables.en[key] ?? key
+    if (params) for (const [k, v] of Object.entries(params)) text = text.split(`{${k}}`).join(String(v))
+    return text
+  })
 }

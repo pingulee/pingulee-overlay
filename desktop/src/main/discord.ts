@@ -5,10 +5,12 @@
  * 1. 127.0.0.1:53134 에 잠깐 로컬 서버를 띄운다.
  * 2. 기본 브라우저로 Discord 승인 페이지를 연다.
  * 3. 승인하면 .../callback#access_token=... 으로 돌아오고, 콜백 페이지 스크립트가 /token 으로 넘긴다.
- * 4. 토큰으로 내 프로필(이름·아바타)만 읽고, 토큰은 저장하지 않는다.
+ * 4. 토큰으로 내 프로필(이름·아바타)과 가입한 서버 목록을 읽는다.
+ *    핑구리 Discord 서버(GUILD_ID)에 가입한 사람만 앱을 쓸 수 있다.
+ *    토큰은 앱을 켤 때 다시 확인하려고 Windows 보호 저장소(safeStorage)로 암호화해 둔다.
  *    프로필은 %LOCALAPPDATA%\pinglee\discord.json (Python 판과 같은 경로·같은 서명).
  */
-import { shell } from 'electron'
+import { shell, safeStorage } from 'electron'
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'http'
 import { createHmac, timingSafeEqual, randomBytes } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'fs'
@@ -20,7 +22,13 @@ import logoPath from '../../resources/logo-192.png?asset'
 const CLIENT_ID = '1581245307658961038' // Discord 앱 'pingulee overlay' Client ID (공개 값)
 const REDIRECT_PORT = 53134
 const REDIRECT_URI = `http://127.0.0.1:${REDIRECT_PORT}/callback`
-const SCOPES = 'identify'
+const SCOPES = 'identify guilds'
+
+// 핑구리 Discord 서버. 여기에 가입한 사람만 쓸 수 있다.
+export const GUILD_ID = '881260917675917383'
+export const INVITE_URL = 'https://discord.gg/UGzgMF9ZKt'
+// 네트워크 문제로 확인을 못 할 때, 마지막 '가입 확인' 결과를 이 기간까지 믿어 준다.
+const OFFLINE_GRACE_MS = 3 * 24 * 3600 * 1000
 const API = 'https://discord.com/api/v10'
 
 // Python app_secret._LOGIN_KEY 와 동일해야 기존 로그인이 그대로 인정된다.
@@ -40,6 +48,14 @@ function localAppData(): string {
 
 function profilePath(): string {
   return join(localAppData(), 'pinglee', 'discord.json')
+}
+
+function tokenPath(): string {
+  return join(localAppData(), 'pinglee', 'discord-token.bin')
+}
+
+function memberPath(): string {
+  return join(localAppData(), 'pinglee', 'discord-member.json')
 }
 
 function avatarPath(): string {
@@ -91,7 +107,7 @@ function saveProfile(profile: DiscordProfile): void {
 }
 
 export function signOut(): void {
-  for (const p of [profilePath(), avatarPath()]) {
+  for (const p of [profilePath(), avatarPath(), tokenPath(), memberPath()]) {
     try {
       unlinkSync(p)
     } catch {
@@ -109,6 +125,72 @@ export function avatarDataUrl(profile: DiscordProfile | null): string | null {
   } catch {
     return null
   }
+}
+
+// ---- 토큰 보관 (암호화) ----
+function saveToken(token: string, expiresInSec: number): void {
+  if (!safeStorage.isEncryptionAvailable()) return
+  const body = JSON.stringify({ token, expiresAt: Date.now() + expiresInSec * 1000 })
+  mkdirSync(dirname(tokenPath()), { recursive: true })
+  writeFileSync(tokenPath(), safeStorage.encryptString(body))
+}
+
+function loadToken(): string | null {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null
+    const data = JSON.parse(safeStorage.decryptString(readFileSync(tokenPath())))
+    if (typeof data.token !== 'string' || !(data.expiresAt > Date.now() + 60_000)) return null
+    return data.token
+  } catch {
+    return null
+  }
+}
+
+// ---- 서버 가입 확인 ----
+/** ok: 가입함 / not-member: 가입 안 함 / relogin: 토큰이 없거나 만료 / offline: 확인 못 함 */
+export type Access = 'ok' | 'not-member' | 'relogin' | 'offline'
+
+function saveMember(id: string, member: boolean): void {
+  try {
+    mkdirSync(dirname(memberPath()), { recursive: true })
+    writeFileSync(memberPath(), JSON.stringify({ id, member, checkedAt: Date.now() }), 'utf-8')
+  } catch {
+    /* 무시 */
+  }
+}
+
+function cachedMember(id: string): boolean {
+  try {
+    const data = JSON.parse(readFileSync(memberPath(), 'utf-8'))
+    return data.id === id && data.member === true && Date.now() - data.checkedAt < OFFLINE_GRACE_MS
+  } catch {
+    return false
+  }
+}
+
+export async function checkAccess(profile: DiscordProfile | null): Promise<Access> {
+  if (!profile) return 'relogin'
+  const token = loadToken()
+  if (!token) return 'relogin'
+  let res: Response
+  try {
+    res = await fetch(API + '/users/@me/guilds', {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: AbortSignal.timeout(8000)
+    })
+  } catch {
+    return cachedMember(profile.id) ? 'ok' : 'offline'
+  }
+  if (res.status === 401 || res.status === 403) return 'relogin'
+  if (!res.ok) return cachedMember(profile.id) ? 'ok' : 'offline'
+  const guilds = (await res.json()) as { id: string }[]
+  const member = Array.isArray(guilds) && guilds.some((g) => g.id === GUILD_ID)
+  saveMember(profile.id, member)
+  return member ? 'ok' : 'not-member'
+}
+
+export function openInvite(): void {
+  void shell.openExternal(INVITE_URL)
 }
 
 function authorizeUrl(state: string): string {
@@ -183,7 +265,7 @@ h1{font-family:Comfortaa,sans-serif;font-weight:700;font-size:30px;margin:14px 0
 </div><script>
 const p=new URLSearchParams(location.hash.slice(1));
 fetch('/token',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({token:p.get('access_token'),state:p.get('state'),error:new URLSearchParams(location.search).get('error')})})
+ body:JSON.stringify({token:p.get('access_token'),state:p.get('state'),expires:p.get('expires_in'),error:new URLSearchParams(location.search).get('error')})})
 .then(()=>{const m=document.getElementById('m');m.textContent=${JSON.stringify(doneText)};m.className='done';
  document.getElementById('c').className='check on'});
 </script></body></html>`
@@ -196,6 +278,7 @@ const STATIC: Record<string, [string, string]> = {
 
 export interface LoginResult {
   profile?: DiscordProfile
+  access?: Access
   error?: string
 }
 
@@ -207,7 +290,7 @@ export function login(doneText: string, timeoutMs = 180000): Promise<LoginResult
     let settled = false
     let timer: NodeJS.Timeout
 
-    const finish = async (data: { token?: string; state?: string; error?: string }) => {
+    const finish = async (data: { token?: string; state?: string; error?: string; expires?: string }) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
@@ -221,7 +304,9 @@ export function login(doneText: string, timeoutMs = 180000): Promise<LoginResult
       try {
         const profile = await fetchProfile(data.token)
         saveProfile(profile)
-        resolve({ profile })
+        saveToken(data.token, Number(data.expires) || 604800)
+        const access = await checkAccess(profile)
+        resolve({ profile, access })
       } catch (e) {
         resolve({ error: e instanceof Error ? e.message : String(e) })
       }
