@@ -7,6 +7,44 @@ export interface ClientEntry {
   icon?: string | null
 }
 
+export interface TeamMember {
+  puuid: string
+  championId: number | null
+  position: string | null
+}
+
+export interface OngoingTeams {
+  stage: 'unavailable' | 'lobby' | 'champ-select' | 'in-game'
+  queue: string | null
+  mapName: string | null
+  myPuuid: string | null
+  teams: Record<string, TeamMember[]>
+}
+
+export interface PlayerInfo {
+  puuid: string
+  name: string
+  tag: string
+  level: number | null
+  icon: string | null
+  privacy: boolean
+  solo: RankEntry | null
+  flex: RankEntry | null
+  matches: MatchRow[]
+  winRate: number | null
+  wins: number
+  losses: number
+  kda: number | null
+}
+
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error' | 'dev'
+  current: string
+  latest: string | null
+  percent: number
+  error: string | null
+}
+
 export interface DiscordProfile {
   id: string
   name: string
@@ -116,6 +154,24 @@ const api = {
   lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
     ipcRenderer.invoke('lcu:matches', begin, count),
   lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value),
+  ongoingTeams: (): Promise<OngoingTeams> => ipcRenderer.invoke('ongoing:teams'),
+  ongoingPlayer: (puuid: string, force = false): Promise<PlayerInfo | null> =>
+    ipcRenderer.invoke('ongoing:player', puuid, force),
+  championIcon: (id: number): Promise<string | null> => ipcRenderer.invoke('ongoing:champion-icon', id),
+  setTerminateShortcut: (v: { enabled: boolean; shortcut: string | null }): Promise<boolean> =>
+    ipcRenderer.invoke('client:terminate-set', v),
+  getSettingsLock: (): Promise<boolean | null> => ipcRenderer.invoke('client:lock-get'),
+  setSettingsLock: (locked: boolean): Promise<boolean | null> => ipcRenderer.invoke('client:lock-set', locked),
+  fixClientWindow: (w: number, h: number): Promise<'ok' | 'not-connected' | 'no-window' | 'error'> =>
+    ipcRenderer.invoke('client:fix-window', w, h),
+  updateCheck: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
+  updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
+  setAutoUpdate: (value: boolean) => ipcRenderer.send('update:set-auto', value),
+  updateDownload: () => ipcRenderer.send('update:download'),
+  updateInstall: () => ipcRenderer.send('update:install'),
+  onUpdateStatus: (cb: (s: UpdateStatus) => void) => {
+    ipcRenderer.on('update:status', (_e, s: UpdateStatus) => cb(s))
+  },
   setAutomation: (value: { autoAccept: boolean; acceptDelay: number }) => ipcRenderer.send('automation:set', value),
   // 게임 오버레이 설정 (설정 화면 '오버레이' 탭)
   overlaySettings: (): Promise<OverlaySettings> => ipcRenderer.invoke('overlay:settings'),

@@ -1,0 +1,171 @@
+/**
+ * 진행 중인 게임: 로비·챔피언 선택·게임 중에 같이 하는 플레이어들의 소환사 정보, 랭크, 최근 전적을 모은다.
+ * 팀을 고르는 규칙과 쓰는 LCU 엔드포인트는 League Akari(MIT, Hanxven)의 ongoing-game 을 따랐다.
+ *   - 챔피언 선택: /lol-champ-select/v1/session 의 myTeam / theirTeam
+ *   - 게임 중(GameStart~EndOfGame, Reconnect): /lol-gameflow/v1/session 의 gameData.teamOne / teamTwo
+ *   - 로비: /lol-lobby/v2/lobby 의 members
+ */
+import * as lcu from './lcu'
+
+const EMPTY_PUUID = '00000000-0000-0000-0000-000000000000'
+const IN_GAME = ['GameStart', 'InProgress', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'Reconnect']
+const CACHE_MS = 3 * 60 * 1000
+const HISTORY_COUNT = 20
+
+export type Stage = 'unavailable' | 'lobby' | 'champ-select' | 'in-game'
+
+export interface TeamMember {
+  puuid: string
+  championId: number | null
+  position: string | null
+}
+
+export interface OngoingTeams {
+  stage: Stage
+  queue: string | null
+  mapName: string | null
+  myPuuid: string | null
+  teams: Record<string, TeamMember[]> // TEAM-100 / TEAM-200 / LOBBY / TEAM-ALL
+}
+
+export interface PlayerInfo {
+  puuid: string
+  name: string
+  tag: string
+  level: number | null
+  icon: string | null
+  privacy: boolean // 전적 비공개
+  solo: lcu.RankEntry | null
+  flex: lcu.RankEntry | null
+  matches: lcu.MatchRow[]
+  winRate: number | null // 다시 하기 제외, %
+  wins: number
+  losses: number
+  kda: number | null
+}
+
+const valid = (p: unknown): p is string => typeof p === 'string' && !!p && p !== EMPTY_PUUID
+
+export async function teams(): Promise<OngoingTeams> {
+  const empty: OngoingTeams = { stage: 'unavailable', queue: null, mapName: null, myPuuid: null, teams: {} }
+  const me = await lcu.get<Record<string, unknown>>('/lol-summoner/v1/current-summoner')
+  if (!me?.puuid) return empty
+  const myPuuid = String(me.puuid)
+  const session = await lcu.get<Record<string, any>>('/lol-gameflow/v1/session')
+  const phase: string = session?.phase || 'None'
+  const queues = await lcu.loadQueues()
+  const queueId = Number(session?.gameData?.queue?.id ?? -1)
+  const queue = queues[queueId] || null
+  const queueType: string = session?.gameData?.queue?.type || ''
+  const mapName: string | null = session?.map?.name || null
+
+  // 챔피언 선택
+  if (phase === 'ChampSelect') {
+    const cs = await lcu.get<Record<string, any>>('/lol-champ-select/v1/session')
+    if (!cs) return { ...empty, myPuuid }
+    const out: Record<string, TeamMember[]> = {}
+    const add = (key: string, m: any) => {
+      if (!valid(m.puuid)) return
+      ;(out[key] ??= []).push({
+        puuid: m.puuid,
+        championId: m.championId || m.championPickIntent || null,
+        position: m.assignedPosition || null
+      })
+    }
+    const all = [...(cs.myTeam || []), ...(cs.theirTeam || [])]
+    for (const m of all) add(queueType === 'CHERRY' ? 'TEAM-ALL' : `TEAM-${m.team === 2 ? 200 : 100}`, m)
+    return { stage: 'champ-select', queue, mapName, myPuuid, teams: out }
+  }
+
+  // 게임 중
+  if (IN_GAME.includes(phase) && session?.gameData) {
+    const gd = session.gameData
+    const champ: Record<string, number> = {}
+    for (const c of gd.playerChampionSelections || []) if (valid(c.puuid)) champ[c.puuid] = c.championId
+    const toMember = (m: any): TeamMember => ({
+      puuid: m.puuid,
+      championId: m.championId || champ[m.puuid] || null,
+      position: m.selectedPosition && m.selectedPosition !== 'NONE' ? m.selectedPosition : null
+    })
+    const one = (gd.teamOne || []).filter((m: any) => valid(m.puuid)).map(toMember)
+    const two = (gd.teamTwo || []).filter((m: any) => valid(m.puuid)).map(toMember)
+    const out: Record<string, TeamMember[]> =
+      queueType === 'CHERRY' ? { 'TEAM-ALL': [...one, ...two] } : { 'TEAM-100': one, 'TEAM-200': two }
+    return { stage: 'in-game', queue, mapName, myPuuid, teams: out }
+  }
+
+  // 로비
+  const lobby = await lcu.get<Record<string, any>>('/lol-lobby/v2/lobby')
+  if (lobby?.members?.length) {
+    const lobbyQueue = queues[Number(lobby.gameConfig?.queueId ?? -1)] || null
+    const members = lobby.members
+      .filter((m: any) => valid(m.puuid))
+      .map((m: any) => ({ puuid: m.puuid, championId: null, position: m.firstPositionPreference || null }))
+    return { stage: 'lobby', queue: lobbyQueue, mapName: null, myPuuid, teams: { LOBBY: members } }
+  }
+  return { ...empty, myPuuid }
+}
+
+const cache = new Map<string, { at: number; data: PlayerInfo }>()
+const inflight = new Map<string, Promise<PlayerInfo | null>>()
+
+async function loadPlayer(puuid: string): Promise<PlayerInfo | null> {
+  const summoner = await lcu.get<Record<string, any>>('/lol-summoner/v2/summoners/puuid/' + puuid)
+  if (!summoner) return null
+  const [stats, history, queues] = await Promise.all([
+    lcu.get<unknown>('/lol-ranked/v1/ranked-stats/' + puuid),
+    lcu.get<Record<string, any>>(
+      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${HISTORY_COUNT - 1}`
+    ),
+    lcu.loadQueues()
+  ])
+  const container = history?.games || {}
+  const games: Record<string, any>[] = Array.isArray(container) ? container : container.games || []
+  const matches: lcu.MatchRow[] = []
+  for (const g of games) {
+    const row = await lcu.parseMatch(g, puuid, queues)
+    if (row) matches.push(row)
+  }
+  matches.sort((a, b) => b.created - a.created)
+  const counted = matches.filter((m) => m.result !== 'remake')
+  const wins = counted.filter((m) => m.result === 'win').length
+  const losses = counted.length - wins
+  const k = counted.reduce((s, m) => s + m.kills, 0)
+  const d = counted.reduce((s, m) => s + m.deaths, 0)
+  const a = counted.reduce((s, m) => s + m.assists, 0)
+  return {
+    puuid,
+    name: String(summoner.gameName || summoner.displayName || ''),
+    tag: String(summoner.tagLine || ''),
+    level: summoner.summonerLevel ?? null,
+    icon: await lcu.profileIcon(summoner.profileIconId),
+    privacy: summoner.privacy === 'PRIVATE' && !history,
+    solo: lcu.rankedEntry(stats, 'RANKED_SOLO_5x5'),
+    flex: lcu.rankedEntry(stats, 'RANKED_FLEX_SR'),
+    matches,
+    winRate: counted.length ? Math.round((wins / counted.length) * 100) : null,
+    wins,
+    losses,
+    kda: counted.length ? (k + a) / Math.max(1, d) : null
+  }
+}
+
+/** 플레이어 정보. 3분 동안은 캐시를 쓰고, 같은 사람을 동시에 여러 번 부르면 한 번만 읽는다. */
+export async function player(puuid: string, force = false): Promise<PlayerInfo | null> {
+  const hit = cache.get(puuid)
+  if (!force && hit && Date.now() - hit.at < CACHE_MS) return hit.data
+  if (inflight.has(puuid)) return inflight.get(puuid)!
+  const job = loadPlayer(puuid)
+    .then((data) => {
+      if (data) cache.set(puuid, { at: Date.now(), data })
+      return data
+    })
+    .catch(() => null)
+    .finally(() => inflight.delete(puuid))
+  inflight.set(puuid, job)
+  return job
+}
+
+export async function championIcon(id: number): Promise<string | null> {
+  return lcu.championIcon(id)
+}

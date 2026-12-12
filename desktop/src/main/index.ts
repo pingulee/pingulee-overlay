@@ -1,10 +1,13 @@
-import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage, globalShortcut } from 'electron'
 import { join, normalize } from 'path'
 import { spawn, execFile } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
 import { loadProfile, login, signOut, avatarDataUrl, checkAccess, openInvite, type DiscordProfile } from './discord'
 import * as lcu from './lcu'
 import * as automation from './automation'
+import * as updater from './updater'
+import * as ongoing from './ongoing'
+import * as clientTools from './clientTools'
 import { startOverlay, stopOverlay } from './overlay'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
@@ -324,6 +327,21 @@ app.on('before-quit', () => {
 // ---- LCU(롤 클라이언트) IPC ----
 ipcMain.handle('lcu:status', () => lcu.status())
 ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHistory(begin, count))
+// ---- 진행 중인 게임 IPC ----
+ipcMain.handle('ongoing:teams', () => ongoing.teams())
+ipcMain.handle('ongoing:player', (_e, puuid: string, force?: boolean) => ongoing.player(puuid, force))
+ipcMain.handle('ongoing:champion-icon', (_e, id: number) => ongoing.championIcon(id))
+
+// ---- 자동 업데이트 IPC ----
+ipcMain.handle('update:check', () => updater.check())
+ipcMain.handle('update:status', () => ({ ...updater.getStatus(), newer: updater.newerAvailable() }))
+ipcMain.on('update:set-auto', (_e, value: boolean) => updater.setAuto(Boolean(value)))
+ipcMain.on('update:download', () => void updater.download())
+ipcMain.on('update:install', () => updater.installNow())
+ipcMain.handle('client:terminate-set', (_e, v: clientTools.TerminateSettings) => clientTools.configureTerminate(v))
+ipcMain.handle('client:lock-get', () => clientTools.getSettingsLock())
+ipcMain.handle('client:lock-set', (_e, locked: boolean) => clientTools.setSettingsLock(locked))
+ipcMain.handle('client:fix-window', (_e, w: number, h: number) => clientTools.fixWindow(w, h))
 ipcMain.on('automation:set', (_e, value: automation.AutomationSettings) => automation.configure(value))
 ipcMain.on('lcu:set-disconnected', (_e, value: boolean) => lcu.setDisconnected(value))
 
@@ -334,6 +352,8 @@ app.whenReady().then(async () => {
   if (access === 'ok') createWindow()
   else createLoginWindow()
 })
+
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

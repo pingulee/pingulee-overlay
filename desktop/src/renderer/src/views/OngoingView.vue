@@ -1,19 +1,38 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+// 진행 중인 게임: 로비·챔피언 선택·게임 중 같이 하는 플레이어 카드 (League Akari 의 Ongoing Game 을 따름)
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { status } from '../lcu'
 import { useT } from '../i18n'
-import SummonerCard from '../components/SummonerCard.vue'
+import type { OngoingTeams } from '../../../preload/index'
+import PlayerCard from '../components/PlayerCard.vue'
 
 const t = useT()
+const data = ref<OngoingTeams | null>(null)
+let timer: ReturnType<typeof setInterval> | null = null
 
-const phaseLabel = computed(() => {
-  const p = status.value.phase || 'None'
-  return t.value('phase.' + p)
+async function poll(): Promise<void> {
+  if (!status.value.connected) return
+  const next = await window.pinglee.ongoingTeams()
+  // 구성이 같으면 다시 그리지 않는다(카드가 다시 불러오지 않도록)
+  if (JSON.stringify(next) !== JSON.stringify(data.value)) data.value = next
+}
+
+onMounted(() => {
+  void poll()
+  timer = setInterval(poll, 3000)
 })
+onBeforeUnmount(() => timer && clearInterval(timer))
 
-const inGame = computed(() =>
-  ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(status.value.phase || '')
-)
+const phaseLabel = computed(() => t.value('phase.' + (status.value.phase || 'None')))
+const live = computed(() => ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(status.value.phase || ''))
+const teamList = computed(() => Object.entries(data.value?.teams || {}).filter(([, m]) => m.length))
+
+function teamLabel(key: string): string {
+  if (key === 'TEAM-100') return t.value('team.blue')
+  if (key === 'TEAM-200') return t.value('team.red')
+  if (key === 'LOBBY') return t.value('team.lobby')
+  return t.value('team.all')
+}
 </script>
 
 <template>
@@ -23,12 +42,21 @@ const inGame = computed(() =>
 
   <div v-else class="ongoing">
     <div class="status-row">
-      <span class="dot" :class="{ live: inGame }" />
-      <span class="connected">{{ t('ongoing.connected') }}</span>
-      <span class="phase" :class="{ live: inGame }">{{ phaseLabel }}</span>
+      <span class="dot" :class="{ live }" />
+      <span class="phase" :class="{ live }">{{ phaseLabel }}</span>
+      <span v-if="data?.queue" class="queue">{{ data.queue }}</span>
+      <span v-if="data?.mapName" class="queue">· {{ data.mapName }}</span>
     </div>
-    <div class="card">
-      <SummonerCard :status="status" />
+
+    <div v-if="!teamList.length" class="center small">
+      <p class="muted">{{ t('ongoing.waiting') }}</p>
+    </div>
+
+    <div v-for="[key, members] in teamList" :key="key" class="team">
+      <div class="team-label" :class="key">{{ teamLabel(key) }}</div>
+      <div class="cards">
+        <PlayerCard v-for="m in members" :key="m.puuid" :member="m" :self="m.puuid === data?.myPuuid" />
+      </div>
     </div>
   </div>
 </template>
@@ -40,48 +68,71 @@ const inGame = computed(() =>
   align-items: center;
   justify-content: center;
 }
+.center.small {
+  height: 200px;
+}
 .muted {
   color: var(--muted);
   font-size: 14px;
 }
 .ongoing {
-  padding: 28px 32px;
+  padding: 20px 24px;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .status-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
+  flex: 0 0 auto;
 }
 .dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #3bd16f;
+  background: #8b8f99;
 }
 .dot.live {
   background: #a855f7;
-  box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.2);
-}
-.connected {
-  font-size: 13px;
-  color: var(--muted);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.8);
 }
 .phase {
-  font-size: 13px;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 12px;
-  background: var(--row-hover);
+  font-size: 16px;
 }
-.phase.live {
-  background: rgba(168, 85, 247, 0.18);
-  color: #c488fb;
+.queue {
+  color: var(--muted);
+  font-size: 13px;
 }
-.card {
-  padding: 22px;
-  border-radius: 12px;
-  background: var(--panel-bg);
-  border: 1px solid var(--shell-border);
+.team {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 260px;
+  margin-bottom: 14px;
+}
+.team-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.team-label.TEAM-100 {
+  color: #60a5fa;
+}
+.team-label.TEAM-200 {
+  color: #f87171;
+}
+.cards {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 4px;
 }
 </style>

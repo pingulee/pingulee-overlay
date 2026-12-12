@@ -2,11 +2,20 @@
 import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
-import ClientList from '../components/ClientList.vue'
+import { settingsPage } from '../navigation'
 import OverlaySettings from '../components/OverlaySettings.vue'
 import { profile, avatar, logout } from '../auth'
-import { performance } from '../lcu'
+import { performance, status } from '../lcu'
 import { autoAccept, acceptDelay } from '../automation'
+import { autoUpdate, updateStatus, checkNow } from '../updates'
+import {
+  terminateEnabled,
+  terminateShortcut,
+  shortcutFailed,
+  windowWidth,
+  windowHeight,
+  toAccelerator
+} from '../clientTools'
 
 const props = defineProps<{
   lang: Lang
@@ -20,7 +29,8 @@ const emit = defineEmits<{
 }>()
 
 const t = useT()
-const page = ref<'account' | 'program' | 'client' | 'automation' | 'overlay'>('account')
+// 헤더에서 정한 페이지(설정 탭: 프로그램, 계정 칩: 계정)
+const page = settingsPage
 
 const navItems = computed(() => [
   { key: 'account', label: t.value('settings.account') },
@@ -35,6 +45,90 @@ const themeOptions = computed(() => [
   { label: t.value('theme.dark'), value: 'dark' },
   { label: t.value('theme.light'), value: 'light' }
 ])
+
+// 업데이트 상태 문구
+const updateText = computed(() => {
+  const s = updateStatus.value
+  if (!s) return ''
+  switch (s.state) {
+    case 'checking':
+      return t.value('update.checking')
+    case 'latest':
+      return t.value('update.latest')
+    case 'available':
+      return t.value('update.available', { v: s.latest || '' })
+    case 'downloading':
+      return t.value('update.downloading', { p: s.percent })
+    case 'ready':
+      return t.value('update.ready', { v: s.latest || '' })
+    case 'error':
+      return t.value('update.error')
+    case 'dev':
+      return s.latest ? t.value('update.devLatest', { v: s.latest }) : t.value('update.latest')
+    default:
+      return ''
+  }
+})
+const updateBusy = computed(() => ['checking', 'downloading'].includes(updateStatus.value?.state || ''))
+
+function updateAction(): void {
+  const s = updateStatus.value?.state
+  if (s === 'ready') window.pinglee.updateInstall()
+  else if (s === 'available') window.pinglee.updateDownload()
+  else void checkNow()
+}
+const updateButton = computed(() => {
+  const s = updateStatus.value?.state
+  if (s === 'ready') return t.value('update.restart')
+  if (s === 'available') return t.value('update.download')
+  return t.value('update.check')
+})
+
+// ---- 클라이언트 ----
+const recording = ref(false)
+function startRecording(): void {
+  recording.value = true
+  const onKey = (e: KeyboardEvent): void => {
+    e.preventDefault()
+    if (e.code === 'Escape') return stop()
+    const acc = toAccelerator(e)
+    if (!acc) return // 조합키만 눌렀으면 계속 기다린다
+    terminateShortcut.value = acc
+    stop()
+  }
+  const stop = (): void => {
+    recording.value = false
+    window.removeEventListener('keydown', onKey, true)
+  }
+  window.addEventListener('keydown', onKey, true)
+}
+
+const settingsLock = ref<boolean | null>(null)
+const lockBusy = ref(false)
+async function refreshLock(): Promise<void> {
+  settingsLock.value = await window.pinglee.getSettingsLock()
+}
+async function toggleLock(v: boolean): Promise<void> {
+  lockBusy.value = true
+  settingsLock.value = await window.pinglee.setSettingsLock(v)
+  lockBusy.value = false
+}
+watch(
+  [() => page.value, () => status.value.connected],
+  ([p]) => {
+    if (p === 'client') void refreshLock()
+  },
+  { immediate: true }
+)
+
+const fixResult = ref('')
+const fixBusy = ref(false)
+async function fixWindow(): Promise<void> {
+  fixBusy.value = true
+  const r = await window.pinglee.fixClientWindow(windowWidth.value, windowHeight.value)
+  fixResult.value = r === 'ok' ? '' : t.value('client.fix.' + r)
+  fixBusy.value = false
+}
 
 const autostart = ref(localStorage.getItem('pinglee.autostart') === 'true')
 const tray = ref(localStorage.getItem('pinglee.tray') !== 'false')
@@ -65,18 +159,13 @@ watch(autostart, (v) => {
 
     <div class="content">
       <template v-if="page === 'account'">
+        <!-- 프로필과 Discord 계정을 한 줄로: 아바타 · 이름 · @아이디 · 로그아웃 -->
         <div class="account-card">
           <img v-if="avatar" :src="avatar" class="avatar" alt="" />
           <span v-else class="avatar fallback" />
           <div class="account-info">
             <div class="account-name">{{ profile?.name }}</div>
             <div class="account-sub">@{{ profile?.username }}</div>
-          </div>
-        </div>
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('account.discord') }}</div>
-            <div class="desc">@{{ profile?.username }}</div>
           </div>
           <button class="signout" @click="logout">{{ t('account.signout') }}</button>
         </div>
@@ -132,10 +221,83 @@ watch(autostart, (v) => {
           </div>
           <n-switch v-model:value="performance" />
         </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('update.auto') }}</div>
+            <div class="desc">{{ t('update.autoDesc') }}</div>
+          </div>
+          <n-switch v-model:value="autoUpdate" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('update.version') }} v{{ updateStatus?.current || '' }}</div>
+            <div class="desc" :class="{ ready: updateStatus?.state === 'ready' }">{{ updateText }}</div>
+          </div>
+          <button class="action-btn" :disabled="updateBusy" @click="updateAction">{{ updateButton }}</button>
+        </div>
       </template>
 
+      <!-- 클라이언트 설정: 나중에 채울 자리 (설치된 클라이언트 목록은 전적 탭 시작 화면에 있음) -->
       <template v-else-if="page === 'client'">
-        <ClientList :intro="t('client.intro')" :none="t('client.none')" />
+        <div class="group">{{ t('client.game') }}</div>
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.terminate') }}</div>
+            <div class="desc">{{ t('client.terminateDesc') }}</div>
+          </div>
+          <n-switch v-model:value="terminateEnabled" />
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.shortcut') }}</div>
+            <div class="desc">{{ t('client.shortcutDesc') }}</div>
+            <div v-if="shortcutFailed && terminateEnabled && terminateShortcut" class="desc warn">
+              {{ t('client.shortcutFailed') }}
+            </div>
+          </div>
+          <span v-if="terminateShortcut && !recording" class="kbd">{{ terminateShortcut }}</span>
+          <button class="action-btn" :class="{ on: recording }" @click="startRecording">
+            {{ recording ? t('client.recording') : t('client.select') }}
+          </button>
+          <button class="link-btn" :disabled="!terminateShortcut" @click="terminateShortcut = null">
+            {{ t('client.unset') }}
+          </button>
+        </div>
+
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.lock') }}</div>
+            <div class="desc">{{ t('client.lockDesc') }}</div>
+            <div v-if="settingsLock === null" class="desc warn">{{ t('client.needClient') }}</div>
+          </div>
+          <n-switch
+            :value="!!settingsLock"
+            :disabled="settingsLock === null"
+            :loading="lockBusy"
+            @update:value="toggleLock"
+          />
+        </div>
+
+        <div class="group">{{ t('client.ux') }}</div>
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('client.fixWindow') }}</div>
+            <div class="desc">{{ t('client.fixWindowDesc') }}</div>
+            <div v-if="fixResult" class="desc warn">{{ fixResult }}</div>
+          </div>
+          <n-input-number v-model:value="windowWidth" class="control size" :min="800" :max="7680" :show-button="false">
+            <template #prefix>W</template>
+          </n-input-number>
+          <n-input-number v-model:value="windowHeight" class="control size" :min="450" :max="4320" :show-button="false">
+            <template #prefix>H</template>
+          </n-input-number>
+          <button class="action-btn" :disabled="fixBusy || !status.connected" @click="fixWindow">
+            {{ t('client.adjust') }}
+          </button>
+        </div>
       </template>
 
       <template v-else-if="page === 'automation'">
@@ -242,6 +404,11 @@ watch(autostart, (v) => {
   align-items: center;
   gap: 16px;
   padding: 6px 0 22px;
+  border-bottom: 1px solid var(--shell-border);
+}
+.account-info {
+  flex: 1;
+  min-width: 0;
 }
 .avatar {
   width: 56px;
@@ -279,5 +446,72 @@ watch(autostart, (v) => {
 }
 .control.small {
   width: 120px;
+}
+.group {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 26px 0 2px;
+}
+.group:first-child {
+  margin-top: 4px;
+}
+.warn {
+  color: #f59e0b;
+}
+.kbd {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--shell-border);
+  background: var(--row-hover);
+  white-space: nowrap;
+}
+.action-btn.on {
+  border-color: #a855f7;
+  color: #d8b4fe;
+}
+.control.size {
+  width: 96px;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px;
+}
+.link-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+.link-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.action-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.action-btn:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.desc.ready {
+  color: #22c55e;
 }
 </style>
