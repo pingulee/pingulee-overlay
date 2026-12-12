@@ -170,6 +170,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 .logo-img {
   width: 24px;
@@ -190,6 +191,7 @@ onMounted(async () => {
 .tabs {
   display: flex;
   height: 100%;
+  flex-shrink: 0;
 }
 .tab {
   position: relative;
@@ -200,6 +202,12 @@ onMounted(async () => {
   font-size: 14px;
   padding: 0 14px;
   cursor: pointer;
+  /* 창이 좁아도 메뉴 글자가 두 줄로 꺾이지 않게 한다. 긴 소환사 이름은 … 으로 줄인다 */
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tab:hover:not(:disabled) {
   color: var(--shell-text);

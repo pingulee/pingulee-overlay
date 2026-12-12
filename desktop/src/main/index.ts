@@ -29,13 +29,13 @@ let isQuitting = false
 let trayLabels = { open: '열기', quit: '종료' }
 
 function createWindow(): void {
-  const saved = loadWindowState({ width: 1120, height: 760, minWidth: 900, minHeight: 600 })
+  const saved = loadWindowState({ width: 1120, height: 760, minWidth: 980, minHeight: 600 })
   mainWindow = new BrowserWindow({
     x: saved.x,
     y: saved.y,
     width: saved.width,
     height: saved.height,
-    minWidth: 900,
+    minWidth: 980,
     minHeight: 600,
     show: false,
     frame: false,
