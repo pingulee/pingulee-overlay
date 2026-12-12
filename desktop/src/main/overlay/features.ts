@@ -181,14 +181,16 @@ let timers = [0, 1, 2, 3].map(() => new VisibleTimer())
  */
 class GemTimer {
   champion = ''
-  readySeen = false
-  missSince: number | null = null
+  readyStreak = 0 // 초록을 연속으로 본 횟수(한 번 깜빡여서 준비로 오판하지 않게)
+  ready = false
+  missSince: number | null = null // 처음 어두워진 시각(궁 쓴 시각으로 본다)
   misses = 0
   endsAt: number | null = null
 
   reset(champion: string): void {
     this.champion = champion
-    this.readySeen = false
+    this.readyStreak = 0
+    this.ready = false
     this.missSince = null
     this.misses = 0
     this.endsAt = null
@@ -196,19 +198,24 @@ class GemTimer {
 
   observe(green: number, now: number, cooldown: () => number): void {
     if (green > 0.35) {
-      this.readySeen = true
+      // 초록 보석이 보이면 준비 완료. 쿨 숫자를 지운다(계산이 조금 길게 나와도 여기서 바로잡힌다).
+      if (++this.readyStreak >= 2) {
+        this.ready = true
+        this.endsAt = null
+      }
       this.missSince = null
       this.misses = 0
-      this.endsAt = null
       return
     }
-    if (green > 0.12) return // 애매하면 넘긴다
-    if (!this.readySeen || this.endsAt !== null) return
+    this.readyStreak = 0
+    if (green > 0.15) return // 애매한 밝기는 넘긴다
+    if (!this.ready || this.endsAt !== null) return
     if (this.missSince === null) this.missSince = now
-    if (++this.misses >= 2) {
+    // 이펙트가 잠깐 보석을 가린 것과 실제 사용을 가르려고 연속 3프레임(약 0.75초) 어두우면 사용으로 본다
+    if (++this.misses >= 3) {
       const cd = cooldown()
-      if (cd > 0) this.endsAt = this.missSince + cd
-      this.readySeen = false
+      if (cd > 0) this.endsAt = this.missSince + cd // 끝나는 시각은 처음 어두워진 때를 기준으로
+      this.ready = false
     }
   }
 

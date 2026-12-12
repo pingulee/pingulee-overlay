@@ -142,10 +142,12 @@ function drawScoreboard(w: number, h: number): void {
     drawDifference(cx, cy + 13 * f, Math.abs(totals.difference), totals.difference > 0 ? left : right, 11.5 * f, f)
 }
 
-/** 아군 궁 쿨: 작은 원 아래 반투명 검은 상자에 남은 초. 준비되면 게임의 초록 보석이 보이므로 그리지 않는다. */
+/** 아군 궁 쿨: 초상화 아래 보석 자리에 남은 초(Blitz 처럼 테두리 있는 굵은 흰 숫자). 준비되면 초록 보석이 보이므로 그리지 않는다. */
 function drawUlts(w: number, h: number): void {
   const f = h / 1080
   const now = Date.now()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
   for (const ult of frame?.ults || []) {
     if (ult.state !== 'cooldown') continue
     const offset = [251, 179, 107, 35][ult.index]
@@ -153,16 +155,21 @@ function drawUlts(w: number, h: number): void {
     const cy = h - 386 * f + 10.5 * f
     const seconds = Math.max(1, Math.ceil((ult.endsAt - now) / 1000))
     const text = seconds < 100 ? String(seconds).padStart(2, '0') : String(seconds)
-    ctx.font = font(11 * f, 900)
-    const width = Math.max(20 * f, ctx.measureText(text).width + 9 * f)
-    const height = 13 * f
-    ctx.fillStyle = 'rgba(0,0,0,0.65)'
+    ctx.font = font(14 * f, 900)
+    // 보석을 덮는 둥근 어두운 바탕(글자가 밝은 초상화 위에서도 보이게)
+    const bw = Math.max(22 * f, ctx.measureText(text).width + 8 * f)
+    const bh = 15 * f
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
     ctx.beginPath()
-    ctx.roundRect(cx - width / 2, cy - height / 2, width, height, 3 * f)
+    ctx.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, 7 * f)
     ctx.fill()
+    // 굵은 흰 숫자에 검은 테두리
+    ctx.lineJoin = 'round'
+    ctx.miterLimit = 2
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)'
+    ctx.lineWidth = 3 * f
+    ctx.strokeText(text, cx, cy + 0.5 * f)
     ctx.fillStyle = '#FFFFFF'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
     ctx.fillText(text, cx, cy + 0.5 * f)
   }
 }
