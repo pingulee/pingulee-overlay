@@ -44,11 +44,121 @@ class OverlayApp(QObject):
         menu = QMenu()
         menu.addAction(tr('Open dashboard'), self._show)
         menu.addSeparator()
+        # Discord 계정: 로그인 전에는 로그인, 후에는 이름과 로그아웃
+        self._account_menu = menu.addMenu(tr('Account'))
+        self._account_menu.aboutToShow.connect(self._fill_account_menu)
+        # 앱 설정: 설정 화면과 같은 켜기/끄기
+        self._settings_menu = menu.addMenu(tr('App Settings'))
+        self._settings_menu.aboutToShow.connect(self._fill_settings_menu)
+        menu.addSeparator()
         menu.addAction(tr('Reload'), self._reload)
         menu.addAction(tr('Check for updates'), self._check_updates)
         menu.addAction(tr('Quit pinglee'), self._quit)
         self.tray.setContextMenu(menu)
         self._tray_menu = menu
+
+    TRAY_SETTINGS = (('autostart', 'Launch pingulee on startup'), ('hardware_acceleration', 'Enable hardware acceleration'),
+                     ('animations', 'Enable animations'), ('minimize_to_tray', 'Minimize pingulee to tray'),
+                     ('performance', 'Enable performance optimizations'), ('capture_protection', 'Hide overlay from capture'))
+
+    def _fill_settings_menu(self) -> None:
+        import app_settings
+        menu = self._settings_menu
+        menu.clear()
+        for key, label in self.TRAY_SETTINGS:
+            if key == 'autostart' and app_settings.launch_command():
+                value = app_settings.autostart_registered()
+            else:
+                value = app_settings.get(key)
+            action = menu.addAction(tr(label))
+            action.setCheckable(True)
+            action.setChecked(bool(value))
+            action.toggled.connect(lambda checked, key=key: self._set_app_setting(key, checked))
+        theme = menu.addMenu(tr('Theme'))
+        for code, label in (('dark', 'Dark'), ('light', 'Light')):
+            action = theme.addAction(tr(label))
+            action.setCheckable(True)
+            action.setChecked(app_settings.get('theme') == code)
+            action.triggered.connect(lambda checked=False, code=code: self._set_choice('theme', code))
+        language = menu.addMenu(tr('Language'))
+        for code, label in app_settings.LANGUAGES:
+            action = language.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(app_settings.get('language') == code)
+            action.triggered.connect(lambda checked=False, code=code: self._set_choice('language', code))
+
+    def _settings_panel(self):
+        window = getattr(self, 'dashboard', None)
+        return getattr(window, 'settings_panel', None) if window is not None else None
+
+    def _set_app_setting(self, key: str, value: bool) -> None:
+        """설정 화면의 스위치와 똑같이 처리한다 (화면이 있으면 스위치를 움직여 같은 경로로)."""
+        panel = self._settings_panel()
+        switch = (getattr(panel, 'controls', {}) or {}).get(key) if panel is not None else None
+        if switch is not None:
+            switch.setChecked(value)
+            return
+        import app_settings
+        app_settings.set(key, value)
+        if key == 'hardware_acceleration':
+            app_settings.restart()
+        elif key == 'capture_protection':
+            import capture_exclusion
+            capture_exclusion.refresh_all()
+
+    def _set_choice(self, key: str, code: str) -> None:
+        import app_settings
+        if app_settings.get(key) == code:
+            return
+        window = getattr(self, 'dashboard', None)
+        if key == 'theme' and window is not None and hasattr(window, '_chrome'):
+            window._chrome.change_theme(code)
+        else:
+            app_settings.set(key, code)
+            panel = self._settings_panel()
+            if key == 'language' and panel is not None:
+                panel.apply_language()
+            elif key == 'language' and window is not None and hasattr(window, 'retranslate'):
+                window.retranslate()
+        if key == 'language':
+            self._refresh_tray_menu()
+
+    def _fill_account_menu(self) -> None:
+        import discord_auth
+        menu = self._account_menu
+        menu.clear()
+        profile = discord_auth.load_profile()
+        if profile:
+            name = menu.addAction(profile['name'])
+            name.setEnabled(False)
+            menu.addAction(tr('Account - Settings'), lambda: self._open_account(False))
+            menu.addAction(tr('Sign out'), self._sign_out)
+        else:
+            action = menu.addAction(tr('Sign in with Discord'), lambda: self._open_account(True))
+            if not discord_auth.configured():
+                action.setEnabled(False)
+                action.setText(tr('Sign in with Discord') + ' (' + tr('Coming soon') + ')')
+
+    def _open_account(self, sign_in: bool) -> None:
+        window = getattr(self, 'dashboard', None)
+        if window is None:
+            return
+        self._show()
+        window.open_settings('account')
+        panel = self._settings_panel()
+        if sign_in and panel is not None and hasattr(panel, 'sign_in'):
+            panel.sign_in()
+
+    def _sign_out(self) -> None:
+        panel = self._settings_panel()
+        if panel is not None:
+            panel.sign_out()
+            return
+        import discord_auth
+        discord_auth.sign_out()
+        window = getattr(self, 'dashboard', None)
+        if window is not None and hasattr(window, '_chrome'):
+            window._chrome.refresh_account()
 
     def _on_tray_clicked(self, reason) -> None:
         if reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
