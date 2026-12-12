@@ -1,9 +1,16 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, Tray, Menu, nativeImage } from 'electron'
 import { join } from 'path'
 import { spawn, execFile } from 'child_process'
 import { existsSync } from 'fs'
+import { loadProfile, login, signOut, avatarDataUrl, type DiscordProfile } from './discord'
+import appIcon from '../../resources/icon.png?asset'
+import trayIcon from '../../resources/tray.png?asset'
 
 let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let minimizeToTray = true
+let isQuitting = false
+let trayLabels = { open: '열기', quit: '종료' }
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -17,6 +24,7 @@ function createWindow(): void {
     backgroundColor: '#00000000',
     roundedCorners: true,
     autoHideMenuBar: true,
+    icon: appIcon,
     title: 'pinglee',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -25,6 +33,14 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => mainWindow?.show())
+
+  // 닫기 버튼: 트레이로 최소화 설정이 켜져 있으면 숨기기만.
+  mainWindow.on('close', (e) => {
+    if (minimizeToTray && !isQuitting) {
+      e.preventDefault()
+      mainWindow?.hide()
+    }
+  })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -41,6 +57,39 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+}
+
+function showWindow(): void {
+  if (!mainWindow) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function updateTrayMenu(): void {
+  if (!tray) return
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: trayLabels.open, click: showWindow },
+      { type: 'separator' },
+      {
+        label: trayLabels.quit,
+        click: () => {
+          isQuitting = true
+          app.quit()
+        }
+      }
+    ])
+  )
+}
+
+function createTray(): void {
+  const image = nativeImage.createFromPath(trayIcon)
+  tray = new Tray(image)
+  tray.setToolTip('pinglee')
+  updateTrayMenu()
+  tray.on('click', showWindow)
+  tray.on('double-click', showWindow)
 }
 
 // ---- 창 조작 IPC (헤더의 최소화·최대화·닫기 버튼) ----
@@ -118,8 +167,43 @@ ipcMain.handle('clients:launch', (_e, entry: ClientEntry) => {
   }
 })
 
+// ---- Discord 로그인 ----
+function withAvatar(profile: DiscordProfile | null): {
+  profile: DiscordProfile | null
+  avatar: string | null
+} {
+  return { profile, avatar: avatarDataUrl(profile) }
+}
+
+ipcMain.handle('discord:profile', () => withAvatar(loadProfile()))
+ipcMain.handle('discord:login', async (_e, doneText: string) => {
+  const result = await login(doneText || 'Signed in. You can close this tab and return to pinglee.')
+  if (result.profile) return { ...withAvatar(result.profile) }
+  return { error: result.error }
+})
+ipcMain.handle('discord:logout', () => {
+  signOut()
+  return true
+})
+
+// ---- 트레이·앱 설정 IPC ----
+ipcMain.on('app:set-minimize-to-tray', (_e, value: boolean) => {
+  minimizeToTray = value
+})
+ipcMain.on('app:tray-labels', (_e, labels: { open: string; quit: string }) => {
+  if (labels?.open && labels?.quit) {
+    trayLabels = labels
+    updateTrayMenu()
+  }
+})
+
+app.on('before-quit', () => {
+  isQuitting = true
+})
+
 app.whenReady().then(() => {
   createWindow()
+  createTray()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

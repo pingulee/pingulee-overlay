@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { NConfigProvider } from 'naive-ui'
 import { naiveTheme, themeOverrides, themeName, setTheme } from './theme'
 import { lang, setLang, LANGUAGES, useT } from './i18n'
 import TitleControls from './components/TitleControls.vue'
 import SettingsView from './views/SettingsView.vue'
 import ClientList from './components/ClientList.vue'
+import LoginView from './views/LoginView.vue'
 import logoUrl from './assets/img/pingulee.png'
+import { profile, avatar, ready, refresh } from './auth'
 
 const t = useT()
 const tab = ref<'history' | 'ongoing' | 'settings'>('history')
@@ -18,36 +20,62 @@ const tabs = computed(() => [
   { key: 'settings', label: t.value('nav.settings') }
 ])
 
+function openAccount(): void {
+  tab.value = 'settings'
+}
+
+function syncTrayLabels(): void {
+  window.pinglee.setTrayLabels({ open: t.value('tray.open'), quit: t.value('tray.quit') })
+}
+
+// 트레이 최소화 설정 복원 후 메인에 전달.
+const minimizeToTray = localStorage.getItem('pinglee.tray')
+window.pinglee.setMinimizeToTray(minimizeToTray === null ? true : minimizeToTray === 'true')
+
+watch(lang, syncTrayLabels)
+
 onMounted(async () => {
   maximized.value = await window.pinglee.isMaximized()
   window.pinglee.onMaximizedChange((v) => (maximized.value = v))
+  syncTrayLabels()
+  await refresh()
 })
 </script>
 
 <template>
   <n-config-provider :theme="naiveTheme" :theme-overrides="themeOverrides">
     <div class="shell" :class="{ maximized }">
-      <!-- 헤더 -->
-      <header class="header titlebar">
-        <div class="brand no-drag">
-          <img class="logo-img" :src="logoUrl" alt="pinglee" />
-          <span class="logo">pinglee</span>
-          <span class="ver">v2.0.0</span>
-        </div>
-        <nav class="tabs no-drag">
-          <button
-            v-for="item in tabs"
-            :key="item.key"
-            class="tab"
-            :class="{ active: tab === item.key }"
-            @click="tab = item.key as typeof tab"
-          >
-            {{ item.label }}
+      <!-- 로그인 전: 로그인 화면 -->
+      <LoginView v-if="ready && !profile" />
+
+      <!-- 로그인 후: 본 화면 -->
+      <template v-else-if="ready">
+        <!-- 헤더 -->
+        <header class="header titlebar">
+          <div class="brand no-drag">
+            <img class="logo-img" :src="logoUrl" alt="pinglee" />
+            <span class="logo">pinglee</span>
+            <span class="ver">v2.0.0</span>
+          </div>
+          <nav class="tabs no-drag">
+            <button
+              v-for="item in tabs"
+              :key="item.key"
+              class="tab"
+              :class="{ active: tab === item.key }"
+              @click="tab = item.key as typeof tab"
+            >
+              {{ item.label }}
+            </button>
+          </nav>
+          <div class="spacer" />
+          <button class="account no-drag" :title="profile?.name || ''" @click="openAccount">
+            <img v-if="avatar" :src="avatar" class="account-avatar" alt="" />
+            <span v-else class="account-avatar account-fallback" />
+            <span class="account-name">{{ profile?.name }}</span>
           </button>
-        </nav>
-        <div class="spacer" />
-        <TitleControls class="no-drag" />
-      </header>
+          <TitleControls class="no-drag" />
+        </header>
 
       <!-- 본문 -->
       <main class="body">
@@ -67,7 +95,8 @@ onMounted(async () => {
           @update-lang="setLang"
           @update-theme="setTheme"
         />
-      </main>
+        </main>
+      </template>
     </div>
   </n-config-provider>
 </template>
@@ -135,6 +164,40 @@ onMounted(async () => {
 }
 .spacer {
   flex: 1;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-right: 8px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--shell-text);
+  font: inherit;
+  cursor: pointer;
+}
+.account:hover {
+  background: var(--row-hover);
+}
+.account-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.account-fallback {
+  background: #5865f2;
+}
+.account-name {
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .body {
   flex: 1;

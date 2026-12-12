@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import ClientList from '../components/ClientList.vue'
+import { profile, avatar, logout } from '../auth'
 
 const props = defineProps<{
   lang: Lang
@@ -16,9 +17,10 @@ const emit = defineEmits<{
 }>()
 
 const t = useT()
-const page = ref<'program' | 'client' | 'overlay'>('program')
+const page = ref<'account' | 'program' | 'client' | 'overlay'>('account')
 
 const navItems = computed(() => [
+  { key: 'account', label: t.value('settings.account') },
   { key: 'program', label: t.value('settings.program') },
   { key: 'client', label: t.value('settings.client') },
   { key: 'overlay', label: t.value('settings.overlay') }
@@ -30,8 +32,14 @@ const themeOptions = computed(() => [
   { label: t.value('theme.light'), value: 'light' }
 ])
 
-const autostart = ref(false)
-const tray = ref(true)
+const autostart = ref(localStorage.getItem('pinglee.autostart') === 'true')
+const tray = ref(localStorage.getItem('pinglee.tray') !== 'false')
+
+watch(tray, (v) => {
+  localStorage.setItem('pinglee.tray', String(v))
+  window.pinglee.setMinimizeToTray(v)
+})
+watch(autostart, (v) => localStorage.setItem('pinglee.autostart', String(v)))
 </script>
 
 <template>
@@ -49,7 +57,25 @@ const tray = ref(true)
     </aside>
 
     <div class="content">
-      <template v-if="page === 'program'">
+      <template v-if="page === 'account'">
+        <div class="account-card">
+          <img v-if="avatar" :src="avatar" class="avatar" alt="" />
+          <span v-else class="avatar fallback" />
+          <div class="account-info">
+            <div class="account-name">{{ profile?.name }}</div>
+            <div class="account-sub">@{{ profile?.username }}</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="label">
+            <div class="title">{{ t('account.discord') }}</div>
+            <div class="desc">@{{ profile?.username }}</div>
+          </div>
+          <button class="signout" @click="logout">{{ t('account.signout') }}</button>
+        </div>
+      </template>
+
+      <template v-else-if="page === 'program'">
         <div class="row">
           <div class="label">
             <div class="title">{{ t('settings.language') }}</div>
@@ -168,5 +194,45 @@ const tray = ref(true)
 }
 .muted {
   color: var(--muted);
+}
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 0 22px;
+}
+.avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar.fallback {
+  background: #5865f2;
+}
+.account-name {
+  font-size: 18px;
+  font-weight: 700;
+}
+.account-sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.signout {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--shell-border);
+  border-radius: 8px;
+  background: transparent;
+  color: #e5484d;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.signout:hover {
+  background: rgba(229, 72, 77, 0.12);
 }
 </style>

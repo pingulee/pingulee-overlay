@@ -25,7 +25,18 @@ const ko: Dict = {
   'client.intro': '설치된 롤 클라이언트입니다. 누르면 실행됩니다.',
   'client.none': '설치된 롤 클라이언트를 찾지 못했습니다.',
   'ongoing.none': '클라이언트에 연결되지 않았습니다.',
-  'history.none': '아직 전적이 없습니다.'
+  'history.none': '아직 전적이 없습니다.',
+  'login.subtitle': 'Discord로 로그인하면 pinglee를 쓸 수 있어요.',
+  'login.signin': 'Discord로 로그인',
+  'login.inBrowser': '브라우저에서 로그인을 끝내 주세요.',
+  'login.done': '로그인됐습니다. 이 탭을 닫고 pinglee로 돌아오세요.',
+  'login.as': '{name} 님으로 로그인됨',
+  'login.failed': '로그인하지 못했습니다.',
+  'account.title': '계정',
+  'account.signout': '로그아웃',
+  'account.discord': 'Discord 계정',
+  'tray.open': '열기',
+  'tray.quit': '종료'
 }
 
 const en: Dict = {
@@ -49,7 +60,18 @@ const en: Dict = {
   'client.intro': 'Installed League clients. Click one to launch it.',
   'client.none': 'No League client found.',
   'ongoing.none': 'Not connected to the client.',
-  'history.none': 'No matches yet.'
+  'history.none': 'No matches yet.',
+  'login.subtitle': 'Sign in with Discord to use pinglee.',
+  'login.signin': 'Sign in with Discord',
+  'login.inBrowser': 'Finish signing in in your browser.',
+  'login.done': 'Signed in. You can close this tab and return to pinglee.',
+  'login.as': 'Signed in as {name}',
+  'login.failed': 'Could not sign in.',
+  'account.title': 'Account',
+  'account.signout': 'Sign out',
+  'account.discord': 'Discord account',
+  'tray.open': 'Open',
+  'tray.quit': 'Quit'
 }
 
 const zh: Dict = {
@@ -73,7 +95,18 @@ const zh: Dict = {
   'client.intro': '已安装的英雄联盟客户端，点击即可启动。',
   'client.none': '未找到已安装的英雄联盟客户端。',
   'ongoing.none': '未连接到客户端。',
-  'history.none': '暂无战绩。'
+  'history.none': '暂无战绩。',
+  'login.subtitle': '使用 Discord 登录即可使用 pinglee。',
+  'login.signin': '使用 Discord 登录',
+  'login.inBrowser': '请在浏览器中完成登录。',
+  'login.done': '已登录。可以关闭此标签页并返回 pinglee。',
+  'login.as': '已登录为 {name}',
+  'login.failed': '无法登录。',
+  'account.title': '账户',
+  'account.signout': '退出登录',
+  'account.discord': 'Discord 账户',
+  'tray.open': '打开',
+  'tray.quit': '退出'
 }
 
 const tables: Record<Lang, Dict> = { ko, en, zh }
