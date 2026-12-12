@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hidePlayerNames, playerName, playerTitle } from '../privacy'
+import { playerName, playerTitle } from '../names'
 // 전적 요약: 평균 KDA·킬 관여율·피해/골드 비중·분당 CS·연승/연패·챔피언, 자주 같은 팀·자주 만난 상대.
 // League Akari(MIT, Hanxven)의 SummaryPane / RecentlyPlayers 를 옮겼다(Akari 점수는 빼고).
 import { ref, watch } from 'vue'
@@ -117,7 +117,7 @@ function wrColor(w: number | null): string {
             <img v-if="p.icon" :src="p.icon" class="rel-icon" alt="" />
             <span v-else class="rel-icon ph" />
             <span class="rel-name" :title="playerTitle(p.name, p.tag, p.puuid)" @click="open(p)">
-              {{ playerName(p.name, p.puuid) }}<span v-if="!hidePlayerNames" class="rel-tag">#{{ p.tag }}</span>
+              {{ playerName(p.name, p.puuid) }}<span class="rel-tag">#{{ p.tag }}</span>
             </span>
             <span class="rel-wl">{{ p.wins }}{{ t('match.winShort') }} {{ p.losses }}{{ t('match.lossShort') }}</span>
           </div>

@@ -3,7 +3,7 @@
 import { ref, reactive } from 'vue'
 import { useT } from './i18n'
 
-export type ToolkitPage = 'lobby' | 'progress' | 'claim' | 'loot' | 'friends' | 'servers' | 'client'
+export type ToolkitPage = 'lobby' | 'progress' | 'claim' | 'loot' | 'friends' | 'client'
 export const toolkitPage = ref<ToolkitPage>('lobby')
 
 /** 메인의 도구 액션을 부른다. 실패하면 Error(사유)를 던진다. */

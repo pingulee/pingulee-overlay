@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hidePlayerNames, playerName, playerTitle } from '../privacy'
+import { playerName, playerTitle } from '../names'
 // 게임 상세: 양 팀 모든 플레이어의 KDA·아이템·피해량·골드·CS·시야.
 // League Akari(MIT, Hanxven)의 match-card 상세(DetailedGame)를 핑구리 카드 모양으로 옮겼다.
 import { computed, ref, watch } from 'vue'
@@ -7,20 +7,19 @@ import { useT } from '../i18n'
 import { status } from '../lcu'
 import { openPlayer } from '../players'
 import type { DetailPlayer, DetailTeam, GameDetail } from '../../../preload/players-types'
-import { tk } from '../toolkit'
 import { kilo } from '../format'
 
-const props = defineProps<{ gameId: number; highlight?: string; server?: string }>()
+const props = defineProps<{ gameId: number; highlight?: string }>()
 const t = useT()
 const game = ref<GameDetail | null>(null)
 const failed = ref(false)
 
 watch(
-  () => [props.gameId, props.server] as const,
-  async ([id, server]) => {
+  () => props.gameId,
+  async (id) => {
     game.value = null
     failed.value = false
-    const g = server ? await tk<GameDetail | null>('sgpGame', id, server).catch(() => null) : await window.pinglee.players.game(id)
+    const g = await window.pinglee.players.game(id)
     if (g) game.value = g
     else failed.value = true
   },
@@ -111,7 +110,7 @@ function open(p: DetailPlayer): void {
           </div>
           <div class="who" :class="{ link: !!p.puuid }" :title="playerTitle(p.name, p.tag, p.puuid)" @click="open(p)">
             <span class="name">{{ playerName(p.name, p.puuid) }}</span>
-            <span v-if="p.tag && !hidePlayerNames" class="tag">#{{ p.tag }}</span>
+            <span v-if="p.tag" class="tag">#{{ p.tag }}</span>
             <span v-if="p.multiKill >= 2" class="multi">{{ t('pl.multi.' + Math.min(5, p.multiKill)) }}</span>
           </div>
           <div class="kda">

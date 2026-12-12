@@ -73,7 +73,6 @@ Object.assign(api, {
           { id: 8, name: '블라디미르' },
           { id: 9, name: '피들스틱' }
         ],
-        sgpAvailability: { current: 'KR', servers: ['KR', 'NA1'] },
         progress: { phase: 'ChampSelect', bench: { enabled: false, champions: [], current: null } },
         lateDodgeState: { armed: false, at: -1, threshold: 2, error: '' },
         friends: [],

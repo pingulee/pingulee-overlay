@@ -10,8 +10,6 @@
 import { ipcMain } from 'electron'
 import * as lcu from './lcu'
 import { analyze } from './ongoingAnalysis'
-import * as sgp from './sgp'
-import { gameDetail } from './players'
 import * as lateDodge from './automation/lateDodge'
 
 type Json = Record<string, any>
@@ -384,19 +382,6 @@ const actions: Record<string, (...args: any[]) => Promise<unknown> | unknown> = 
   currentSelection: () => call('GET', '/lol-champ-select/v1/session'),
   selectSkin: (skinId: number) => call('PATCH', '/lol-champ-select/v1/session/my-selection', { selectedSkinId: Number(skinId) }),
   ongoingAnalysis: analyze,
-  sgpAvailability: sgp.availability,
-  sgpProfile: sgp.profile,
-  sgpRanked: sgp.ranked,
-  sgpSpectator: sgp.spectator,
-  sgpTimeline: sgp.timeline,
-  sgpHistory: async (puuid: string, start: number, count: number, server: string, queue?: number) => {
-    const games = await sgp.history(puuid, start, count, server, queue)
-    const queues = await lcu.loadQueues()
-    const rows = []
-    for (const g of games) { const row = await lcu.parseMatch(g, puuid, queues); if (row) rows.push(row) }
-    return { matches: rows, more: games.length >= count }
-  },
-  sgpGame: async (gameId: number, server: string) => gameDetail(gameId, await sgp.game(gameId, server)),
   lateDodgeState: () => ({ ...lateDodge.state }),
   armLateDodge: lateDodge.arm,
   championMastery: async (puuid: string) => call('GET', `/lol-champion-mastery/v1/${enc(puuid)}/champion-mastery`),

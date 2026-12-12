@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hidePlayerNames, playerName, playerTitle } from '../privacy'
+import { playerName, playerTitle } from '../names'
 // 진행 중인 게임의 플레이어 카드 (League Akari 의 PlayerInfoCard 배치를 따름)
 import { computed, ref, watch } from 'vue'
 import type { PlayerInfo, RankEntry, TeamMember } from '../../../preload/index'
@@ -110,7 +110,7 @@ function date(sec: number): string {
       <div class="who">
         <div class="name-line link" :title="info ? playerTitle(info.name, info.tag, member.puuid) : ''" @click="openTab">
           <span class="name">{{ member.hidden ? t('ongoing.hidden') : info ? playerName(info.name, member.puuid) : (loading ? '...' : '?') }}</span>
-          <span v-if="info?.tag && !hidePlayerNames" class="tag">#{{ info.tag }}</span>
+          <span v-if="info?.tag" class="tag">#{{ info.tag }}</span>
         </div>
         <div class="ranks">
           <span :style="{ color: TIER_COLORS[info?.solo?.tier || ''] || 'var(--muted)' }">{{ rank(info?.solo || null) }}</span>

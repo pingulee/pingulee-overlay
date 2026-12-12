@@ -20,7 +20,7 @@
 
 ## 데스크톱 확장판
 
-`desktop/`의 Electron 앱에는 LeagueAkari의 서버 직접 조회와 팀 분석이 추가되어 있습니다. 실행 방법·기능 위치·검증 범위와 통신 대상은 [데스크톱 문서](desktop/README.md)를 참고하세요. 아래 통신 제한과 Python 실행·빌드 설명은 Python 앱에 해당합니다.
+`desktop/`의 Electron 앱에는 LeagueAkari의 팀 분석과 서버 보완 조회가 추가되어 있습니다. 실행 방법·기능 위치·검증 범위와 통신 대상은 [데스크톱 문서](desktop/README.md)를 참고하세요. 아래 통신 제한과 Python 실행·빌드 설명은 Python 앱에 해당합니다.
 
 ## 개인 정보와 통신
 

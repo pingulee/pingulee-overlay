@@ -3,7 +3,6 @@ import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import { settingsPage } from '../navigation'
-import { hidePlayerNames } from '../privacy'
 import OverlaySettings from '../components/OverlaySettings.vue'
 import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
 import { profile, avatar, logout } from '../auth'
@@ -181,7 +180,6 @@ watch(autostart, (v) => {
       </template>
 
       <template v-else-if="page === 'program'">
-        <div class="row"><div class="label"><div class="title">플레이어 이름 가리기</div><div class="desc">전적·플레이어 탭·진행 중인 게임에서 이름과 태그를 익명으로 표시합니다.</div></div><n-switch v-model:value="hidePlayerNames" /></div>
         <div class="row">
           <div class="label">
             <div class="title">{{ t('settings.language') }}</div>

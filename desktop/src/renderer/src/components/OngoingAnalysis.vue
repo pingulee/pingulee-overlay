@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { playerName } from '../privacy'
+import { playerName } from '../names'
 import { ref, reactive } from 'vue'
 import { NInputNumber } from 'naive-ui'
 import { tk, useRun } from '../toolkit'

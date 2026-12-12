@@ -47,7 +47,6 @@ app
     await click('자동화')
     await click('도구')
     fs.writeFileSync(path.join(output, '빌드도구.png'), (await win.webContents.capturePage()).toPNG())
-    await click('서버 직접 조회')
     await click('진행 중')
     await click('설정')
     await click('오버레이')

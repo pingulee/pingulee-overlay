@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { playerTitle } from './privacy'
+import { playerTitle } from './names'
 import ChangelogPanel from './components/ChangelogPanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { NConfigProvider } from 'naive-ui'

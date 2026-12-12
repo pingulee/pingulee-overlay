@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { playerName, playerTitle } from '../privacy'
+import { playerName, playerTitle } from '../names'
 // 헤더에 열려 있는 플레이어 탭.
 // League Akari(MIT, Hanxven)의 player-tabs / 소환사 검색을 핑구리 헤더 탭 모양으로 옮겼다.
 import { useT } from '../i18n'
