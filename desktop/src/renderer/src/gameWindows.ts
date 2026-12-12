@@ -5,6 +5,10 @@ import { ref, watch } from 'vue'
 export const respawnEnabled = ref(localStorage.getItem('pinglee.respawn') !== '0')
 watch(respawnEnabled, (v) => localStorage.setItem('pinglee.respawn', v ? '1' : '0'))
 
+// 프로·스트리머 표시(DeepLoL). 기본 꺼짐: 켜면 같은 게임 플레이어의 Riot ID 가 DeepLoL 로 전송된다.
+export const deeplolTagsEnabled = ref(localStorage.getItem('pinglee.deeplolTags') === '1')
+watch(deeplolTagsEnabled, (v) => localStorage.setItem('pinglee.deeplolTags', v ? '1' : '0'))
+
 export const ongoingWindowEnabled = ref(localStorage.getItem('pinglee.ongoingWindow') === '1')
 export const ongoingWindowShortcut = ref<string | null>(localStorage.getItem('pinglee.ongoingWindowShortcut'))
 export const ongoingWindowFailed = ref(false)

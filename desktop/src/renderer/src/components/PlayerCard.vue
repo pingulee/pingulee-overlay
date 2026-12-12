@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { playerName, playerTitle } from '../names'
 // 진행 중인 게임의 플레이어 카드 (League Akari 의 PlayerInfoCard 배치를 따름)
-import { computed, ref, watch } from 'vue'
-import type { PlayerInfo, RankEntry, TeamMember } from '../../../preload/index'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { PlayerInfo, ProStreamer, RankEntry, TeamMember } from '../../../preload/index'
 import type { SavedPlayer } from '../../../preload/players-types'
 import { useT } from '../i18n'
 import { status } from '../lcu'
@@ -18,6 +18,35 @@ const loading = ref(true)
 const champIcon = ref<string | null>(null)
 const copied = ref(false)
 
+// 프로·스트리머 배지(DeepLoL). 설정에서 켤 때만, 이름이 보일 때만 조회한다.
+// gameWindows.ts 는 진행 중인 게임 창에서 부작용이 있어 여기서 import 하지 않고 localStorage 를 직접 읽는다.
+const tagInfo = ref<ProStreamer | null>(null)
+function deeplolOn(): boolean {
+  return localStorage.getItem('pinglee.deeplolTags') === '1'
+}
+async function lookupTag(): Promise<void> {
+  tagInfo.value = null
+  const i = info.value
+  const region = status.value.me?.region
+  if (!deeplolOn() || props.member.hidden || !i || !i.name || !i.tag || !region) return
+  tagInfo.value = await window.pinglee.deeplolTag(i.name, i.tag, region)
+}
+const isPro = computed(() => tagInfo.value?.status === 'pro')
+const badgeWho = computed(() => {
+  const ti = tagInfo.value
+  if (!ti) return ''
+  return [ti.team, ti.name].filter(Boolean).join(' ')
+})
+function openCast(url: string): void {
+  void window.pinglee.openExternal(url)
+}
+// 다른 창(설정)에서 토글이 바뀌면 다시 조회
+function onStorage(e: StorageEvent): void {
+  if (e.key === 'pinglee.deeplolTags') void lookupTag()
+}
+onMounted(() => window.addEventListener('storage', onStorage))
+onBeforeUnmount(() => window.removeEventListener('storage', onStorage))
+
 // 메모·태그·만난 적 있음 (players.ts / savedPlayers.ts)
 const saved = ref<SavedPlayer | null>(null)
 
@@ -26,14 +55,17 @@ async function load(force = false): Promise<void> {
   if (props.member.hidden) {
     info.value = null
     saved.value = null
+    tagInfo.value = null
     loading.value = false
     return
   }
   loading.value = true
   info.value = null // 모드가 바뀌어 다시 부를 때 로딩을 보이게(아카리처럼)
+  tagInfo.value = null
   window.pinglee.players.saved(props.member.puuid).then((v) => (saved.value = v))
   info.value = await window.pinglee.ongoingPlayer(props.member.puuid, force)
   loading.value = false
+  void lookupTag()
 }
 
 // 닉네임(이름#태그)을 누르면 클립보드에 복사한다.
@@ -141,6 +173,14 @@ function date(sec: number): string {
     </div>
 
     <div class="tags">
+      <template v-if="tagInfo">
+        <span class="tag-chip" :class="isPro ? 'pro' : 'streamer'" :title="tagInfo.name">
+          {{ isPro ? t('deeplol.pro') : t('deeplol.streamer') }}<template v-if="badgeWho"> · {{ badgeWho }}</template>
+        </span>
+        <a v-for="s in tagInfo.streams" :key="s.url" class="tag-chip cast" :title="s.url" @click.stop="openCast(s.url)">
+          {{ s.label }}
+        </a>
+      </template>
       <span v-if="self" class="tag-chip self">{{ t('ongoing.self') }}</span>
       <span v-if="member.position" class="tag-chip">{{ t('pos.' + member.position) }}</span>
       <span v-if="info?.privacy" class="tag-chip">{{ t('ongoing.private') }}</span>
@@ -319,6 +359,22 @@ function date(sec: number): string {
   font-weight: 700;
   color: #34d399;
   flex: 0 0 auto;
+}
+.tag-chip.pro {
+  background: rgba(230, 181, 74, 0.22);
+  color: #f4c874;
+}
+.tag-chip.streamer {
+  background: rgba(168, 85, 247, 0.2);
+  color: #c084fc;
+}
+.tag-chip.cast {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+  cursor: pointer;
+}
+.tag-chip.cast:hover {
+  text-decoration: underline;
 }
 .tag-chip.met {
   background: rgba(245, 158, 11, 0.2);

@@ -7,6 +7,7 @@ import * as lcu from './lcu'
 import * as automation from './automation'
 import * as updater from './updater'
 import * as ongoing from './ongoing'
+import * as deeplol from './deeplol'
 import { registerPlayerIpc } from './players'
 import * as clientTools from './clientTools'
 import { registerSettingsSync } from './settingsSync'
@@ -346,6 +347,8 @@ ipcMain.handle('lcu:matches', (_e, begin: number, count: number) => lcu.matchHis
 ipcMain.handle('ongoing:teams', () => ongoing.teams())
 ipcMain.handle('ongoing:player', (_e, puuid: string, force?: boolean) => ongoing.player(puuid, force))
 ipcMain.handle('ongoing:champion-icon', (_e, id: number) => ongoing.championIcon(id))
+ipcMain.handle('deeplol:tag', (_e, name: string, tag: string, region: string) => deeplol.lookup(name, tag, region))
+ipcMain.handle('app:open-external', (_e, url: string) => deeplol.openExternal(url))
 registerPlayerIpc(ipcMain) // 플레이어 검색·전적·메모 (players.ts)
 
 // ---- 자동 업데이트 IPC ----

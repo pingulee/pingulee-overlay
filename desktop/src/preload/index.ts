@@ -52,6 +52,14 @@ export interface PlayerInfo {
   kda: number | null
 }
 
+// DeepLoL 로 조회한 프로·스트리머 정보(deeplol.ts)
+export interface ProStreamer {
+  status: string // 'pro' | 'streamer' 등
+  name: string
+  team: string | null
+  streams: { label: string; url: string }[] // 방송 주소
+}
+
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error' | 'dev'
   current: string
@@ -198,6 +206,9 @@ const api = {
   ongoingPlayer: (puuid: string, force = false): Promise<PlayerInfo | null> =>
     ipcRenderer.invoke('ongoing:player', puuid, force),
   championIcon: (id: number): Promise<string | null> => ipcRenderer.invoke('ongoing:champion-icon', id),
+  deeplolTag: (name: string, tag: string, region: string): Promise<ProStreamer | null> =>
+    ipcRenderer.invoke('deeplol:tag', name, tag, region),
+  openExternal: (url: string): Promise<void> => ipcRenderer.invoke('app:open-external', url),
   getSettingsLock: (): Promise<boolean | null> => ipcRenderer.invoke('client:lock-get'),
   setSettingsLock: (locked: boolean): Promise<boolean | null> => ipcRenderer.invoke('client:lock-set', locked),
   fixClientWindow: (w: number, h: number): Promise<'ok' | 'not-connected' | 'no-window' | 'error'> =>

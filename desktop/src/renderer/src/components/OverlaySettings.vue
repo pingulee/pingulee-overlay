@@ -12,7 +12,8 @@ import {
   respawnEnabled,
   ongoingWindowEnabled,
   ongoingWindowShortcut,
-  ongoingWindowFailed
+  ongoingWindowFailed,
+  deeplolTagsEnabled
 } from '../gameWindows'
 
 const t = useT()
@@ -165,6 +166,14 @@ function previewOngoingWindow(): void {
     <button class="link-btn" :disabled="!ongoingWindowShortcut" @click="ongoingWindowShortcut = null">
       {{ t('client.unset') }}
     </button>
+  </div>
+
+  <div class="row">
+    <div class="label">
+      <div class="title">{{ t('deeplol.setting') }}</div>
+      <div class="desc">{{ t('deeplol.settingDesc') }}</div>
+    </div>
+    <n-switch v-model:value="deeplolTagsEnabled" />
   </div>
 </template>
 
