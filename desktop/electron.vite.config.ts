@@ -17,7 +17,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/preload/index.ts'),
-          overlay: resolve(__dirname, 'src/preload/overlay.ts')
+          overlay: resolve(__dirname, 'src/preload/overlay.ts'),
+          features: resolve(__dirname, 'src/preload/features.ts')
         }
       }
     }
@@ -33,7 +34,9 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
           // 게임 오버레이 창
-          overlay: resolve(__dirname, 'src/renderer/overlay.html')
+          overlay: resolve(__dirname, 'src/renderer/overlay.html'),
+          // 골드 비교·아군 궁·증강 등급 창 (게임 화면 전체)
+          features: resolve(__dirname, 'src/renderer/features.html')
         }
       }
     }

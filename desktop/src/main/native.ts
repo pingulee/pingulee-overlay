@@ -14,6 +14,11 @@ export interface NativeApi {
   isGameForeground(): boolean
   sendKey(vk: number, down: boolean): boolean
   sendString(text: string): boolean
+  /** 화면 영역을 찍어 Windows 글자 인식으로 읽는다(native/src/ocr.cc). */
+  ocrRegions(
+    regions: { x: number; y: number; w: number; h: number; scale?: number; multi?: boolean }[],
+    langs: string[]
+  ): Promise<{ green: number; lines: { text: string; x: number; y: number; w: number; h: number }[] }[]>
 }
 
 let cached: NativeApi | null | undefined

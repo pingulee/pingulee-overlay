@@ -1,0 +1,564 @@
+/**
+ * 기능 오버레이: 게임 화면 전체를 덮는 클릭 통과 창에 아래 셋을 그린다.
+ * Python 판 feature_overlay.py, hud_reader.py, game_context.py(scoreboard_gold), opgg_stats.py 를 옮겼다.
+ *   - 골드 비교(item_value): Tab 점수판 가운데에 줄별·팀 합계 아이템 가치 차이
+ *   - 아군 궁극기(ally_ultimate): 화면 오른쪽 아래 아군 초상화의 궁 쿨 숫자를 화면 글자 인식으로 읽어 센다
+ *   - 증강 등급(augment_tiers): 칼바람 나락(무작위 총력전: 아수라장)·아레나에서 증강 선택 창의 이름을 읽어
+ *     OP.GG 공개 페이지의 내 챔피언 증강 등급을 옆에 보여 준다
+ * 화면은 게임 창이 맨 앞일 때 정해진 작은 영역만 찍는다(채팅·시계는 읽지 않는다).
+ */
+import { BrowserWindow, screen } from 'electron'
+import { join } from 'path'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
+import { homedir } from 'os'
+import * as win32 from './win32'
+import { mapNumber, parse } from './livedata'
+import { rAvailable } from './timer'
+import { loadFeatures, loadPrefs, type Features } from './settings'
+import { onGameData, markAuxWindow } from './index'
+import { native } from '../native'
+import * as lcu from '../lcu'
+import type { AllyUlt, AugmentEntry, AugmentMatch, FeatureFrame, Scoreboard } from '../../shared/features'
+
+type Json = Record<string, any>
+
+const VK_TAB = 0x09
+let win: BrowserWindow | null = null
+let raw: Json | null = null
+let rawAt = 0
+let features: Features = loadFeatures()
+let featuresAt = 0
+let tabDown = false
+let lastBounds = ''
+let shown = false
+let lastGameTime: number | null = null
+
+function currentFeatures(): Features {
+  if (Date.now() - featuresAt > 1000) {
+    features = loadFeatures()
+    featuresAt = Date.now()
+  }
+  return features
+}
+
+// ---------------- 골드 비교 (game_context.scoreboard_gold) ----------------
+
+let itemTotals: Map<number, number> | null = null
+let itemTotalsLoading = false
+async function loadItemTotals(): Promise<void> {
+  if (itemTotals || itemTotalsLoading) return
+  itemTotalsLoading = true
+  try {
+    // 하위 아이템까지 포함한 전체 가격. 게임 데이터(Live Client)의 price 는 조합 비용뿐이다.
+    const rows = await lcu.get<{ id: number; priceTotal: number }[]>('/lol-game-data/assets/v1/items.json', 15000)
+    if (rows?.length) itemTotals = new Map(rows.map((r) => [r.id, r.priceTotal]))
+  } finally {
+    itemTotalsLoading = false
+  }
+}
+
+function identity(p: Json): string {
+  return p?.riotId || p?.summonerName || ''
+}
+
+function inventoryValue(items: unknown): number | null {
+  if (!Array.isArray(items)) return null
+  let total = 0
+  for (const item of items as Json[]) {
+    if (!item || typeof item !== 'object') return null
+    if (item.slot === 6) continue // 장신구
+    const full = itemTotals?.get(Number(item.itemID))
+    const price = typeof full === 'number' && full >= 0 ? full : item.price
+    const count = item.count ?? 1
+    if (typeof price !== 'number' || typeof count !== 'number' || price < 0 || count < 0) return null
+    total += price * count
+  }
+  return Math.round(total)
+}
+
+const ROLE_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']
+function scoreboardOrder(players: Json[]): Json[] {
+  // 탭 점수판과 같은 순서: 모두 포지션이 있으면 포지션 순서
+  const positions = players.map((p) => p.position)
+  if (players.length && positions.every((p) => ROLE_ORDER.includes(p)) && new Set(positions).size === players.length)
+    return [...players].sort((a, b) => ROLE_ORDER.indexOf(a.position) - ROLE_ORDER.indexOf(b.position))
+  return players
+}
+
+function scoreboard(data: Json): Scoreboard | null {
+  const players: Json[] = Array.isArray(data.allPlayers) ? data.allPlayers : []
+  const me = identity(data.activePlayer || {})
+  const own = players.find((p) => identity(p) && identity(p) === me)
+  if (!own) return null
+  // 게임 점수판은 내 진영과 상관없이 왼쪽이 블루(ORDER), 오른쪽이 레드(CHAOS)다.
+  const left = scoreboardOrder(players.filter((p) => p.team === 'ORDER')).map((p) => inventoryValue(p.items))
+  const right = scoreboardOrder(players.filter((p) => p.team !== 'ORDER')).map((p) => inventoryValue(p.items))
+  const rows: Scoreboard['rows'] = []
+  for (let i = 0; i < Math.min(5, Math.max(left.length, right.length)); i++) {
+    const a = left[i]
+    const b = right[i]
+    rows.push(a == null || b == null ? null : { left: a, right: b, difference: a - b })
+  }
+  let totals: Scoreboard['totals'] = null
+  if (left.length && right.length && [...left, ...right].every((v) => v != null)) {
+    const l = (left as number[]).reduce((s, v) => s + v, 0)
+    const r = (right as number[]).reduce((s, v) => s + v, 0)
+    totals = { left: l, right: r, difference: l - r }
+  }
+  return { mineLeft: own.team === 'ORDER', rows, totals }
+}
+
+// ---------------- 아군 궁극기 (hud_reader.VisibleTimer) ----------------
+
+/**
+ * 게임이 보여 준 쿨 숫자로 끝나는 시각을 좁혀 간다. 숫자 N 을 본 순간 실제 남은 시간은 N-1 초과 N 이하다.
+ * 읽을 때마다 범위를 겹쳐 좁히고, 두 번 연속 앞뒤가 맞아야 보여 준다(잘못 읽은 숫자 방지).
+ */
+class VisibleTimer {
+  value: number | null = null
+  seenAt = 0
+  ready = false
+  low: number | null = null
+  high: number | null = null
+  windowAt = 0
+  confirmed = false
+
+  observe(value: number | null, ready: boolean, now: number): void {
+    if (ready) {
+      this.ready = true
+      this.value = this.low = this.high = null
+      this.seenAt = now
+      this.confirmed = false
+      return
+    }
+    if (value == null) return
+    this.ready = false
+    let low = now + value - 1
+    let high = now + value
+    if (this.low != null && this.high != null && now - this.windowAt < 3) {
+      const jl = Math.max(low, this.low)
+      const jh = Math.min(high, this.high)
+      if (jl <= jh) {
+        low = jl
+        high = jh
+        this.confirmed = true
+      } else if (jl - jh < 0.75) {
+        low = high = (jl + jh) / 2 // 캡처 시각 오차로 살짝 어긋난 경우
+        this.confirmed = true
+      } else this.confirmed = false // 새로 궁을 썼거나 잘못 읽음
+    } else this.confirmed = false
+    this.low = low
+    this.high = high
+    this.windowAt = now
+    if (this.confirmed) {
+      this.value = (low + high) / 2
+      this.seenAt = now
+    }
+  }
+
+  state(now: number): ['ready' | 'cooldown', number] | null {
+    if (now - this.seenAt > 3.5) return null
+    if (this.ready) return ['ready', 0]
+    if (this.value != null && this.confirmed) return ['cooldown', Math.max(0, this.value - now)]
+    return null
+  }
+}
+
+let timers = [0, 1, 2, 3].map(() => new VisibleTimer())
+
+function duration(text: string): number | null {
+  const t = text.replace(/\s+/g, '').replace('：', ':')
+  let value: number
+  if (/^\d{1,2}:[0-5]\d$/.test(t)) {
+    const [m, s] = t.split(':').map(Number)
+    value = m * 60 + s
+  } else if (/^\d{1,3}$/.test(t)) value = Number(t)
+  else return null
+  return value > 0 && value <= 600 ? value : null
+}
+
+/** 아군 초상화 위 궁 쿨 숫자 칸(게임 화면 물리 픽셀, 1080 기준 실측 값을 비례) */
+function allyBoxes(width: number, height: number): { x: number; y: number; w: number; h: number }[] {
+  const f = height / 1080
+  return [251, 179, 107, 35].map((offset) => {
+    const cx = width - offset * f
+    const cy = height - 382 * f
+    return { x: Math.round(cx - 13 * f), y: Math.round(cy - 10 * f), w: Math.round(26 * f), h: Math.round(21 * f) }
+  })
+}
+
+// ---------------- 증강 등급 (opgg_stats.py) ----------------
+
+type Mode = 'aram-mayhem' | 'arena'
+let catalog: (AugmentEntry & { aliases: string[] })[] = []
+let catalogKey = ''
+let catalogBusy = false
+let catalogRetryAt = 0
+let augmentMatches: AugmentMatch[] = []
+let lastMatchesAt = 0
+let ownChampion = ''
+let ocrLangs: string[] = ['ko']
+
+function normalized(text: string): string {
+  return text.normalize('NFKC').replace(/[^\p{L}\p{N}_]/gu, '').toLowerCase()
+}
+
+function flightText(doc: string): string {
+  const parts: string[] = []
+  for (const m of doc.matchAll(/self\.__next_f\.push\((\[.*?\])\)<\/script>/g)) {
+    try {
+      const row = JSON.parse(m[1])
+      if (row.length > 1 && typeof row[1] === 'string') parts.push(row[1])
+    } catch {
+      /* 무시 */
+    }
+  }
+  return parts.join('')
+}
+
+function* walk(value: unknown): Generator<Json> {
+  if (Array.isArray(value)) for (const child of value) yield* walk(child)
+  else if (value && typeof value === 'object') {
+    yield value as Json
+    for (const child of Object.values(value)) yield* walk(child)
+  }
+}
+
+function parseAugments(doc: string, mode: Mode, championId: number | null): Json {
+  const text = flightText(doc)
+  const found = new Map<string, Json>()
+  for (const line of text.split('\n')) {
+    const m = /^[0-9a-f]+:(.*)$/.exec(line)
+    if (!m) continue
+    let record: unknown
+    try {
+      record = JSON.parse(m[1])
+    } catch {
+      continue
+    }
+    for (const obj of walk(record)) {
+      const icon = String(obj.largeIcon || obj.image_url || obj.image || '')
+      if (!obj.name || !icon.includes('augment/')) continue
+      const entry: Json = { name: obj.name, id: obj.id, icon, mode }
+      if (Number.isInteger(obj.tier)) entry.tier = obj.tier
+      for (const [src, dst] of [['win_rate', 'win_rate'], ['pick_rate', 'pick_rate'], ['performance', 'performance'], ['popular', 'pick_rate']])
+        if (typeof obj[src] === 'number') entry[dst] = obj[src]
+      if (championId != null && Array.isArray(obj.champions)) {
+        const specific = obj.champions.find((c: Json) => c?.id === championId)
+        if (specific) for (const k of ['tier', 'performance', 'popular']) if (k in specific) entry[k] = specific[k]
+      }
+      found.set(normalized(String(entry.name)), entry)
+    }
+  }
+  const patch = /"patch":"([0-9.]+)"/.exec(text)
+  return { source: 'OP.GG', mode, patch: patch ? patch[1] : null, fetched_at: Date.now() / 1000, augments: [...found.values()] }
+}
+
+async function download(url: string): Promise<string> {
+  const parsed = new URL(url)
+  if (parsed.protocol !== 'https:' || parsed.hostname !== 'op.gg' || !/^\/(ko|zh-cn|zh-tw)\/lol\/modes\//.test(parsed.pathname))
+    throw new Error('허용되지 않은 통계 주소입니다')
+  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15000) })
+  if (res.status !== 200) throw new Error('통계 페이지를 확인할 수 없습니다')
+  const body = await res.text()
+  if (body.length > 8_000_000) throw new Error('통계 응답이 너무 큽니다')
+  return body
+}
+
+function augmentFolder(): string {
+  return join(process.env['LOCALAPPDATA'] || homedir(), 'pinglee', 'augments')
+}
+
+/** Python 판과 같은 캐시 파일(하루 동안 다시 받지 않는다). 못 받으면 예전 캐시를 쓴다. */
+async function loadAugments(mode: Mode, slug: string, championId: number | null, locale = 'ko'): Promise<Json> {
+  if (!/^[a-z0-9-]+$/.test(slug)) throw new Error('챔피언 이름을 확인할 수 없습니다')
+  const folder = augmentFolder()
+  mkdirSync(folder, { recursive: true })
+  const path = join(folder, `${mode}-${slug}${locale === 'ko' ? '' : '-' + locale}.json`)
+  let previous: Json | null = null
+  try {
+    previous = JSON.parse(readFileSync(path, 'utf-8'))
+    if (previous && Date.now() / 1000 - (previous.fetched_at || 0) < 86400 && previous.augments?.length) return previous
+  } catch {
+    /* 없음 */
+  }
+  try {
+    const url = `https://op.gg/${locale}/lol/modes/${mode}/${slug}/augments`
+    const result = parseAugments(await download(url), mode, championId)
+    if (!result.augments.length) throw new Error('증강 통계가 없는 페이지입니다')
+    result.url = url
+    writeFileSync(path + '.tmp', JSON.stringify(result), 'utf-8')
+    renameSync(path + '.tmp', path)
+    return result
+  } catch (error) {
+    if (previous?.augments?.length) return { ...previous, stale: true }
+    throw error
+  }
+}
+
+let championKeys: Map<string, number> | null = null
+async function championKey(alias: string): Promise<number | null> {
+  if (!championKeys) {
+    const rows = await lcu.get<{ id: number; alias: string }[]>('/lol-game-data/assets/v1/champion-summary.json', 15000)
+    if (rows?.length) championKeys = new Map(rows.map((r) => [r.alias.toLowerCase(), r.id]))
+  }
+  return championKeys?.get(alias.toLowerCase()) ?? null
+}
+
+function augmentMode(data: Json): Mode | null {
+  const map = mapNumber(data)
+  if (map === 12) return 'aram-mayhem'
+  if (map === 30 || String(data.gameData?.gameMode).toUpperCase() === 'CHERRY') return 'arena'
+  return null
+}
+
+async function prepareCatalog(data: Json, mode: Mode): Promise<void> {
+  const own = parse(data).players.find((p) => p.isSelf)
+  if (!own?.championId) return
+  ownChampion = own.championId
+  const key = mode + '|' + own.championId
+  if (catalogKey === key || catalogBusy || Date.now() < catalogRetryAt) return
+  catalogKey = key
+  catalogBusy = true
+  catalog = []
+  try {
+    const slug = own.championId === 'MonkeyKing' ? 'wukong' : own.championId.toLowerCase()
+    const id = await championKey(own.championId)
+    const locale = String((await lcu.get<{ locale?: string }>('/riotclient/region-locale'))?.locale || '')
+    const chinese = locale.toLowerCase().startsWith('zh')
+    ocrLangs = chinese ? ['zh-Hans-CN', 'ko'] : ['ko']
+    const primary = await loadAugments(mode, slug, id)
+    // 중국어 클라이언트: 같은 증강 ID 의 지역별 이름을 함께 찾는다(등급은 원본 값을 쓴다)
+    const translations: Json[] = []
+    if (chinese)
+      for (const loc of ['zh-cn', 'zh-tw'])
+        try {
+          translations.push(await loadAugments(mode, slug, id, loc))
+        } catch {
+          /* 무시 */
+        }
+    if (catalogKey !== key) return
+    catalog = (primary.augments as Json[]).map((e) => {
+      const aliases = new Set<string>([e.name])
+      if (e.id != null)
+        for (const t of translations)
+          for (const other of t.augments || []) if (String(other.id) === String(e.id)) aliases.add(other.name)
+      return { name: e.name, tier: e.tier, win_rate: e.win_rate, aliases: [...aliases] }
+    })
+  } catch (error) {
+    console.warn('[features] 증강 통계를 받지 못했습니다', error)
+    catalogKey = ''
+    catalogRetryAt = Date.now() + 60_000
+  } finally {
+    catalogBusy = false
+  }
+}
+
+// ---------------- 화면 읽기 ----------------
+
+let reading = false
+let epoch = 0
+
+async function readScreen(): Promise<void> {
+  const api = native()
+  const data = raw
+  const rect = win32.gameRect()
+  if (!api || !data || !rect || reading || !api.isGameForeground()) return
+  const f = currentFeatures()
+  const mode = augmentMode(data)
+  const readAllies = f.ally_ultimate
+  const readAugments = f.augment_tiers && mode !== null && catalog.length > 0
+  if (!readAllies && !readAugments) return
+  reading = true
+  const token = epoch
+  const regions: { x: number; y: number; w: number; h: number; scale: number; multi?: boolean }[] = []
+  if (readAllies)
+    for (const b of allyBoxes(rect.width, rect.height)) regions.push({ x: rect.x + b.x, y: rect.y + b.y, w: b.w, h: b.h, scale: 4 })
+  const crop = {
+    x: Math.round(rect.width * 0.18),
+    y: Math.round(rect.height * 0.22),
+    w: Math.round(rect.width * 0.64),
+    h: Math.round(rect.height * 0.48)
+  }
+  if (readAugments) regions.push({ x: rect.x + crop.x, y: rect.y + crop.y, w: crop.w, h: crop.h, scale: 1, multi: true })
+  // 글자 읽기에 시간이 걸리므로 숫자는 화면을 찍은 시각 기준으로 센다.
+  const captured = Date.now() / 1000
+  try {
+    const results = await api.ocrRegions(regions, ocrLangs)
+    if (token !== epoch) return
+    let i = 0
+    if (readAllies) {
+      for (let a = 0; a < 4; a++, i++) {
+        const r = results[i]
+        if (!r) continue
+        if (r.green > 0.35) timers[a].observe(null, true, captured)
+        else timers[a].observe(duration(r.lines.map((l) => l.text).join('')), false, captured)
+      }
+    }
+    if (readAugments) {
+      const r = results[i]
+      const matches: AugmentMatch[] = []
+      for (const line of r?.lines || []) {
+        const key = normalized(line.text)
+        const entry = catalog.find((e) => e.aliases.some((a) => normalized(a).length >= 3 && normalized(a) === key))
+        if (entry)
+          matches.push({
+            entry: { name: entry.name, tier: entry.tier, win_rate: entry.win_rate },
+            x: (crop.x + line.x) / rect.width,
+            y: (crop.y + line.y) / rect.height
+          })
+      }
+      const distinct = new Map(matches.map((m) => [normalized(m.entry.name), m]))
+      augmentMatches = distinct.size >= 2 ? [...distinct.values()] : []
+      if (augmentMatches.length) lastMatchesAt = Date.now()
+    }
+  } catch (error) {
+    console.warn('[features] 화면 글자 읽기 실패', error)
+  } finally {
+    reading = false
+  }
+}
+
+// ---------------- 창 ----------------
+
+function createWindow(): BrowserWindow {
+  const w = new BrowserWindow({
+    width: 1,
+    height: 1,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false,
+    alwaysOnTop: true,
+    title: 'pinglee features',
+    webPreferences: {
+      preload: join(__dirname, '../preload/features.js'),
+      sandbox: false,
+      backgroundThrottling: false
+    }
+  })
+  markAuxWindow(w)
+  w.setAlwaysOnTop(true, 'screen-saver')
+  w.setIgnoreMouseEvents(true)
+  w.setContentProtection(loadPrefs().capture_protection)
+  if (process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + '/features.html')
+  else w.loadFile(join(__dirname, '../renderer/features.html'))
+  w.webContents.on('render-process-gone', () => {
+    if (!w.isDestroyed()) setTimeout(() => !w.isDestroyed() && w.webContents.reload(), 1000)
+  })
+  w.on('closed', () => {
+    if (win === w) win = null
+  })
+  return w
+}
+
+function send(channel: string, value: unknown): void {
+  const c = win && !win.isDestroyed() ? win.webContents : null
+  if (!c || c.isDestroyed() || c.isLoading()) return
+  try {
+    c.send(channel, value)
+  } catch {
+    /* 다음에 다시 */
+  }
+}
+
+function frame(data: Json): FeatureFrame {
+  const f = currentFeatures()
+  const now = Date.now() / 1000
+  const ults: AllyUlt[] = []
+  if (f.ally_ultimate) {
+    const snap = parse(data)
+    const allies = snap.players.filter((p) => p.team === snap.myTeam && !p.isSelf).slice(0, 4)
+    allies.forEach((p, index) => {
+      if (!rAvailable(p.championId, p.level)) return
+      const s = timers[index].state(now)
+      if (s) ults.push({ index, state: s[0], endsAt: Date.now() + s[1] * 1000 })
+    })
+  }
+  if (Date.now() - lastMatchesAt > 2500) augmentMatches = []
+  return {
+    scoreboard: f.item_value ? scoreboard(data) : null,
+    ults,
+    augments: f.augment_tiers ? augmentMatches : [],
+    champion: ownChampion
+  }
+}
+
+function tick(): void {
+  // 게임 데이터가 3초 넘게 안 오면(오버레이가 꺼짐 등) 게임이 없는 것으로 본다
+  const data = Date.now() - rawAt < 3000 ? raw : null
+  const f = currentFeatures()
+  const wanted = f.item_value || f.ally_ultimate || f.augment_tiers
+  const rect = data && wanted ? win32.gameRect() : null
+  if (!rect || !data) {
+    if (win && shown) {
+      win.hide()
+      shown = false
+    }
+    return
+  }
+  // 새 경기면 지난 경기 값을 지운다
+  const gameTime = Number(data.gameData?.gameTime) || 0
+  if (lastGameTime !== null && gameTime < lastGameTime - 5) {
+    epoch++
+    timers = [0, 1, 2, 3].map(() => new VisibleTimer())
+    augmentMatches = []
+  }
+  lastGameTime = gameTime
+  if (f.item_value) void loadItemTotals()
+  const mode = augmentMode(data)
+  if (f.augment_tiers && mode) void prepareCatalog(data, mode)
+
+  if (!win || win.isDestroyed()) win = createWindow()
+  const area = screen.screenToDipRect(null, rect)
+  const key = JSON.stringify(area)
+  if (key !== lastBounds) {
+    win.setBounds(area)
+    lastBounds = key
+  }
+  send('features:frame', frame(data))
+  if (!shown) {
+    win.showInactive()
+    win.setAlwaysOnTop(true, 'screen-saver')
+    shown = true
+  }
+}
+
+/** Tab 키: 롤 창이 맨 앞일 때만. 떼는 즉시 골드 비교를 지우도록 따로 자주 본다. */
+function watchTab(): void {
+  let down = win32.keyDown(VK_TAB)
+  if (down !== tabDown) {
+    if (down) {
+      const game = win32.findGame()
+      down = Boolean(game) && win32.foregroundWindow() === game
+    }
+    if (down !== tabDown) {
+      tabDown = down
+      send('features:tab', down)
+    }
+  }
+}
+
+export function registerFeatures(): void {
+  if (process.platform !== 'win32') return
+  onGameData((data) => {
+    raw = data
+    rawAt = Date.now()
+    if (!data) {
+      lastGameTime = null
+      catalogKey = ''
+      catalog = []
+    }
+  })
+  setInterval(tick, 250)
+  setInterval(watchTab, 8)
+  setInterval(() => void readScreen(), 1000)
+}

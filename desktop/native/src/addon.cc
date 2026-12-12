@@ -17,6 +17,9 @@
 #include <string>
 #include <vector>
 
+// ocr.cc
+napi_value OcrRegions(napi_env env, napi_callback_info info);
+
 namespace {
 
 std::vector<DWORD> PidsByName(const wchar_t* exe) {
@@ -197,6 +200,7 @@ napi_value Init(napi_env env, napi_value exports) {
       {"isGameForeground", nullptr, IsGameForeground, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"sendKey", nullptr, SendKey, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"sendString", nullptr, SendString, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"ocrRegions", nullptr, OcrRegions, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
   return exports;
