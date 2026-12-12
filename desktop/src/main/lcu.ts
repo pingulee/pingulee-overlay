@@ -452,6 +452,7 @@ export interface MatchRow {
   created: number
   duration: number
   queue: string
+  queueId: number
   result: 'win' | 'loss' | 'remake'
   championIcon: string | null
   level: number | null
@@ -484,6 +485,7 @@ export async function parseMatch(game: Record<string, any>, puuid: string, queue
     created: Math.floor(Number(game.gameCreation || 0) / 1000),
     duration,
     queue: queues[Number(game.queueId)] || game.gameMode || '',
+    queueId: Number(game.queueId ?? -1),
     result: remake ? 'remake' : stats.win ? 'win' : 'loss',
     championIcon: await championIcon(me.championId),
     level: stats.champLevel ?? null,

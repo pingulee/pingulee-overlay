@@ -11,6 +11,11 @@ const EMPTY_PUUID = '00000000-0000-0000-0000-000000000000'
 const IN_GAME = ['GameStart', 'InProgress', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'Reconnect']
 const CACHE_MS = 3 * 60 * 1000
 const HISTORY_COUNT = 20
+// 지금 모드만 고르므로 넉넉히 읽는다(LCU 는 한 번에 최대 100판)
+const FETCH_COUNT = 100
+
+/** 지금 하고 있는(로비·픽창·게임) 큐. 전적은 이 큐만 보여 준다. -1 이면 모름(전부 보여 줌). */
+let currentQueueId = -1
 
 export type Stage = 'unavailable' | 'lobby' | 'champ-select' | 'in-game'
 
@@ -61,6 +66,7 @@ export async function teams(): Promise<OngoingTeams> {
   const phase: string = session?.phase || 'None'
   const queues = await lcu.loadQueues()
   const queueId = Number(session?.gameData?.queue?.id ?? -1)
+  if (phase !== 'None' && queueId >= 0) currentQueueId = queueId
   const queue = queues[queueId] || null
   const queueType: string = session?.gameData?.queue?.type || ''
   const mapName: string | null = session?.map?.name || null
@@ -104,7 +110,9 @@ export async function teams(): Promise<OngoingTeams> {
   // 로비
   const lobby = await lcu.get<Record<string, any>>('/lol-lobby/v2/lobby')
   if (lobby?.members?.length) {
-    const lobbyQueue = queues[Number(lobby.gameConfig?.queueId ?? -1)] || null
+    const lobbyQueueId = Number(lobby.gameConfig?.queueId ?? -1)
+    if (lobbyQueueId >= 0) currentQueueId = lobbyQueueId
+    const lobbyQueue = queues[lobbyQueueId] || null
     const members = lobby.members
       .filter((m: any) => valid(m.puuid))
       .map((m: any) => ({ puuid: m.puuid, championId: null, position: pos(m.firstPositionPreference) }))
@@ -116,13 +124,13 @@ export async function teams(): Promise<OngoingTeams> {
 const cache = new Map<string, { at: number; data: PlayerInfo }>()
 const inflight = new Map<string, Promise<PlayerInfo | null>>()
 
-async function loadPlayer(puuid: string): Promise<PlayerInfo | null> {
+async function loadPlayer(puuid: string, queueId: number): Promise<PlayerInfo | null> {
   const summoner = await lcu.get<Record<string, any>>('/lol-summoner/v2/summoners/puuid/' + puuid)
   if (!summoner) return null
   const [stats, history, queues] = await Promise.all([
     lcu.get<unknown>('/lol-ranked/v1/ranked-stats/' + puuid),
     lcu.get<Record<string, any>>(
-      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${HISTORY_COUNT - 1}`
+      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${FETCH_COUNT - 1}`
     ),
     lcu.loadQueues()
   ])
@@ -134,6 +142,9 @@ async function loadPlayer(puuid: string): Promise<PlayerInfo | null> {
     if (row) matches.push(row)
   }
   matches.sort((a, b) => b.created - a.created)
+  // 지금 게임 중인 모드의 전적만 남긴다(승률·KDA 도 이 판들로 계산)
+  const sameMode = queueId >= 0 ? matches.filter((m) => m.queueId === queueId) : matches
+  matches.splice(0, matches.length, ...sameMode.slice(0, HISTORY_COUNT))
   const counted = matches.filter((m) => m.result !== 'remake')
   const wins = counted.filter((m) => m.result === 'win').length
   const losses = counted.length - wins
@@ -159,17 +170,18 @@ async function loadPlayer(puuid: string): Promise<PlayerInfo | null> {
 
 /** 플레이어 정보. 3분 동안은 캐시를 쓰고, 같은 사람을 동시에 여러 번 부르면 한 번만 읽는다. */
 export async function player(puuid: string, force = false): Promise<PlayerInfo | null> {
-  const hit = cache.get(puuid)
+  const key = `${puuid}|${currentQueueId}`
+  const hit = cache.get(key)
   if (!force && hit && Date.now() - hit.at < CACHE_MS) return hit.data
-  if (inflight.has(puuid)) return inflight.get(puuid)!
-  const job = loadPlayer(puuid)
+  if (inflight.has(key)) return inflight.get(key)!
+  const job = loadPlayer(puuid, currentQueueId)
     .then((data) => {
-      if (data) cache.set(puuid, { at: Date.now(), data })
+      if (data) cache.set(key, { at: Date.now(), data })
       return data
     })
     .catch(() => null)
-    .finally(() => inflight.delete(puuid))
-  inflight.set(puuid, job)
+    .finally(() => inflight.delete(key))
+  inflight.set(key, job)
   return job
 }
 

@@ -52,11 +52,13 @@ function teamLabel(key: string): string {
       <p class="muted">{{ t('ongoing.waiting') }}</p>
     </div>
 
+    <div v-else class="teams">
     <div v-for="[key, members] in teamList" :key="key" class="team">
       <div class="team-label" :class="key">{{ teamLabel(key) }}</div>
       <div class="cards">
         <PlayerCard v-for="m in members" :key="m.puuid" :member="m" :self="m.puuid === data?.myPuuid" />
       </div>
+    </div>
     </div>
   </div>
 </template>
@@ -108,12 +110,19 @@ function teamLabel(key: string): string {
   color: var(--muted);
   font-size: 13px;
 }
+/* 상대 팀 자리도 있으니 팀 하나가 늘 세로 절반만 쓴다 */
+.teams {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .team {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
-  min-height: 260px;
-  margin-bottom: 14px;
+  flex: 0 0 calc(50% - 7px);
+  min-height: 0;
 }
 .team-label {
   font-size: 12px;
