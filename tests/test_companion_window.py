@@ -153,7 +153,7 @@ w.grab().save(str(root/'build/light-history-preview.png'))
 w.show_page('ongoing');[app.processEvents() for _ in range(4)];w.grab().save(str(root/'build/light-ongoing-preview.png'))
 w._chrome.change_theme('dark');[app.processEvents() for _ in range(4)]
 # 머리글 버튼 말풍선: 기본 툴팁 대신 검은 둥근 말풍선
-b=w._chrome.github_button;w._chrome.hover_tips.target=b;w._chrome.hover_tips.tip.show_below(b,b.property('hoverTip'))
+b=w._chrome.notes_button;w._chrome.hover_tips.target=b;w._chrome.hover_tips.tip.show_below(b,b.property('hoverTip'))
 app.processEvents();assert w._chrome.hover_tips.tip.isVisible() and b.toolTip()==''
 assert not hasattr(w._chrome,'language_button') and not hasattr(w._chrome,'theme_button')
 w._chrome.hover_tips.tip.grab().save(str(root/'build/hover-tip.png'));w._chrome.hover_tips.tip.hide()

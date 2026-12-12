@@ -424,7 +424,6 @@ class WindowChrome(QObject):
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
         self.account_chip.installEventFilter(self.hover_tips)
         top.addSpacing(4)
-        self.github_button=self.header_button('lucide_github',self.open_github);top.addWidget(self.github_button)
         self.notes_button=self.header_button('lucide_file-text',self.open_patch_notes);top.addWidget(self.notes_button)
         top.addSpacing(8)
         self.controls_holder=QWidget();self.controls_holder.setFixedSize(46*3,40);top.addWidget(self.controls_holder)
@@ -488,11 +487,6 @@ class WindowChrome(QObject):
         from PySide6.QtCore import QUrl
         QDesktopServices.openUrl(QUrl(GITHUB_URL.rstrip('/')+'/releases'))
 
-    def open_github(self):
-        from PySide6.QtGui import QDesktopServices
-        from PySide6.QtCore import QUrl
-        QDesktopServices.openUrl(QUrl(GITHUB_URL))
-
     def change_theme(self,code):
         import app_settings,theme
         if code==app_settings.get('theme'):return
@@ -502,7 +496,7 @@ class WindowChrome(QObject):
 
     def refresh_icons(self):
         """아이콘은 그릴 때 색이 정해지므로 테마가 바뀌면 다시 만든다."""
-        for button,name in ((self.github_button,'lucide_github'),(self.notes_button,'lucide_file-text')):
+        for button,name in ((self.notes_button,'lucide_file-text'),):
             pixmap=tinted_icon(name,HEADER_ICON_SIZE,HEADER_ICON_COLOR)
             if pixmap is not None:button.setIcon(QIcon(pixmap))
         self.refresh_account()
@@ -571,7 +565,7 @@ class WindowChrome(QObject):
         if name:self.history.setText(name);self.history.setToolTip(tr('Match History'))
         # 기본 툴팁 대신 검은 둥근 말풍선(HoverTip)을 쓴다.
         self.refresh_account()
-        for button,text in ((self.github_button,'GitHub'),(self.notes_button,tr('Patch notes'))):
+        for button,text in ((self.notes_button,tr('Patch notes')),):
             button.setToolTip('');button.setProperty('hoverTip',text);button.setAccessibleName(text)
         self.account.setText(getattr(self,'account_html',''))
 
