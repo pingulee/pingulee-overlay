@@ -152,6 +152,10 @@ b=w._chrome.github_button;w._chrome.hover_tips.target=b;w._chrome.hover_tips.tip
 app.processEvents();assert w._chrome.hover_tips.tip.isVisible() and b.toolTip()==''
 assert not hasattr(w._chrome,'language_button') and not hasattr(w._chrome,'theme_button')
 w._chrome.hover_tips.tip.grab().save(str(root/'build/hover-tip.png'));w._chrome.hover_tips.tip.hide()
+# 전적 탭: 닉네임#태그 왼쪽에 프로필 아이콘
+w._chrome.set_profile(dict(name='핑구리',tag='손풀기',icon=str(root/'assets/pingulee.png'),level=200,xp=.5))
+assert w._chrome.history.text()=='핑구리#손풀기' and not w._chrome.history.icon().isNull()
+[app.processEvents() for _ in range(3)];w._chrome.header.grab().save(str(root/'build/header-profile-tab.png'))
 # 설정은 계정(Discord 로그인) 화면부터 연다.
 w.open_settings();[app.processEvents() for _ in range(4)]
 assert w.settings_panel.page=='account',w.settings_panel.page

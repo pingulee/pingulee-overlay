@@ -270,6 +270,7 @@ class GlowTab(QPushButton):
         # 줄 바로 위에만 납작한 타원으로 짧게 번지는 빛. 가장자리는 완전히 투명해 사각형이 보이지 않는다.
         # 줄은 글자 가운데에 짧게
         text_width=self.fontMetrics().horizontalAdvance(self.text()) if self.text() else width
+        if not self.icon().isNull():text_width+=self.iconSize().width()+4  # 아이콘까지 포함한 가운데
         line=max(16.0,min(width-8,text_width*0.5))  # 글자 폭의 절반만
         left=(width-line)/2
         reach=min(12.0,height*0.4);half=line/2
@@ -366,7 +367,7 @@ class WindowChrome(QObject):
         chip=QHBoxLayout(self.account_chip);chip.setContentsMargins(4,0,10,0);chip.setSpacing(8)
         self.account_avatar=QLabel();self.account_avatar.setFixedSize(24,24);self.account_avatar.setAttribute(Qt.WA_TransparentForMouseEvents,True)
         self.account_label=QLabel();self.account_label.setObjectName('accountChipName');self.account_label.setAttribute(Qt.WA_TransparentForMouseEvents,True)
-        chip.addWidget(self.account_avatar);chip.addWidget(self.account_label);top.addWidget(self.account_chip)
+        chip.addWidget(self.account_avatar,0,Qt.AlignVCenter);chip.addWidget(self.account_label,0,Qt.AlignVCenter);top.addWidget(self.account_chip)
         if not hasattr(self,'hover_tips'):self.hover_tips=HoverTipFilter(self)
         self.account_chip.installEventFilter(self.hover_tips)
         top.addSpacing(4)
@@ -457,7 +458,7 @@ class WindowChrome(QObject):
         self.connection=connection
         if (connection or {}).get('state')=='connected':
             self.set_profile((connection or {}).get('me'));return
-        self.account_name=None
+        self.account_name=None;self.history.setIcon(QIcon());self.history_icon_path=None
         self.account_html='<span style="color:rgba(255,255,255,0.6)">'+tr('Not Connected')+'</span>'
         self.profile.setToolTip(tr('Not Connected'));self.icon_path=None;self.avatar_key=None
         icon=fluent_icon('plug_disconnected_20_filled',60)
@@ -479,6 +480,13 @@ class WindowChrome(QObject):
         if icon and key!=getattr(self,'avatar_key',None):
             pixmap=level_avatar(icon,xp)
             if not pixmap.isNull():self.avatar.setPixmap(pixmap);self.icon_path=icon;self.avatar_key=key
+        # 전적 탭 글자 왼쪽에 내 롤 프로필 아이콘 (둥글게)
+        if icon and icon!=getattr(self,'history_icon_path',None):
+            from companion_window import portrait_pixmap
+            round_icon=portrait_pixmap(icon,40)
+            if not round_icon.isNull():
+                round_icon.setDevicePixelRatio(2);self.history.setIcon(QIcon(round_icon));self.history.setIconSize(QSize(20,20))
+                self.history_icon_path=icon
         self.apply_labels()
 
     # ---------- 메뉴 ----------
