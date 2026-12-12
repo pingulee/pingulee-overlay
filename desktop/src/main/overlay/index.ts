@@ -1,0 +1,406 @@
+/**
+ * 게임 오버레이: 적 소환사 주문·궁극기 쿨타임 카드를 롤 게임 미니맵 왼쪽에 띄운다.
+ * Python 판 main.py(OverlayApp), data_source.py, minimal_ui.py, minimap_dock.py, game_focus.py,
+ * mouse_passthrough.py, capture_exclusion.py 가 하던 일을 메인 프로세스에서 한다.
+ */
+import { BrowserWindow, ipcMain, screen } from 'electron'
+import { join } from 'path'
+import { fetchAllGameData, parse, SpellLoadouts, type LcaSnapshot } from './livedata'
+import { TimerEngine, rAvailable, ultIcon } from './timer'
+import * as win32 from './win32'
+import { loadFeatures, saveFeatures, loadPrefs, savePrefs, type Features, type OverlayPrefs } from './settings'
+import {
+  readyCells,
+  contains,
+  portraitRect,
+  windowSize,
+  type OverlayFrame,
+  type OverlayPlayer,
+  type SpellKind
+} from '../../shared/overlay'
+
+const POLL_MS = 400
+const TICK_MS = 50
+// 시험용: 롤 게임 창이 없어도 오버레이를 띄운다.
+const ALWAYS_SHOW = process.env['PINGLEE_OVERLAY_ALWAYS'] === '1'
+
+let win: BrowserWindow | null = null
+let pollTimer: NodeJS.Timeout | null = null
+let tickTimer: NodeJS.Timeout | null = null
+let running = false
+
+let features: Features = loadFeatures()
+let prefs: OverlayPrefs = loadPrefs()
+let editing = false
+
+let engine = new TimerEngine()
+const loadouts = new SpellLoadouts()
+let lastGameTime: number | null = null
+let lastMyTeam = ''
+let snapshot: LcaSnapshot | null = null
+const manualCosmic = new Map<string, boolean>()
+
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [] }
+let ignoring: boolean | null = null
+let lastBounds = ''
+let lastForeground: number | bigint = 0
+let shown = false
+
+// ---------------- 게임 정보 ----------------
+
+function observe(snap: LcaSnapshot): void {
+  // 게임 시간이 5초 넘게 뒤로 가면 새 경기로 보고 타이머·수동 룬 설정을 모두 지운다.
+  if (lastGameTime !== null && snap.gameTime < lastGameTime - 5) {
+    engine = new TimerEngine()
+    manualCosmic.clear()
+  }
+  lastGameTime = snap.gameTime
+  if (lastMyTeam && lastMyTeam !== snap.myTeam) engine = new TimerEngine()
+  lastMyTeam = snap.myTeam
+
+  const active = new Set(snap.players.map((p) => p.slot + '|' + p.championId))
+  for (const key of [...manualCosmic.keys()]) if (!active.has(key)) manualCosmic.delete(key)
+
+  for (const p of snap.players) {
+    if (!p.team || !p.championId) continue
+    let state = engine.players.get(p.slot)
+    if (!state || state.championId !== p.championId) state = engine.register(p.slot, p.championId)
+    state.setLevel(p.level)
+    state.items = p.items.filter(Boolean)
+    // 처음 잡힌 스펠을 경기 내내 쓴다.
+    if (p.spellD && !state.spellD) state.spellD = p.spellD
+    if (p.spellF && !state.spellF) state.spellF = p.spellF
+  }
+  // 우주적 통찰: 손으로 고른 값 > 룬으로 확인한 값
+  for (const [slot, state] of engine.players) {
+    const key = slot + '|' + state.championId
+    const value = manualCosmic.has(key) ? manualCosmic.get(key) : snap.cosmicKnown.get(key)
+    if (value !== undefined) state.setCosmic(value)
+  }
+}
+
+function buildFrame(scale: number): OverlayFrame {
+  const now = Date.now()
+  const rows: OverlayPlayer[] = []
+  const snap = snapshot
+  if (snap && snap.spellTrackingEnabled && features.spell_overlay) {
+    const enemies = snap.players
+      .filter((p) => p.team && p.team !== snap.myTeam && p.championId)
+      .sort((a, b) => (a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0))
+      .slice(0, 5)
+    for (const p of enemies) {
+      const state = engine.players.get(p.slot)
+      if (!state) continue
+      const t = now / 1000
+      rows.push({
+        slot: p.slot,
+        championId: state.championId,
+        level: state.level,
+        spellD: state.spellD,
+        spellF: state.spellF,
+        remaining: { D: state.spellRemaining('D', t), F: state.spellRemaining('F', t), R: state.ultRemaining(t) },
+        showUlt: features.enemy_ultimate && rAvailable(state.championId, state.level),
+        ultIcon: ultIcon(state.championId),
+        cosmic: state.cosmic
+      })
+    }
+  }
+  if (!rows.length && editing) rows.push(...sampleRows())
+  return { at: now, scale, rows }
+}
+
+/** 게임이 없을 때 위치 편집용으로 보여 줄 견본 카드. */
+function sampleRows(): OverlayPlayer[] {
+  const sample: [string, string, string][] = [
+    ['Ahri', 'SummonerFlash', 'SummonerDot'],
+    ['LeeSin', 'SummonerFlash', 'SummonerSmite'],
+    ['Darius', 'SummonerFlash', 'SummonerTeleport'],
+    ['Jinx', 'SummonerFlash', 'SummonerHeal'],
+    ['Thresh', 'SummonerFlash', 'SummonerExhaust']
+  ]
+  return sample.map(([championId, spellD, spellF], i) => ({
+    slot: 'SAMPLE_' + (i + 1),
+    championId,
+    level: 11,
+    spellD,
+    spellF,
+    remaining: { D: i === 0 ? 254 : 0, F: i === 1 ? 45 : 0, R: i === 2 ? 72 : 0 },
+    showUlt: true,
+    ultIcon: ultIcon(championId),
+    cosmic: i === 3
+  }))
+}
+
+async function poll(): Promise<void> {
+  if (!running) return
+  try {
+    const data = await fetchAllGameData()
+    if (!running) return
+    if (data) {
+      const snap = parse(data)
+      loadouts.apply(snap.gameTime, snap.players)
+      observe(snap)
+      snapshot = snap
+    } else {
+      snapshot = null
+    }
+  } catch (error) {
+    console.error('[overlay] 게임 정보를 처리하지 못했습니다', error)
+    snapshot = null
+  }
+  if (running) pollTimer = setTimeout(poll, POLL_MS)
+}
+
+// ---------------- 창 위치·표시 ----------------
+
+interface Area {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** 롤 게임 클라이언트 영역(DIP). 게임이 없으면 null. */
+function gameArea(): Area | null {
+  const rect = win32.gameRect()
+  if (!rect) return null
+  return screen.screenToDipRect(null, rect)
+}
+
+function referenceArea(game: Area | null): Area {
+  if (game) return game
+  return screen.getPrimaryDisplay().bounds
+}
+
+function place(area: Area, scale: number, count: number): Electron.Rectangle {
+  const size = windowSize(count)
+  const width = Math.round(size.width * scale)
+  const height = Math.round(size.height * scale)
+  let x: number
+  let y: number
+  if (prefs.position) {
+    x = area.x + prefs.position.x * area.width
+    y = area.y + prefs.position.y * area.height
+  } else {
+    // minimap_dock.py: 기본 미니맵(화면 높이의 28.5%) 바로 왼쪽, 아래에서 44.
+    const side = area.height * 0.285
+    x = area.x + area.width - side - width - 10
+    y = area.y + area.height - height - 44
+  }
+  // 게임 화면 밖으로 나가지 않게
+  x = Math.min(Math.max(x, area.x), area.x + area.width - width)
+  y = Math.min(Math.max(y, area.y), area.y + area.height - height)
+  return { x: Math.round(x), y: Math.round(y), width, height }
+}
+
+function tick(): void {
+  if (!win || win.isDestroyed()) return
+  const game = gameArea()
+  const area = referenceArea(game)
+  // display_profile.ui_scale: 게임 높이 1080 을 1배로, 0.5~3배
+  const scale = Math.max(0.5, Math.min(3, area.height / 1080)) * prefs.size
+  frame = buildFrame(scale)
+  const visible = (Boolean(game) || ALWAYS_SHOW || editing) && frame.rows.length > 0
+
+  if (!visible) {
+    if (shown) {
+      win.hide()
+      shown = false
+    }
+    return
+  }
+  const bounds = place(area, scale, frame.rows.length)
+  const key = JSON.stringify(bounds)
+  if (key !== lastBounds) {
+    win.setBounds(bounds)
+    lastBounds = key
+  }
+  win.webContents.send('overlay:frame', frame)
+  if (!shown) {
+    win.showInactive()
+    win.setAlwaysOnTop(true, 'screen-saver')
+    shown = true
+  }
+
+  // 게임이 앞으로 올 때마다 맨 위로 다시 올린다 (전체 화면 전환 뒤 가려지는 문제 대비).
+  const foreground = win32.foregroundWindow()
+  const gameHwnd = win32.findGame()
+  if (gameHwnd && foreground === gameHwnd && lastForeground !== gameHwnd) win.moveTop()
+  lastForeground = foreground
+
+  updatePassthrough(bounds, scale)
+}
+
+/** 평소에는 클릭을 게임으로 넘기고, 멈춘 칸 위·Alt 누름·위치 편집 중에만 클릭을 받는다. */
+function updatePassthrough(bounds: Electron.Rectangle, scale: number): void {
+  if (!win) return
+  let interactive = editing || win32.keyDown(win32.VK_MENU)
+  if (!interactive) {
+    const cursor = screen.getCursorScreenPoint()
+    const x = (cursor.x - bounds.x) / scale
+    const y = (cursor.y - bounds.y) / scale
+    interactive = readyCells(frame).some((cell) => contains(cell.rect, x, y))
+  }
+  const ignore = !interactive
+  if (ignore !== ignoring) {
+    win.setIgnoreMouseEvents(ignore, { forward: true })
+    ignoring = ignore
+  }
+}
+
+function applyCaptureProtection(): void {
+  // Windows 10 2004 이상은 WDA_EXCLUDEFROMCAPTURE 로 녹화·방송에서 아예 빠진다.
+  if (win && !win.isDestroyed()) win.setContentProtection(prefs.capture_protection)
+}
+
+function createOverlayWindow(): BrowserWindow {
+  const overlay = new BrowserWindow({
+    width: 1,
+    height: 1,
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false,
+    alwaysOnTop: true,
+    title: 'pinglee overlay',
+    webPreferences: {
+      preload: join(__dirname, '../preload/overlay.js'),
+      sandbox: false,
+      backgroundThrottling: false
+    }
+  })
+  overlay.setAlwaysOnTop(true, 'screen-saver')
+  overlay.setIgnoreMouseEvents(true, { forward: true })
+  ignoring = true
+  overlay.setContentProtection(prefs.capture_protection)
+  if (process.env['ELECTRON_RENDERER_URL']) overlay.loadURL(process.env['ELECTRON_RENDERER_URL'] + '/overlay.html')
+  else overlay.loadFile(join(__dirname, '../renderer/overlay.html'))
+  overlay.on('closed', () => {
+    if (win === overlay) win = null
+  })
+  return overlay
+}
+
+export function startOverlay(): void {
+  if (running) return
+  running = true
+  win = createOverlayWindow()
+  shown = false
+  lastBounds = ''
+  poll()
+  tickTimer = setInterval(tick, TICK_MS)
+}
+
+export function stopOverlay(): void {
+  running = false
+  if (pollTimer) clearTimeout(pollTimer)
+  if (tickTimer) clearInterval(tickTimer)
+  pollTimer = tickTimer = null
+  editing = false
+  const overlay = win
+  win = null
+  if (overlay && !overlay.isDestroyed()) overlay.destroy()
+}
+
+// ---------------- 클릭 ----------------
+
+function markUsed(slot: string, kind: SpellKind): boolean {
+  if (!snapshot?.spellTrackingEnabled) return false
+  const player = engine.players.get(slot)
+  if (!player) return false
+  const now = Date.now() / 1000
+  if (kind === 'R') {
+    if (!rAvailable(player.championId, player.level) || player.ultRemaining(now) > 0) return false
+    engine.markUlt(slot, now)
+  } else {
+    if (player.spellRemaining(kind, now) > 0) return false
+    engine.markSpell(slot, kind, now)
+  }
+  return true
+}
+
+function toggleCosmic(slot: string): void {
+  const player = engine.players.get(slot)
+  if (!player) return
+  const enabled = !player.cosmic
+  manualCosmic.set(slot + '|' + player.championId, enabled)
+  player.setCosmic(enabled)
+}
+
+ipcMain.on('overlay:click', (_e, slot: string, kind: SpellKind | 'portrait', alt: boolean) => {
+  if (editing) return
+  if (kind === 'portrait') {
+    // Alt 를 누른 채 초상화를 누르면 우주적 통찰 켜기/끄기
+    if (alt || win32.keyDown(win32.VK_MENU)) toggleCosmic(slot)
+  } else if (kind === 'D' || kind === 'F' || kind === 'R') {
+    markUsed(slot, kind)
+  }
+  tick()
+})
+
+// ---------------- 위치 편집 ----------------
+
+let dragStart: { x: number; y: number; bounds: Electron.Rectangle } | null = null
+
+ipcMain.on('overlay:drag', (_e, phase: 'start' | 'move' | 'end') => {
+  if (!editing || !win) return
+  const cursor = screen.getCursorScreenPoint()
+  if (phase === 'start') {
+    dragStart = { x: cursor.x, y: cursor.y, bounds: win.getBounds() }
+    return
+  }
+  if (!dragStart) return
+  const area = referenceArea(gameArea())
+  const x = dragStart.bounds.x + cursor.x - dragStart.x
+  const y = dragStart.bounds.y + cursor.y - dragStart.y
+  prefs.position = { x: (x - area.x) / area.width, y: (y - area.y) / area.height }
+  if (phase === 'end') {
+    dragStart = null
+    prefs = savePrefs({ position: prefs.position })
+  }
+  tick()
+})
+
+ipcMain.on('overlay:resize', (_e, delta: number) => {
+  if (!editing) return
+  const size = Math.round(Math.max(0.5, Math.min(2, prefs.size + delta)) * 100) / 100
+  prefs = savePrefs({ size })
+  tick()
+})
+
+function setEditing(value: boolean): void {
+  editing = value
+  win?.webContents.send('overlay:editing', editing)
+  tick()
+}
+
+// ---------------- 설정 화면 ----------------
+
+ipcMain.handle('overlay:settings', () => ({ features, prefs, editing }))
+ipcMain.handle('overlay:set-features', (_e, changes: Partial<Features>) => {
+  features = saveFeatures(changes)
+  tick()
+  return features
+})
+ipcMain.handle('overlay:set-prefs', (_e, changes: Partial<OverlayPrefs>) => {
+  const allowed: Partial<OverlayPrefs> = {}
+  if (typeof changes.capture_protection === 'boolean') allowed.capture_protection = changes.capture_protection
+  if (changes.position === null) allowed.position = null
+  if (changes.size === 1) allowed.size = 1
+  prefs = savePrefs(allowed)
+  applyCaptureProtection()
+  tick()
+  return prefs
+})
+ipcMain.handle('overlay:set-editing', (_e, value: boolean) => {
+  setEditing(Boolean(value))
+  return editing
+})

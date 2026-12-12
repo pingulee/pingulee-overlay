@@ -70,6 +70,28 @@ export interface MatchHistory {
   more: boolean
 }
 
+// 게임 오버레이 설정. 기능 키는 Python 판 features.json 과 같다.
+export interface OverlayFeatures {
+  spell_overlay: boolean
+  enemy_ultimate: boolean
+  ally_ultimate: boolean
+  item_value: boolean
+  trinket: boolean
+  augment_tiers: boolean
+}
+
+export interface OverlayPrefs {
+  capture_protection: boolean
+  position: { x: number; y: number } | null
+  size: number
+}
+
+export interface OverlaySettings {
+  features: OverlayFeatures
+  prefs: OverlayPrefs
+  editing: boolean
+}
+
 const api = {
   minimize: () => ipcRenderer.send('window:minimize'),
   toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
@@ -94,7 +116,14 @@ const api = {
   lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
     ipcRenderer.invoke('lcu:matches', begin, count),
   lcuSetDisconnected: (value: boolean) => ipcRenderer.send('lcu:set-disconnected', value),
-  setAutomation: (value: { autoAccept: boolean; acceptDelay: number }) => ipcRenderer.send('automation:set', value)
+  setAutomation: (value: { autoAccept: boolean; acceptDelay: number }) => ipcRenderer.send('automation:set', value),
+  // 게임 오버레이 설정 (설정 화면 '오버레이' 탭)
+  overlaySettings: (): Promise<OverlaySettings> => ipcRenderer.invoke('overlay:settings'),
+  setOverlayFeatures: (changes: Partial<OverlayFeatures>): Promise<OverlayFeatures> =>
+    ipcRenderer.invoke('overlay:set-features', changes),
+  setOverlayPrefs: (changes: Partial<OverlayPrefs>): Promise<OverlayPrefs> =>
+    ipcRenderer.invoke('overlay:set-prefs', changes),
+  setOverlayEditing: (value: boolean): Promise<boolean> => ipcRenderer.invoke('overlay:set-editing', value)
 }
 
 contextBridge.exposeInMainWorld('pinglee', api)

@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'fs'
 import { loadProfile, login, signOut, avatarDataUrl, checkAccess, openInvite, type DiscordProfile } from './discord'
 import * as lcu from './lcu'
 import * as automation from './automation'
+import { startOverlay, stopOverlay } from './overlay'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -58,9 +59,13 @@ function createWindow(): void {
 
   mainWindow.on('closed', () => {
     mainWindow = null
+    // 앱 창이 완전히 닫히면(트레이로 숨기기가 아닐 때·로그아웃) 게임 오버레이도 닫는다.
+    stopOverlay()
   })
 
   loadRenderer(mainWindow)
+  // 로그인·서버 가입이 확인된 뒤에만 게임 오버레이를 켠다.
+  startOverlay()
 }
 
 function loadRenderer(win: BrowserWindow, hash = ''): void {

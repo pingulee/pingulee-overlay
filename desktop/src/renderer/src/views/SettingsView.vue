@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import ClientList from '../components/ClientList.vue'
+import OverlaySettings from '../components/OverlaySettings.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance } from '../lcu'
 import { autoAccept, acceptDelay } from '../automation'
@@ -165,7 +166,7 @@ watch(autostart, (v) => {
       </template>
 
       <template v-else>
-        <p class="muted">{{ t('settings.overlay') }}</p>
+        <OverlaySettings />
       </template>
     </div>
   </div>

@@ -15,7 +15,10 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.ts') }
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          overlay: resolve(__dirname, 'src/preload/overlay.ts')
+        }
       }
     }
   },
@@ -27,7 +30,11 @@ export default defineConfig({
     plugins: [vue()],
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          // 게임 오버레이 창
+          overlay: resolve(__dirname, 'src/renderer/overlay.html')
+        }
       }
     }
   }
