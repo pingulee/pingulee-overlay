@@ -1,0 +1,35 @@
+/**
+ * 핑구리 C++ 애드온(native/src/addon.cc)을 불러온다.
+ * 개발 실행: native/build/Release/pinglee_native.node
+ * 설치본: resources/native/pinglee_native.node (package.json build.extraResources)
+ */
+import { app } from 'electron'
+import { createRequire } from 'module'
+import { join } from 'path'
+import { existsSync } from 'fs'
+
+export interface NativeApi {
+  terminateForegroundGame(): boolean
+  fixLeagueClientWindow(zoom: number, width: number, height: number): 'ok' | 'no-window' | 'error'
+}
+
+let cached: NativeApi | null | undefined
+
+export function native(): NativeApi | null {
+  if (cached !== undefined) return cached
+  cached = null
+  if (process.platform !== 'win32') return cached
+  const candidates = app.isPackaged
+    ? [join(process.resourcesPath, 'native', 'pinglee_native.node')]
+    : [join(app.getAppPath(), 'native', 'build', 'Release', 'pinglee_native.node')]
+  for (const file of candidates) {
+    if (!existsSync(file)) continue
+    try {
+      cached = createRequire(__filename)(file) as NativeApi
+      break
+    } catch (e) {
+      console.error('[native] 불러오기 실패', file, e)
+    }
+  }
+  return cached
+}

@@ -13,7 +13,8 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "dist": "electron-vite build && electron-builder --win"
+    "build:native": "node-gyp rebuild --directory native --target=33.4.11 --dist-url=https://electronjs.org/headers --arch=x64",
+    "dist": "npm run build:native && electron-vite build && electron-builder --win"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -42,7 +43,12 @@
       "out/**/*",
       "package.json"
     ],
-    "extraResources": [],
+    "extraResources": [
+      {
+        "from": "native/build/Release/pinglee_native.node",
+        "to": "native/pinglee_native.node"
+      }
+    ],
     "win": {
       "target": [
         {
