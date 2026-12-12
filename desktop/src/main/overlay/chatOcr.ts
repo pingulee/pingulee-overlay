@@ -79,6 +79,13 @@ function clockFromLine(text: string): string | null {
   return m ? m[1] + ':' + m[2] : null
 }
 
+/** 줄이 시각으로 시작하는지. 쌍점이 빠져 '0234 ...'처럼 읽힌 것도 센다(영역 학습에서 맨 아랫줄을 놓치지 않게). */
+function startsWithClock(text: string): boolean {
+  if (clockFromLine(text)) return true
+  const m = /^\[?(\d{2,3})([0-5]\d)(?=\D)/.exec(compact(text))
+  return Boolean(m)
+}
+
 function selectClock(lineText: string, isolated: string, gameTime: number): string | null {
   const candidates = [clockFromLine(lineText), normalizeClock(isolated)]
   for (const stamp of candidates) {
@@ -93,6 +100,64 @@ function selectClock(lineText: string, isolated: string, gameTime: number): stri
 function hangulParts(ch: string): number[] | null {
   const n = ch.charCodeAt(0) - 0xac00
   return n >= 0 && n < 11172 ? [Math.floor(n / 588), Math.floor((n % 588) / 28), n % 28] : null
+}
+
+/** 글자를 자모로 푼다(초·중·종성 자리를 구분). 한글이 아닌 글자는 그대로 한 칸. */
+function jamo(text: string): string[] {
+  const out: string[] = []
+  for (const ch of text) {
+    const p = hangulParts(ch)
+    if (!p) out.push(ch)
+    else {
+      out.push('c' + p[0], 'v' + p[1])
+      if (p[2]) out.push('t' + p[2])
+    }
+  }
+  return out
+}
+
+/** 자모 단위 편집 거리. 흐리게 찍혀 '판테온'이 '판E회온'처럼 글자 수까지 달라져도 가까운 이름을 찾는다. */
+function jamoDistance(a: string, b: string): number {
+  const x = jamo(a)
+  const y = jamo(b)
+  let row = y.map((_, j) => j + 1)
+  for (let i = 0; i < x.length; i++) {
+    let diagonal = i
+    let left = i + 1
+    row = row.map((up, j) => {
+      const value = Math.min(up + 1, left + 1, diagonal + (x[i] === y[j] ? 0 : 1))
+      diagonal = up
+      left = value
+      return value
+    })
+  }
+  return y.length ? row[y.length - 1] : x.length
+}
+
+// 스펠 이름 앞 두 글자. 앞글자가 정확히 안 맞을 때 적이 든 두 스펠 중 어느 쪽에 가까운지 자모로 가린다.
+const SPELL_HEAD: Record<string, string> = {
+  SummonerFlash: '점멸',
+  SummonerDot: '점화',
+  SummonerExhaust: '탈진',
+  SummonerTeleport: '순간',
+  SummonerHeal: '회복',
+  SummonerHaste: '유체',
+  SummonerBoost: '정화',
+  SummonerBarrier: '방어',
+  SummonerSmite: '강타'
+}
+
+/** 알림 꼬리의 앞 두 글자가 스펠 이름과 자모 몇 개나 다른지(글자가 없거나 한글이 아니면 3). */
+function headDistance(tip: string, spellId: string | null): number {
+  const head = spellId ? SPELL_HEAD[spellId] : undefined
+  if (!head) return Infinity
+  let changes = 0
+  for (let i = 0; i < head.length; i++) {
+    const a = hangulParts(head[i])
+    const b = tip[i] ? hangulParts(tip[i]) : null
+    changes += a && b ? a.filter((v, k) => v !== b[k]).length : 3
+  }
+  return changes
 }
 
 /** Windows 한국어 OCR 이 '애'를 0H/OH 로 읽는 것과 자모 하나 틀린 것을 지금 적 이름으로만 바로잡는다. */
@@ -116,7 +181,7 @@ function resolveEnemyName(observed: string, enemies: Enemy[]): string | null {
 }
 
 /** 경기 시작 전·오래된·중복 알림을 거르고 (슬롯, D/F/R, 몇 초 전)을 돌려준다. */
-class NotificationGate {
+export class NotificationGate {
   started: number | null = null
   lastTime = 0
   roster = ''
@@ -164,6 +229,12 @@ class NotificationGate {
       const pfx = (a: string, b: string): boolean => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
       if (/^[Rr]/.test(tip) || (ultName && pfx(tip, ultName)) || ['궁', '궁극기', '大招', '终极技能', '終極技能'].some((w) => pfx(tip, w)))
         hits.add('R')
+      // 앞글자가 정확히 안 맞으면(흐려서 '점멸'이 '점열'로 읽히는 등) 이 적이 든 두 스펠 중 뚜렷이 가까운 쪽으로 본다.
+      if (!hits.size && dId !== fId) {
+        const d = headDistance(tip, dId)
+        const f = headDistance(tip, fId)
+        if (Math.min(d, f) <= 2 && Math.abs(d - f) >= 2) hits.add(d < f ? 'D' : 'F')
+      }
       if (hits.size !== 1) continue // 못 맞추거나 두 스펠이 앞글자가 같으면(점멸·점화) 넘긴다
       const which: Kind = [...hits][0]
       if (which === 'R' && !rAvailable(enemy.championId, enemy.level)) return null
@@ -204,7 +275,7 @@ function textForeground(img: Img): Img {
     const r = img.data[i + 2]
     const hi = Math.max(r, g, b)
     const lo = Math.min(r, g, b)
-    const red = r >= 170 && r - Math.max(g, b) >= 80 && Math.abs(g - b) < 36
+    const red = r >= 150 && r - Math.max(g, b) >= 75 && Math.abs(g - b) < 36
     const cyan = b >= 130 && g >= 100 && r < 140 && g - r >= 35
     const gold = r >= 170 && g >= 100 && b < 90
     const gray = lo >= 110 && hi - lo < 35
@@ -215,7 +286,24 @@ function textForeground(img: Img): Img {
   return { width: img.width, height: img.height, data: out }
 }
 
-/** 적 이름 글자는 빨강(#ff3333). 투명한 채팅 뒤 파란 배경은 아군 증거가 아니다. */
+/**
+ * 색을 버리고 밝기(세 색 중 가장 큰 값)만 남긴다. 빨간 적 이름·파란 아군 이름은 어두운 배경과 밝기 차이가 작아
+ * 컬러 그대로 읽으면 자주 틀리거나 빠지는데, 이렇게 하면 흰 글자만큼 밝아져 가장 잘 읽힌다.
+ */
+function brightness(img: Img): Img {
+  const out = Buffer.alloc(img.data.length)
+  for (let i = 0; i < img.data.length; i += 4) {
+    out[i] = out[i + 1] = out[i + 2] = Math.max(img.data[i], img.data[i + 1], img.data[i + 2])
+    out[i + 3] = 255
+  }
+  return { width: img.width, height: img.height, data: out }
+}
+
+/**
+ * 적 이름 글자는 빨강(#ff3333). 투명한 채팅 뒤 파란 배경은 아군 증거가 아니다.
+ * 글자가 작거나 흐리면 획이 배경과 섞여 어두워지므로 밝기가 아니라 빨강이 다른 색보다 뚜렷이 큰지(1.6배)로 본다.
+ * 금색 안내문은 초록이 높아(g-b 큼) 걸러지고, 아군 이름(파랑)·흰 글자·어두운 배경은 해당하지 않는다.
+ */
 function redWord(img: Img, x: number, y: number, w: number, h: number): boolean {
   const x0 = Math.max(0, Math.floor(x))
   const y0 = Math.max(0, Math.floor(y))
@@ -225,7 +313,8 @@ function redWord(img: Img, x: number, y: number, w: number, h: number): boolean 
   for (let yy = y0; yy < y1; yy++)
     for (let xx = x0; xx < x1; xx++) {
       const [r, g, b] = rgb(img, xx, yy)
-      if (r >= 180 && r - Math.max(g, b) >= 90 && Math.abs(g - b) <= 28) red++
+      const other = Math.max(g, b)
+      if (r >= 100 && r - other >= 40 && r >= other * 1.6 && Math.abs(g - b) <= 40) red++
     }
   return red >= Math.max(5, (x1 - x0) * (y1 - y0) * 0.015)
 }
@@ -288,46 +377,83 @@ function mergedLines(lines: { words: Word[] }[]): { text: string; words: Word[] 
     })
 }
 
-/** '님이' 앞의 빨간 적 이름을 찾는다(보낸 사람 이름과 붙어 읽혀도). */
+/** 글자 구간 [start, finish) 이 그림에서 빨간색(적 이름)인지 */
+function redSpan(words: Word[], start: number, finish: number, img: Img): boolean {
+  let offset = 0
+  for (const word of words) {
+    const length = compact(word.text).length
+    const begin = Math.max(start, offset)
+    const end = Math.min(finish, offset + length)
+    if (begin < end && length) {
+      const x = word.x + (word.w * (begin - offset)) / length
+      if (redWord(img, x, word.y, (word.w * (end - begin)) / length, word.h)) return true
+    }
+    offset += length
+  }
+  return false
+}
+
+/**
+ * '님이' 앞의 빨간 적 이름을 찾는다(보낸 사람 이름과 붙어 읽혀도).
+ * 지금 적 다섯 명 중에서만 고르므로 글자가 조금 틀리게 읽혀도 자모 거리로 가장 가까운 이름을 받는다.
+ * 관대한 대조는 이름 토큰 전체에만 쓴다: '판다른'의 뒤쪽 '다른'만 떼어 '가렌'으로 보는 식의 오인식을 막는다.
+ * 다른 적 이름과 비슷하게 가까우면 받지 않는다.
+ */
 function koreanTarget(words: Word[], enemies: Enemy[], img: Img): [string, Set<string>] {
-  const text = words.map((w) => compact(w.text)).join('')
+  const parts = words.map((w) => compact(w.text))
+  const text = parts.join('')
+  const starts: number[] = [] // 단어마다 시작하는 글자 위치
+  let offset = 0
+  for (const part of parts) {
+    starts.push(offset)
+    offset += part.length
+  }
+  const names = [...new Set(enemies.map((e) => compact(e.name)).filter(Boolean))]
   for (const marker of text.matchAll(/님이|님티/g)) {
     const at = marker.index!
-    const matches = new Set<string>()
-    for (const enemy of enemies) {
-      const expected = compact(enemy.name)
-      if (!expected) continue
+    if (!at) continue
+    // 이름 토큰 후보: '님이' 바로 앞 단어부터 세 단어까지(미스 포츈처럼 띄어 쓰는 이름).
+    // 보낸 사람과 붙어 읽혔으면('이블린):판테온') 쌍점·괄호 뒤부터가 이름이다.
+    const cut = Math.max(...[':', '：', ')', '）', ']'].map((c) => text.lastIndexOf(c, at - 1)))
+    let last = starts.length - 1
+    while (last > 0 && starts[last] >= at) last--
+    const tokens: number[] = []
+    for (let k = 0; k < 3 && last - k >= 0; k++) {
+      if (cut >= starts[last - k]) {
+        if (cut + 1 < at) tokens.push(cut + 1)
+        break
+      }
+      tokens.push(starts[last - k])
+    }
+    const found: { name: string; distance: number; start: number }[] = []
+    for (const expected of names) {
+      let best: { distance: number; start: number } | null = null
+      const consider = (distance: number, start: number): void => {
+        if (!best || distance < best.distance) best = { distance, start }
+      }
+      // 글자 수가 같고 자모 하나까지만 다른 것은 앞에 다른 글자가 붙어 있어도 받는다(예전부터 하던 대조)
       for (let extra = 0; extra < 3; extra++) {
         const start = at - expected.length - extra
-        if (start < 0) continue
-        if (resolveEnemyName(text.slice(start, at), enemies) !== expected) continue
-        let offset = 0
-        for (const word of words) {
-          const length = compact(word.text).length
-          const begin = Math.max(start, offset)
-          const finish = Math.min(at, offset + length)
-          if (begin < finish && length) {
-            const x = word.x + (word.w * (begin - offset)) / length
-            if (redWord(img, x, word.y, (word.w * (finish - begin)) / length, word.h)) {
-              matches.add(expected)
-              break
-            }
-          }
-          offset += length
-        }
+        if (start >= 0 && resolveEnemyName(text.slice(start, at), enemies) === expected) consider(0, start)
       }
+      for (const start of tokens) consider(jamoDistance(text.slice(start, at).replace(/[0Oo]H/g, '애'), expected), start)
+      // 이름 자모의 40%까지(짧은 이름은 하나까지) 틀려도 받는다
+      const chosen = best as { distance: number; start: number } | null
+      if (chosen && chosen.distance <= Math.max(1, Math.floor(jamo(expected).length * 0.4))) found.push({ name: expected, ...chosen })
     }
-    if (matches.size === 1) {
-      const name = [...matches][0]
-      return [name + text.slice(at), matches]
-    }
+    found.sort((a, b) => a.distance - b.distance)
+    const first = found[0]
+    if (!first) continue
+    if (found[1] && found[1].distance < first.distance + 2) continue // 두 이름이 비슷하게 가까우면 넘긴다
+    if (!redSpan(words, first.start, at, img)) continue
+    return [first.name + text.slice(at), new Set([first.name])]
   }
   return ['', new Set()]
 }
 
 // ---------------- 채팅창 영역 ----------------
 
-interface Region {
+export interface Region {
   x: number // 게임 화면 안의 비율
   y: number
   w: number
@@ -370,6 +496,16 @@ function currentRegion(w: number, h: number): Region {
 }
 
 /**
+ * 읽을 때는 영역을 아래로 두 줄쯤 넓힌다. 알림은 6초 안의 것만 받는데 그동안 그 줄은 채팅창 맨 아래에 있다.
+ * 학습할 때 맨 아랫줄의 시각이 안 읽혔으면 영역이 한 줄 위에서 끝나 가장 새 줄이 반쯤 잘리고(그러면 전혀 안 읽힌다),
+ * 수동 학습한 영역은 자동으로 넓혀지지도 않는다. 넓힌 곳에 다른 글자가 있어도 시각·빨간 적 이름·'님이'가 맞아야 받는다.
+ */
+export function readingRegion(r: Region): Region {
+  const pad = Math.max(0.012, Math.min(0.035, (r.h / 8) * 2)) // 영역은 8줄 높이쯤이다
+  return { x: r.x, y: r.y, w: r.w, h: Math.min(1 - r.y, r.h + pad) }
+}
+
+/**
  * 넓은 범위(화면 왼쪽 55%, 위 30%~아래 96%)를 읽어 시각 표시로 시작하는 채팅 줄을 찾고,
  * 그 줄들을 감싸는 영역(채팅창은 아래부터 쌓이므로 아래쪽 기준으로 8줄 높이)을 돌려준다.
  */
@@ -385,7 +521,7 @@ async function scanChat(rect: win32.GameRect): Promise<{ region: Region; lines: 
   const results = await api.ocrImage(shot.data, shot.width, shot.height, langs())
   const stamped: Word[][] = []
   for (const r of results)
-    for (const line of mergedLines(r.lines)) if (clockFromLine(line.text)) stamped.push(line.words)
+    for (const line of mergedLines(r.lines)) if (startsWithClock(line.text)) stamped.push(line.words)
   if (!stamped.length) return null
   const left = Math.min(...stamped.map((ws) => ws[0].x))
   const right = Math.max(...stamped.flatMap((ws) => ws.map((w) => w.x + w.w)))
@@ -481,6 +617,7 @@ function finishLearning(state: LearnState): void {
 // ---------------- 알림 읽기 ----------------
 
 const gate = new NotificationGate()
+let turn = false // 컬러 읽기와 글자색 읽기를 번갈아 한다
 let busy = false
 let lastScan = 0
 let retryAt = 0
@@ -496,7 +633,6 @@ async function readOnce(): Promise<void> {
   gate.beginFrame(context.gameTime, context.enemies)
   const rect = win32.gameRect()
   if (!rect || !api.isGameForeground()) return
-  const now = context.gameTime
   const key = screenKey(rect.width, rect.height)
 
   // 학습하지 않은 화면: 15초마다 채팅 줄을 찾아 영역을 넓혀 맞춘다(학습 버튼으로 정한 영역은 그대로 둔다)
@@ -510,7 +646,7 @@ async function readOnce(): Promise<void> {
     }
   }
 
-  const r = currentRegion(rect.width, rect.height)
+  const r = readingRegion(currentRegion(rect.width, rect.height))
   const x = rect.x + Math.round(r.x * rect.width)
   const y = rect.y + Math.round(r.y * rect.height)
   const w = Math.round(r.w * rect.width)
@@ -519,11 +655,35 @@ async function readOnce(): Promise<void> {
   // 화면 찍기는 작업 스레드에서 한다(메인 스레드가 멈추면 오버레이 마우스 훅 때문에 마우스가 끊긴다)
   const big = await api.captureAsync(x, y, w, h, 2)
   if (!big) return
-  // 두 가지로 읽는다: 원래 색(작으면 3배로 키워서), 글자색만 남긴 것(2배)
+  // 원래 색은 작으면 3배로 키워서 읽는다
   const color = w < 900 ? await api.captureAsync(x, y, w, h, 3) : big
+  turn = !turn
+  for (const command of await readCaptured(api, big, color, context, gate, turn ? 'color' : 'foreground'))
+    markFromChat(command[0], command[1], command[2] + (Date.now() / 1000 - captured))
+}
+
+/**
+ * 찍은 채팅창 그림에서 알림을 읽어 (슬롯, D/F/R, 몇 초 전) 목록을 돌려준다.
+ * 화면 찍기와 떼어 둔 것은 저장해 둔 화면으로 그대로 시험하려는 것이다(tests/chat-ocr.test.cjs).
+ */
+export async function readCaptured(
+  api: Pick<NonNullable<ReturnType<typeof native>>, 'ocrImage'>,
+  big: Img,
+  color: Img | null,
+  context: NonNullable<ReturnType<typeof chatContext>>,
+  gate: NotificationGate,
+  second: 'color' | 'foreground' | 'both' = 'both'
+): Promise<[string, Kind, number][]> {
+  const now = context.gameTime
+  const commands: [string, Kind, number][] = []
+  // 세 가지로 읽는다: 밝기만 남긴 것(가장 잘 읽힌다), 원래 색, 글자색만 남긴 것(밝은 배경 위 글자용).
+  // 밝기는 매번, 나머지 둘은 게임 중에는 번갈아 읽는다(알림은 6초 동안 받으므로 각각 세 번쯤 기회가 있다).
+  // 같은 알림은 gate 가 한 번만 받으므로 어느 쪽에서 읽히든 된다. 빨간색 확인은 늘 원래 색 그림으로 한다.
   const variants: { reading: Img; source: Img }[] = []
-  if (color) variants.push({ reading: color, source: color })
-  variants.push({ reading: textForeground(big), source: big })
+  const sharp = color ?? big
+  variants.push({ reading: brightness(sharp), source: sharp })
+  if (second !== 'foreground') variants.push({ reading: sharp, source: sharp })
+  if (second !== 'color') variants.push({ reading: textForeground(big), source: big })
 
   for (const { reading, source } of variants) {
     const results = await api.ocrImage(reading.data, reading.width, reading.height, ['ko'])
@@ -544,10 +704,11 @@ async function readOnce(): Promise<void> {
         const stamp = selectClock(line.text, isolated, now)
         if (!stamp) continue
         const command = gate.accept(stamp + ' ' + corrected, red, now, context.enemies)
-        if (command) markFromChat(command[0], command[1], command[2] + (Date.now() / 1000 - captured))
+        if (command) commands.push(command)
       }
     }
   }
+  return commands
 }
 
 async function loop(): Promise<void> {
