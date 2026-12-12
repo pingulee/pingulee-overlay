@@ -17,8 +17,7 @@ CARDS = (
 
 
 CARD_STYLE = '''
-  QFrame#overlayCard {background:#1b1e24;border:1px solid #262930;border-radius:16px;}
-  QFrame#overlayCard[enabledOverlay="true"] {border-color:#16321f;}
+  QFrame#overlayCard {background:transparent;border:0;}
   QWidget#cardBody {background:transparent;}
   QLabel {background:transparent;}
   QLabel#cardTitle {font-size:19px;font-weight:700;color:#e4e5e9;}
@@ -81,6 +80,8 @@ class OverlayCard(QFrame):
     def __init__(self,owner,key,title,description,image):
         super().__init__()
         self.owner=owner;self.key=key;self.setObjectName('overlayCard')
+        from round_paint import round_widget
+        round_widget(self,'#1b1e24','#262930',16,active_property='enabledOverlay',active_border='#16321f')
         self.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Preferred)
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
         self.preview=Preview(key,image);layout.addWidget(self.preview)
@@ -122,8 +123,7 @@ class OverlaySettingsDialog(QDialog):
           QLabel#settingsHeading {font-size:18px;font-weight:700;color:#aeb1bc;}
           QLabel#settingsNote {font-size:10px;color:#777e8b;}
           QPushButton#selectedSection {background:#353942;border:0;border-radius:8px;color:#e9e9ee;text-align:left;padding:12px;font-size:15px;}
-          QFrame#overlayCard {background:#16191f;border:1px solid #20232b;border-radius:16px;}
-          QFrame#overlayCard[enabledOverlay="true"] {border-color:#16321f;}
+          QFrame#overlayCard {background:transparent;border:0;}
           QWidget#cardBody {background:transparent;}
           QLabel#cardTitle {font-size:19px;font-weight:700;color:#e4e5e9;}
           QLabel#cardDescription {font-size:12px;color:#9398a5;}

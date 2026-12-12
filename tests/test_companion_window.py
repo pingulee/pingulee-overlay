@@ -94,6 +94,14 @@ with tempfile.TemporaryDirectory() as directory:
  dialog=w.settings_panel
  assert not dialog.isHidden() and dialog.page=='overlay'
  assert set(dialog.cards)==set(feature_settings.DEFAULTS)-{'enemy_ultimate','trinket'}
+ from settings_panel import CardGrid
+ grid=CardGrid([])
+ assert (grid.columns_for(600),grid.columns_for(900),grid.columns_for(1400))==(1,2,3)
+ from PySide6.QtWidgets import QWidget as _W
+ wide=CardGrid([_W() for _ in range(4)]);wide.resize(1400,900);wide.show();app.processEvents()
+ assert wide.columns==3,wide.columns
+ wide.resize(800,900);app.processEvents();assert wide.columns==2,wide.columns
+ wide.close()
  for key,card in dialog.cards.items():
   assert card.button.isChecked()
   card.button.click()

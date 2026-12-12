@@ -11,8 +11,8 @@ from i18n import tr
 import app_settings
 
 STYLE = '''
-  QFrame#settingsPanel {background:#16181d;border:1px solid #2a2d35;border-radius:12px;}
-  QFrame#settingsNav {background:#121419;border:0;border-right:1px solid #24272e;border-top-left-radius:12px;border-bottom-left-radius:12px;}
+  QFrame#settingsPanel {background:transparent;border:0;}
+  QFrame#settingsNav {background:transparent;border:0;border-right:1px solid #24272e;}
   QWidget#settingsPage, QWidget#settingsHost, QWidget#settingsViewport {background:transparent;}
   QLabel {background:transparent;}
   QLabel#navBrand {color:#ffffff;}
@@ -21,7 +21,7 @@ STYLE = '''
   QPushButton#accountCard:checked {background:#262a33;}
   QLabel#accountCardName {color:#ffffff;font-size:15px;font-weight:700;background:transparent;}
   QLabel#accountCardSub {color:rgba(255,255,255,0.55);font-size:12px;background:transparent;}
-  QFrame#accountBanner {background:#2a2d35;border:0;border-top-left-radius:12px;border-top-right-radius:12px;min-height:46px;max-height:46px;}
+  QFrame#accountBanner {background:transparent;border:0;min-height:46px;max-height:46px;}
   QLabel#accountName {color:#ffffff;font-size:20px;font-weight:700;}
   QLabel#accountHandle {color:rgba(255,255,255,0.55);font-size:13px;}
   QPushButton#discordButton {background:#5865f2;color:#ffffff;border:0;border-radius:8px;font-size:14px;font-weight:700;padding:0 18px;min-height:40px;}
@@ -37,7 +37,7 @@ STYLE = '''
   QPushButton#panelClose {background:transparent;border:0;border-radius:6px;}
   QPushButton#panelClose:hover {background:#2a2d35;}
   QFrame#panelDivider {background:#24272e;border:0;max-height:1px;min-height:1px;}
-  QFrame#settingsCard {background:#1b1e24;border:1px solid #262930;border-radius:12px;}
+  QFrame#settingsCard {background:transparent;border:0;}
   QFrame#rowDivider {background:#262930;border:0;max-height:1px;min-height:1px;}
   QLabel#rowTitle {color:#ececf0;font-size:14px;font-weight:500;}
   QLabel#rowDescription {color:#8d919c;font-size:12px;}
@@ -68,8 +68,10 @@ class DropdownPopup(QFrame):
         self.setAttribute(Qt.WA_DeleteOnClose, True)
         box = QFrame(self)
         box.setObjectName('dropdownBox')
+        from round_paint import round_widget
+        round_widget(box, '#1b1d22', '#2c2f37', 10)
         box.setStyleSheet('''
-          QFrame#dropdownBox {background:#1b1d22;border:1px solid #2c2f37;border-radius:10px;}
+          QFrame#dropdownBox {background:transparent;border:0;}
           QPushButton {background:transparent;border:0;border-radius:7px;color:#e6e6ea;font-size:13px;text-align:left;padding:0 12px;min-height:34px;}
           QPushButton:hover {background:#24272e;}
           QPushButton[selected="true"] {background:#33363e;color:#ffffff;}
@@ -224,6 +226,41 @@ def setting_row(title, description, control):
     return row
 
 
+class CardGrid(QWidget):
+    """Blitz처럼 너비에 따라 한 줄에 1~3장씩 카드를 놓는다."""
+    CARD_MIN = 330   # 카드 한 장의 최소 너비
+    SPACING = 18
+    MARGINS = (24, 20, 24, 24)
+
+    def __init__(self, cards):
+        super().__init__()
+        self.cards = cards
+        self.columns = 0
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(*self.MARGINS)
+        self.grid.setSpacing(self.SPACING)
+        self.arrange(2)
+
+    def columns_for(self, width):
+        usable = width - self.MARGINS[0] - self.MARGINS[2]
+        return max(1, min(3, (usable + self.SPACING) // (self.CARD_MIN + self.SPACING)))
+
+    def arrange(self, columns):
+        if columns == self.columns:
+            return
+        self.columns = columns
+        for card in self.cards:
+            self.grid.removeWidget(card)
+        for index, card in enumerate(self.cards):
+            self.grid.addWidget(card, index // columns, index % columns)
+        for column in range(3):
+            self.grid.setColumnStretch(column, 1 if column < columns else 0)
+
+    def resizeEvent(self, event):
+        self.arrange(self.columns_for(event.size().width()))
+        super().resizeEvent(event)
+
+
 class SettingsPanel(QWidget):
     """창 내용 위를 어둡게 덮고 가운데에 고정 패널을 띄운다."""
     PAGES = ('account', 'app', 'overlay')
@@ -239,6 +276,8 @@ class SettingsPanel(QWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.panel = QFrame(self)
         self.panel.setObjectName('settingsPanel')
+        from round_paint import round_widget
+        round_widget(self.panel, '#16181d', '#2a2d35', 12, strip=(240, '#121419'))
         self.panel.setStyleSheet(STYLE)
         holder = QVBoxLayout(self.panel)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -252,7 +291,7 @@ class SettingsPanel(QWidget):
         # Blitz처럼 위쪽 메뉴까지 창 전체를 어둡게 덮어 뒤를 누를 수 없게 하고, 패널은 가운데에 띄운다.
         area = self.host.rect().adjusted(2, 2, -2, -2)
         self.setGeometry(area)
-        width = min(1200, max(600, area.width() - 128))
+        width = min(1640, max(600, area.width() - 128))  # 큰 창에서는 카드가 한 줄에 3장까지
         height = min(900, max(420, area.height() - 80))
         self.panel.setGeometry((area.width() - width) // 2, (area.height() - height) // 2, width, height)
 
@@ -394,6 +433,8 @@ class SettingsPanel(QWidget):
         outer.setSpacing(16)
         card = QFrame()
         card.setObjectName('settingsCard')
+        from round_paint import round_widget
+        round_widget(card, '#1b1e24', '#262930', 12)
         rows = QVBoxLayout(card)
         rows.setContentsMargins(0, 4, 0, 4)
         rows.setSpacing(0)
@@ -535,11 +576,15 @@ class SettingsPanel(QWidget):
         outer.setSpacing(16)
         card = QFrame()
         card.setObjectName('settingsCard')
+        from round_paint import round_widget
+        round_widget(card, '#1b1e24', '#262930', 12)
         rows = QVBoxLayout(card)
         rows.setContentsMargins(0, 0, 0, 20)
         rows.setSpacing(0)
         banner = QFrame()
         banner.setObjectName('accountBanner')
+        from round_paint import round_widget
+        round_widget(banner, '#2a2d35', None, 11, top_only=True)
         rows.addWidget(banner)
         rows.addSpacing(16)
         head = QHBoxLayout()
@@ -630,16 +675,12 @@ class SettingsPanel(QWidget):
 
     def overlay_page(self):
         from overlay_settings_ui import CARDS, OverlayCard
-        host = QWidget()
-        grid = QGridLayout(host)
-        grid.setContentsMargins(24, 20, 24, 24)
-        grid.setSpacing(18)
-        for index, (key, title, description, image) in enumerate(CARDS):
+        cards = []
+        for key, title, description, image in CARDS:
             card = OverlayCard(self, key, title, description, image)
             self.cards[key] = card
-            grid.addWidget(card, index // 2, index % 2)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+            cards.append(card)
+        host = CardGrid(cards)
         from overlay_settings_ui import CARD_STYLE
         host.setStyleSheet(CARD_STYLE)
         return self.scroll_page(host)

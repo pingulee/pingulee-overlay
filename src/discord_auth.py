@@ -45,15 +45,34 @@ def profile_path() -> pathlib.Path:
     return pathlib.Path(os.environ.get('LOCALAPPDATA', '.')) / 'pinglee' / 'discord.json'
 
 
+def _signature(profile: dict) -> str:
+    """프로필 내용으로 만든 서명. 이 앱만 아는 키로 만들어, 직접 쓴 가짜 discord.json으로 로그인을 건너뛰지 못하게 한다."""
+    import hashlib
+    import hmac
+    from app_secret import login_key
+    core = {k: profile.get(k) for k in ('id', 'username', 'name', 'avatar')}
+    message = json.dumps(core, ensure_ascii=False, sort_keys=True).encode('utf-8')
+    return hmac.new(login_key(), message, hashlib.sha256).hexdigest()
+
+
 def load_profile() -> dict | None:
     try:
         data = json.loads(profile_path().read_text(encoding='utf-8'))
-        return data if isinstance(data, dict) and data.get('id') else None
     except (OSError, ValueError):
         return None
+    if not isinstance(data, dict) or not data.get('id'):
+        return None
+    # 서명이 없거나 맞지 않으면(= 직접 만든 파일이면) 로그인 안 된 것으로 본다.
+    import hmac
+    signature = data.get('sig')
+    if not isinstance(signature, str) or not hmac.compare_digest(signature, _signature(data)):
+        return None
+    return data
 
 
 def save_profile(profile: dict) -> None:
+    profile = dict(profile)
+    profile['sig'] = _signature(profile)
     path = profile_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(profile, ensure_ascii=False), encoding='utf-8')

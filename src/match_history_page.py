@@ -203,16 +203,18 @@ class StartupPane(QWidget):
         column.addWidget(version)
         column.addSpacing(44)
         import client_install
-        path = client_install.riot_client_path()
-        if path:
-            column.addWidget(self.client_row('Riot Client', path), 0, Qt.AlignHCenter)
-        else:
+        clients = client_install.installed_clients()
+        for index, (kind, title, path) in enumerate(clients):
+            if index:
+                column.addSpacing(6)
+            column.addWidget(self.client_row(title, path, kind), 0, Qt.AlignHCenter)
+        if not clients:
             hint = QLabel(tr('Not connected to the client'))
             hint.setAlignment(Qt.AlignCenter)
             hint.setStyleSheet('color:rgba(255,255,255,0.55);font-size:13px;background:transparent;')
             column.addWidget(hint)
 
-    def client_row(self, title, path):
+    def client_row(self, title, path, kind='riot'):
         from PySide6.QtWidgets import QFileIconProvider
         from PySide6.QtCore import QFileInfo
         import client_install
@@ -235,13 +237,13 @@ class StartupPane(QWidget):
         name = QLabel(title)
         name.setStyleSheet('color:#ececf0;font-size:13px;font-weight:700;background:transparent;')
         where = QLabel()
-        where.setStyleSheet('color:rgba(255,255,255,0.5);font-size:12px;font-family:Consolas;background:transparent;')
+        where.setStyleSheet('color:rgba(255,255,255,0.5);font-size:12px;font-family:"Consolas","Microsoft YaHei";background:transparent;')
         where.setText(where.fontMetrics().elidedText(path, Qt.ElideRight, 190))
         for label in (name, where):
             label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
             text.addWidget(label)
         line.addLayout(text, 1)
-        row.clicked.connect(lambda: client_install.launch_league(path))
+        row.clicked.connect(lambda: client_install.launch_client(kind, path))
         return row
 
 

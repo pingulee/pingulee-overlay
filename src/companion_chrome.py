@@ -56,7 +56,7 @@ HEADER_ICON_SIZE=16
 
 
 class HoverIconButton(QPushButton):
-    """마우스를 올리면 아이콘이 살짝 떠오르며 커지는 버튼 (애니메이션 설정을 끄면 움직이지 않음)."""
+    """마우스를 올리면 아이콘이 왼쪽으로 살짝 기우는 버튼 (애니메이션 설정을 끄면 움직이지 않음)."""
     def __init__(self,*args):
         super().__init__(*args);self._lift=0.0;self._animation=None
 
@@ -85,13 +85,15 @@ class HoverIconButton(QPushButton):
         option=QStyleOptionButton();self.initStyleOption(option);option.icon=QIcon();option.text=''
         painter=QPainter(self);self.style().drawControl(QStyle.CE_PushButton,option,painter,self)
         if icon.isNull():painter.end();return
-        size=self.iconSize();scale=1+0.12*self._lift
-        width=size.width()*scale;height=size.height()*scale
-        x=(self.width()-width)/2;y=(self.height()-height)/2-1.5*self._lift
+        size=self.iconSize()
+        width=size.width();height=size.height()
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         pixmap=icon.pixmap(size,self.devicePixelRatioF())
         painter.setOpacity(.82+.18*self._lift)
-        painter.drawPixmap(QRectF(x,y,width,height),pixmap,QRectF(pixmap.rect()));painter.end()
+        # 가운데를 축으로 왼쪽(반시계)으로 최대 14도 기운다.
+        painter.translate(self.width()/2,self.height()/2)
+        painter.rotate(-14*self._lift)
+        painter.drawPixmap(QRectF(-width/2,-height/2,width,height),pixmap,QRectF(pixmap.rect()));painter.end()
 
 
 def window_glyph(name):
@@ -144,7 +146,7 @@ class TitleBar(QWidget):
         self.controls=QWidget(window);self.controls.setObjectName('windowControls')
         buttons=QHBoxLayout(self.controls);buttons.setContentsMargins(0,0,0,0);buttons.setSpacing(0)
         for name,label,callback in (('minimize',tr('Minimize'),window.showMinimized),('maximize',tr('Maximize'),self.maximize),('close',tr('Close'),window.close)):
-            button=HoverIconButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE));button.setFixedSize(46,36)
+            button=QPushButton();button.setObjectName('closeControl' if name=='close' else 'windowControl');button.setIcon(symbol(name));button.setIconSize(QSize(HEADER_ICON_SIZE,HEADER_ICON_SIZE));button.setFixedSize(46,36)
             button.setAccessibleName(label);button.setToolTip(label);button.clicked.connect(callback);buttons.addWidget(button)
         self.controls.adjustSize();self.place_controls()
 
@@ -224,7 +226,6 @@ class ExpandLine(QWidget):
         painter=QPainter(self);painter.fillRect(QRectF(self.width()/2-1,0,2,self.height()),color);painter.end()
 
 
-GITHUB_URL='https://github.com/pingulee/pingulee-overlay'
 
 
 class HoverTip(QWidget):
@@ -284,6 +285,11 @@ class ShellFrame(QFrame):
         radius=0 if maximized else self.RADIUS
         path=QPainterPath();path.addRoundedRect(rect,radius,radius)
         painter.fillPath(path,QColor('#141416'))
+        # 위쪽 머리글 바탕도 같은 둥근 경로 안에서 칠한다 (스타일시트로 칠하면 모서리가 깨짐).
+        header=getattr(self,'header',None)
+        if header is not None and header.isVisible():
+            band=QPainterPath();band.addRect(QRectF(0,0,self.width(),header.geometry().bottom()+1))
+            painter.fillPath(path.intersected(band),QColor('#101012'))
         # Blitz·Akari처럼 굵고 반투명한 테두리 (밝은 회색 16%)
         painter.setPen(QPen(QColor(255,255,255,40),2));painter.drawPath(path);painter.end()
 
@@ -354,7 +360,7 @@ class WindowChrome(QObject):
         central=window.takeCentralWidget()
         shell=ShellFrame();shell.setObjectName('appShell')
         wrapper=QVBoxLayout(shell);wrapper.setContentsMargins(2,2,2,2);wrapper.setSpacing(0)
-        self.header=self.build_header();wrapper.addWidget(self.header)
+        self.header=self.build_header();wrapper.addWidget(self.header);shell.header=self.header
         line=QFrame();line.setObjectName('headerLine');wrapper.addWidget(line)
         wrapper.addWidget(central)
         window.setCentralWidget(shell)
@@ -365,18 +371,18 @@ class WindowChrome(QObject):
         self.titlebar=TitleBar(window,self.controls_holder);content.layout().insertWidget(0,self.titlebar)
         window.setStyleSheet(window.styleSheet()+'''
           QFrame#appShell {background:transparent;border:0;}
-          QWidget#topHeader {background:#101012;border-top-left-radius:11px;border-top-right-radius:11px;}
+          QWidget#topHeader {background:transparent;}
           QWidget#topHeader QWidget {background:transparent;}
           QFrame#headerLine {background:#232327;max-height:1px;min-height:1px;border:0;}
           QLabel#windowCaption {font-size:14px;font-weight:700;color:#ffffff;}
-          QLabel#versionText {color:rgba(255,255,255,0.4);font-size:11px;}
+          QLabel#versionText {color:rgba(255,255,255,0.5);font-size:11px;font-weight:600;}
           QWidget#windowControls {background:transparent;}
           QPushButton#windowControl,QPushButton#closeControl {padding:0;background:transparent;border:0;border-radius:0;text-align:center;}
           QPushButton#windowControl:hover {background:#2e2f36;}
           QPushButton#closeControl:hover {background:#c42b1c;border-top-right-radius:12px;}
           QPushButton#accountChip {background:transparent;border:0;border-radius:6px;padding:0;text-align:left;}
           QPushButton#accountChip:hover {background:rgba(255,255,255,0.08);}
-          QLabel#accountChipName {background:transparent;color:#c4c6ce;font-size:13px;font-weight:400;}
+          QLabel#accountChipName {background:transparent;color:#c4c6ce;font-size:13px;font-weight:600;}
           QPushButton#headerIcon {padding:0;background:transparent;border:0;border-radius:6px;text-align:center;}
           QPushButton#headerIcon:hover {background:#26272d;}
           QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 14px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;text-align:center;min-height:40px;max-height:40px;}
@@ -483,9 +489,12 @@ class WindowChrome(QObject):
         self.account_chip.setProperty('hoverTip',tr('Account - Settings') if profile else tr('Sign in with Discord'))
 
     def open_patch_notes(self):
-        from PySide6.QtGui import QDesktopServices
-        from PySide6.QtCore import QUrl
-        QDesktopServices.openUrl(QUrl(GITHUB_URL.rstrip('/')+'/releases'))
+        """링크를 열지 않고 Blitz처럼 창 안에 패치노트를 띄운다."""
+        panel=getattr(self,'changelog_panel',None)
+        if panel is None:
+            from changelog_panel import ChangelogPanel
+            panel=self.changelog_panel=ChangelogPanel(self.window.centralWidget())
+        panel.open()
 
     def change_theme(self,code):
         import app_settings,theme
