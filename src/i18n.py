@@ -87,6 +87,7 @@ KO = {
     'Voice alerts': '음성 알림',
     # 전적 페이지
     'Match History': '전적',
+    'LP history builds up as you play ranked games with pinglee running.': 'pinglee를 켜 둔 채 랭크 게임을 하면 LP 기록이 쌓입니다.',
     'Patch notes': '패치 노트',
     'Level': '레벨',
     'Account - Settings': '계정 - 설정',
@@ -224,6 +225,7 @@ ZH = {
     'Show allies': '显示友方',
     'Voice alerts': '语音提醒',
     'Match History': '战绩',
+    'LP history builds up as you play ranked games with pinglee running.': '保持 pinglee 运行并进行排位赛，LP 记录会逐渐累积。',
     'Patch notes': '更新日志',
     'Level': '等级',
     'Account - Settings': '账户 - 设置',

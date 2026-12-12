@@ -258,10 +258,15 @@ class LpGraph(QWidget):
         self.setMinimumHeight(height)
 
     def paintEvent(self, event):
-        if not self.points:
-            return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        if len(self.points) < 2:
+            # 롤 클라이언트는 지난 LP 변화를 알려 주지 않는다. pinglee가 켜져 있는 동안 랭크 게임을 하면 점이 쌓인다.
+            painter.setPen(QColor(255, 255, 255, 110))
+            painter.drawText(self.rect().adjusted(16, 0, -16, 0), Qt.AlignCenter | Qt.TextWordWrap,
+                             tr('LP history builds up as you play ranked games with pinglee running.'))
+            painter.end()
+            return
         scores = [lp_score(p['tier'], p['division'], p['lp']) for p in self.points]
         low, high = min(scores), max(scores)
         if high - low < 100:

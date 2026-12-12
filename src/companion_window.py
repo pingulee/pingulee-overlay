@@ -644,6 +644,11 @@ class CompanionWindow(QMainWindow):
         # League Akari처럼 봇은 카드로 보여주지 않는다(전적이 없는 계정).
         players=[p for p in payload.get('players',[]) if not is_bot(p)]
         phase=payload.get('phase')
+        # 게임이 끝나면 전적을 다시 읽어 LP를 기록한다 (전적 창을 안 열어도 LP 기록이 쌓이게).
+        previous=getattr(self,'_last_phase',None);self._last_phase=phase
+        if previous in ('InProgress','WaitingForStats','PreEndOfGame') and phase not in ('InProgress','WaitingForStats','PreEndOfGame'):
+            from PySide6.QtCore import QTimer
+            QTimer.singleShot(15000,lambda:self.history_page.refresh(force=True))
         queue=payload.get('queue')
         if queue and queue!=getattr(self,'current_queue',None):
             self.current_queue=queue
