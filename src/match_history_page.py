@@ -228,12 +228,19 @@ class StartupPane(QWidget):
         line = QHBoxLayout(row)
         line.setContentsMargins(10, 6, 10, 6)
         line.setSpacing(14)
-        # Akari처럼 또렷한 실제 프로그램 아이콘: 2배 크기로 받아 24px로 줄여 쓴다.
+        # Akari처럼 또렷한 실제 프로그램 아이콘: 큰 크기로 받아 24px 정사각에 비율을 지켜 맞춘다.
+        from PySide6.QtCore import QSize
+        from PySide6.QtWidgets import QApplication
         icon = QLabel()
-        source = QFileIconProvider().icon(QFileInfo(path)).pixmap(48, 48)
-        source.setDevicePixelRatio(2)
+        screen = QApplication.primaryScreen()
+        dpr = screen.devicePixelRatio() if screen is not None else 2.0
+        px = max(1, round(24 * dpr))
+        source = QFileIconProvider().icon(QFileInfo(path)).pixmap(QSize(px, px))
+        if not source.isNull():
+            source = source.scaled(px, px, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            source.setDevicePixelRatio(dpr)
         icon.setPixmap(source)
-        icon.setFixedWidth(24)
+        icon.setFixedSize(24, 24)
         icon.setAlignment(Qt.AlignVCenter | Qt.AlignHCenter)
         icon.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         line.addWidget(icon)
