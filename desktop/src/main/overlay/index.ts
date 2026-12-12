@@ -474,22 +474,23 @@ function currentScale(area: Area, size = prefs.size): number {
   return Math.max(0.5, Math.min(3, area.height / 1080)) * size
 }
 
-// 위치 조정 중 아래 양쪽 모서리 손잡이를 끌어 크기 바꾸기. 위쪽은 그대로 두고, 반대쪽 옆선을 고정한다.
+// 위치 조정 중 사방 옆선·모서리를 끌어 크기 바꾸기. 반대쪽 옆선을 고정한다.
 let gripStart: {
   x: number
   y: number
   size: number
-  corner: 'left' | 'right'
+  dir: string
   bounds: Electron.Rectangle
 } | null = null
 
-ipcMain.on('overlay:grip', (_e, phase: 'start' | 'move' | 'end', corner: 'left' | 'right' = 'right') => {
+ipcMain.on('overlay:grip', (_e, phase: 'start' | 'move' | 'end', direction: string = 'se') => {
   if (!editing || !win) return
   const cursor = screen.getCursorScreenPoint()
   const area = referenceArea(gameArea())
   if (phase === 'start') {
     const b = win.getBounds()
-    gripStart = { x: cursor.x, y: cursor.y, size: prefs.size, corner: corner === 'left' ? 'left' : 'right', bounds: b }
+    const dir = /^(n|s|e|w|ne|nw|se|sw)$/.test(direction) ? direction : 'se'
+    gripStart = { x: cursor.x, y: cursor.y, size: prefs.size, dir, bounds: b }
     // 기본 위치(미니맵 옆)였다면 지금 자리를 위치로 잡아 둔다
     if (!prefs.position)
       prefs.position = { x: (b.x - area.x) / area.width, y: (b.y - area.y) / area.height }
@@ -497,16 +498,23 @@ ipcMain.on('overlay:grip', (_e, phase: 'start' | 'move' | 'end', corner: 'left' 
   }
   if (!gripStart) return
   const start = gripStart
-  const dx = start.corner === 'left' ? start.x - cursor.x : cursor.x - start.x
-  // 가로·세로 가운데 더 많이 끈 쪽을 따른다
-  const ratio = Math.max((start.bounds.width + dx) / start.bounds.width, (start.bounds.height + cursor.y - start.y) / start.bounds.height)
+  const { dir, bounds: b } = start
+  // 끄는 쪽으로 늘어난 비율. 가로·세로를 함께 끌면 더 많이 끈 쪽을 따른다(가로세로 비는 그대로)
+  const ratios: number[] = []
+  if (dir.includes('e')) ratios.push((b.width + cursor.x - start.x) / b.width)
+  if (dir.includes('w')) ratios.push((b.width + start.x - cursor.x) / b.width)
+  if (dir.includes('s')) ratios.push((b.height + cursor.y - start.y) / b.height)
+  if (dir.includes('n')) ratios.push((b.height + start.y - cursor.y) / b.height)
+  const ratio = Math.max(...ratios)
   prefs.size = Math.round(Math.max(0.5, Math.min(2, start.size * ratio)) * 100) / 100
   const scale = currentScale(area)
-  const width = Math.round(windowSize(frame?.rows.length || 1, true).width * scale)
-  // 왼쪽 모서리면 오른쪽 옆선을 고정, 위쪽(카드 윗선)은 그대로
-  const x = start.corner === 'left' ? start.bounds.x + start.bounds.width - width : start.bounds.x
-  const top = start.bounds.y
-  prefs.position = { x: (x - area.x) / area.width, y: (top - area.y) / area.height }
+  const size = windowSize(frame?.rows.length || 1, true)
+  const width = Math.round(size.width * scale)
+  const height = Math.round(size.height * scale)
+  // 반대쪽 옆선을 고정한다. 한 방향만 끌면 다른 축은 가운데를 고정한다.
+  const x = dir.includes('w') ? b.x + b.width - width : dir.includes('e') ? b.x : b.x + (b.width - width) / 2
+  const y = dir.includes('n') ? b.y + b.height - height : dir.includes('s') ? b.y : b.y + (b.height - height) / 2
+  prefs.position = { x: (x - area.x) / area.width, y: (y - area.y) / area.height }
   if (phase === 'end') {
     gripStart = null
     prefs = savePrefs({ size: prefs.size, position: prefs.position })

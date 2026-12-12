@@ -5,8 +5,10 @@ import {
   contains,
   formatRemaining,
   gearRect,
-  gripRect,
-  type Corner,
+  windowSize,
+  resizeDirection,
+  RESIZE_CURSOR,
+  type Direction,
   portraitRect,
   readyCells,
   spellRect,
@@ -187,32 +189,30 @@ function draw(): void {
   })
   if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
   if (editing && frame.rows.length) {
-    drawGrip(gripRect(frame.rows.length, 'left'), 'left')
-    drawGrip(gripRect(frame.rows.length, 'right'), 'right')
+    // 오른쪽 위는 체크 버튼 자리라 손잡이 표시는 나머지 세 모서리에만 그린다(오른쪽 위 옆선도 끌 수 있음)
+    const { width, height } = windowSize(frame.rows.length, true)
+    drawGrip(2, 2, 1, 1)
+    drawGrip(2, height - 2, 1, -1)
+    drawGrip(width - 2, height - 2, -1, -1)
   }
 }
 
-/** 손잡이가 있는 모서리 */
-function gripAt(x: number, y: number): Corner | null {
-  if (!editing || !frame.rows.length) return null
-  if (contains(gripRect(frame.rows.length, 'left'), x, y)) return 'left'
-  if (contains(gripRect(frame.rows.length, 'right'), x, y)) return 'right'
-  return null
+/** 위치 조정 중 크기 조절할 방향 (톱니·체크 위는 제외) */
+function gripAt(x: number, y: number): Direction | null {
+  if (!editing || !frame.rows.length || contains(gearRect(), x, y)) return null
+  return resizeDirection(frame.rows.length, x, y)
 }
 
-/** 위치 조정 중 아래 모서리 크기 조절 손잡이: 모서리 쪽 대각선 금색 줄 세 개 */
-function drawGrip(rect: Rect, corner: Corner): void {
+/** 위치 조정 중 모서리 손잡이: (x, y) 모서리에서 안쪽으로 대각선 금색 줄 세 개 */
+function drawGrip(x: number, y: number, sx: number, sy: number): void {
   ctx.save()
   ctx.strokeStyle = '#C8AA6E'
   ctx.lineWidth = 1.6
   ctx.lineCap = 'round'
-  const edge = corner === 'right' ? rect.x + rect.w - 2 : rect.x + 2
-  const sign = corner === 'right' ? -1 : 1
-  const bottom = rect.y + rect.h - 2
   for (const d of [4, 8, 12]) {
     ctx.beginPath()
-    ctx.moveTo(edge + sign * d, bottom)
-    ctx.lineTo(edge, bottom - d)
+    ctx.moveTo(x + sx * d, y)
+    ctx.lineTo(x, y + sy * d)
     ctx.stroke()
   }
   ctx.restore()
@@ -225,7 +225,7 @@ function localPoint(e: MouseEvent): { x: number; y: number } {
 
 let dragging = false
 let resizing = false
-let gripCorner: Corner = 'right'
+let gripDir: Direction = 'se'
 
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return
@@ -235,12 +235,12 @@ canvas.addEventListener('mousedown', (e) => {
     api.toggleEditing()
     return
   }
-  // 위치 조정 중 아래 양쪽 모서리 손잡이: 끌어서 크기 바꾸기
-  const corner = gripAt(p.x, p.y)
-  if (corner) {
+  // 위치 조정 중 사방 옆선·모서리: 끌어서 크기 바꾸기
+  const dir = gripAt(p.x, p.y)
+  if (dir) {
     resizing = true
-    gripCorner = corner
-    api.grip('start', corner)
+    gripDir = dir
+    api.grip('start', dir)
     return
   }
   if (editing) {
@@ -260,13 +260,13 @@ canvas.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mousemove', (e) => {
   if (dragging && e.buttons & 1) api.drag('move')
-  if (resizing && e.buttons & 1) api.grip('move', gripCorner)
+  if (resizing && e.buttons & 1) api.grip('move', gripDir)
   // 클릭이 게임으로 통과되는 동안에도 마우스 움직임은 전달된다 (forward: true).
   const { x, y } = localPoint(e)
   const hover = contains(gearRect(), x, y)
-  // 손잡이 위에서는 크기 조절 커서
-  const corner = resizing ? gripCorner : gripAt(x, y)
-  canvas.style.cursor = corner === 'left' ? 'nesw-resize' : corner === 'right' ? 'nwse-resize' : ''
+  // 톱니·체크 위는 손가락, 옆선·모서리 위는 크기 조절 커서, 나머지는 기본(조정 중엔 이동 커서)
+  const dir = resizing ? gripDir : gripAt(x, y)
+  canvas.style.cursor = dir ? RESIZE_CURSOR[dir] : hover && (frame.gear || editing) ? 'pointer' : ''
   if (hover !== gearHover) {
     gearHover = hover
     draw()
@@ -282,7 +282,7 @@ document.addEventListener('mouseleave', () => {
 window.addEventListener('mouseup', () => {
   if (resizing) {
     resizing = false
-    api.grip('end', gripCorner)
+    api.grip('end', gripDir)
   }
   if (!dragging) return
   dragging = false

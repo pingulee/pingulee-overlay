@@ -46,12 +46,40 @@ export function windowSize(count: number, _editing = false): { width: number; he
   return { width: CARD_W + 14, height: 14 + count * (CARD_H + GAP) - GAP }
 }
 
-export type Corner = 'left' | 'right'
+/** 크기 조절 방향: 끄는 옆선·모서리 (n 위, s 아래, e 오른쪽, w 왼쪽) */
+export type Direction = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
-/** 위치 조정 중 아래 양쪽 모서리의 크기 조절 손잡이. 끌어서 크기를 바꾼다. */
-export function gripRect(count: number, corner: Corner): Rect {
-  const size = windowSize(count, true)
-  return { x: corner === 'right' ? size.width - 18 : 2, y: size.height - 18, w: 16, h: 16 }
+const EDGE = 7 // 옆선에서 이 안쪽까지 크기 조절
+const CORNER = 16 // 모서리는 조금 더 넓게
+
+/** 위치 조정 중 (x, y)가 크기 조절 옆선·모서리 위면 그 방향. 사방 어디서든 끌어서 크기를 바꾼다. */
+export function resizeDirection(count: number, x: number, y: number): Direction | null {
+  const { width, height } = windowSize(count, true)
+  if (x < 0 || y < 0 || x > width || y > height) return null
+  const nearW = x < CORNER
+  const nearE = x > width - CORNER
+  const nearN = y < CORNER
+  const nearS = y > height - CORNER
+  if (nearN && nearW) return 'nw'
+  if (nearN && nearE) return 'ne'
+  if (nearS && nearW) return 'sw'
+  if (nearS && nearE) return 'se'
+  if (y < EDGE) return 'n'
+  if (y > height - EDGE) return 's'
+  if (x < EDGE) return 'w'
+  if (x > width - EDGE) return 'e'
+  return null
+}
+
+export const RESIZE_CURSOR: Record<Direction, string> = {
+  n: 'ns-resize',
+  s: 'ns-resize',
+  e: 'ew-resize',
+  w: 'ew-resize',
+  ne: 'nesw-resize',
+  sw: 'nesw-resize',
+  nw: 'nwse-resize',
+  se: 'nwse-resize'
 }
 
 export function portraitRect(row: number): Rect {
