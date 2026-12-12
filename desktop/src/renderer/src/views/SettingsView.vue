@@ -3,12 +3,12 @@ import { ref, computed, watch } from 'vue'
 import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
 import { useT, type Lang } from '../i18n'
 import { settingsPage } from '../navigation'
+import { hidePlayerNames } from '../privacy'
 import OverlaySettings from '../components/OverlaySettings.vue'
 import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
 import { profile, avatar, logout } from '../auth'
 import { performance, status } from '../lcu'
 import AutomationSettings from '../components/automation/AutomationSettings.vue'
-import InGameSendSettings from '../components/InGameSendSettings.vue'
 import { autoUpdate, updateStatus, checkNow } from '../updates'
 import {
   terminateEnabled,
@@ -46,7 +46,6 @@ const navItems = computed(() => [
   { key: 'program', label: t.value('settings.program') },
   { key: 'client', label: t.value('settings.client') },
   { key: 'automation', label: t.value('settings.automation') },
-  { key: 'chat', label: t.value('settings.chat') },
   { key: 'overlay', label: t.value('settings.overlay') }
 ])
 
@@ -182,6 +181,7 @@ watch(autostart, (v) => {
       </template>
 
       <template v-else-if="page === 'program'">
+        <div class="row"><div class="label"><div class="title">플레이어 이름 가리기</div><div class="desc">전적·플레이어 탭·진행 중인 게임에서 이름과 태그를 익명으로 표시합니다.</div></div><n-switch v-model:value="hidePlayerNames" /></div>
         <div class="row">
           <div class="label">
             <div class="title">{{ t('settings.language') }}</div>
@@ -324,11 +324,6 @@ watch(autostart, (v) => {
       <!-- 자동화: 게임 흐름·자동 픽밴·챔피언 자동 설정·기타 (components/automation) -->
       <template v-else-if="page === 'automation'">
         <AutomationSettings />
-      </template>
-
-      <!-- 채팅 보내기: 고정 문구·팀 전적 요약 (components/InGameSendSettings.vue) -->
-      <template v-else-if="page === 'chat'">
-        <InGameSendSettings />
       </template>
 
       <template v-else>

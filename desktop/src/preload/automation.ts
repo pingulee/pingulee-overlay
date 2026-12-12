@@ -56,5 +56,6 @@ export const automationApi = {
   state: (): Promise<AutoRuntimeState> => ipcRenderer.invoke('automation:state'),
   friends: (): Promise<AutoFriend[]> => ipcRenderer.invoke('automation:friends'),
   inviteFriends: (puuids: string[]): Promise<string[]> => ipcRenderer.invoke('automation:invite-friends', puuids),
+  cancelAccept: (): Promise<void> => ipcRenderer.invoke('automation:cancel-accept'),
   cancelMatchmaking: (): Promise<void> => ipcRenderer.invoke('automation:cancel-matchmaking')
 }

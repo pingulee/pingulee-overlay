@@ -95,5 +95,6 @@ export function init(): void {
     configure({})
     return gameflow.state.friendsToBeInvited
   })
+  ipcMain.handle('automation:cancel-accept', () => gameflow.suppressAccept())
   ipcMain.handle('automation:cancel-matchmaking', () => gameflow.cancelAutoMatchmaking('normal'))
 }

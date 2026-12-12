@@ -2,7 +2,7 @@
  * 다른 플레이어 검색, 전적(더 불러오기), 게임 상세, 랭크 정보, 전적 요약.
  * League Akari(MIT, Copyright (c) 2026 Hanxven)의 player-tabs(summoner / ranked-stats / match-history /
  * SummaryPane / RecentlyPlayers)와 http-api 의 LCU 엔드포인트를 핑구리 구조로 옮겼다.
- * Akari 는 SGP(Riot 서버 직접 조회)도 쓰지만 여기서는 LCU 만 쓴다.
+ * 로컬 조회 실패 시 sgp.ts의 Riot 서버 직접 조회로 보완한다.
  *   - 닉네임#태그 → 소환사: POST /lol-summoner/v1/summoners/aliases
  *   - 전적: /lol-match-history/v1/products/lol/{puuid}/matches?begIndex&endIndex
  *   - 게임 상세(10명): /lol-match-history/v1/games/{gameId}
@@ -11,6 +11,7 @@
 import type { IpcMain } from 'electron'
 import * as lcu from './lcu'
 import * as saved from './savedPlayers'
+import * as sgp from './sgp'
 import type {
   ChampionUsage,
   DetailPlayer,
@@ -37,29 +38,6 @@ async function brief(summoner: Record<string, any> | null): Promise<PlayerBrief 
     icon: await lcu.profileIcon(summoner.profileIconId),
     privacy: summoner.privacy === 'PRIVATE'
   }
-}
-
-/** '닉네임#태그' 또는 PUUID 로 찾는다. 태그를 빼면 지역 기본 태그(KR1 등)로 찾아 본다. */
-export async function search(query: string): Promise<PlayerBrief | null> {
-  const q = (query || '').trim()
-  if (!q) return null
-  if (UUID.test(q)) return brief(await lcu.get('/lol-summoner/v2/summoners/puuid/' + q))
-  let name = q
-  let tag = ''
-  const at = q.lastIndexOf('#')
-  if (at >= 0) {
-    name = q.slice(0, at).trim()
-    tag = q.slice(at + 1).trim()
-  }
-  if (!name) return null
-  if (!tag) {
-    const region = await lcu.get<Record<string, string>>('/riotclient/region-locale')
-    tag = (region?.region || 'KR') + '1'
-  }
-  const found = await lcu.postJson<Record<string, any>[]>('/lol-summoner/v1/summoners/aliases', [
-    { gameName: name, tagLine: tag }
-  ])
-  return brief(found?.[0] || null)
 }
 
 export async function summoner(puuid: string): Promise<PlayerBrief | null> {
@@ -160,8 +138,10 @@ export async function rawHistory(puuid: string, force = false): Promise<Record<s
       30000
     )
   )
-    .then((data) => {
-      if (!data) return null
+    .then(async (data) => {
+      if (!data) {
+        try { const games = await sgp.history(puuid, 0, RAW_HISTORY_MAX); historyCache.set(puuid, { at: Date.now(), games }); return games } catch { return null }
+      }
       const container = data.games || {}
       const games: Record<string, any>[] = Array.isArray(container) ? container : container.games || []
       games.sort((a, b) => Number(b.gameCreation || 0) - Number(a.gameCreation || 0))
@@ -200,7 +180,8 @@ const RAW_LIMIT = 400
 async function rawGame(gameId: number): Promise<Record<string, any> | null> {
   const hit = rawGames.get(gameId)
   if (hit) return hit
-  const g = await lcu.get<Record<string, any>>('/lol-match-history/v1/games/' + gameId, 15000)
+  let g = await lcu.get<Record<string, any>>('/lol-match-history/v1/games/' + gameId, 15000)
+  if (!g) { try { g = await sgp.game(gameId) } catch { return null } }
   if (!g || !Array.isArray(g.participants)) return null
   rawGames.set(gameId, g)
   if (rawGames.size > RAW_LIMIT) rawGames.delete(rawGames.keys().next().value as number)
@@ -235,8 +216,8 @@ function teamKey(p: Record<string, any>): number {
   return sub > 0 ? sub : Number(p.teamId || 0)
 }
 
-export async function gameDetail(gameId: number): Promise<GameDetail | null> {
-  const g = await rawGame(gameId)
+export async function gameDetail(gameId: number, supplied?: Record<string, any> | null): Promise<GameDetail | null> {
+  const g = supplied === undefined ? await rawGame(gameId) : supplied
   if (!g) return null
   const [maps, queues, aug] = await Promise.all([lcu.loadDataMaps(), lcu.loadQueues(), augments()])
   const ids = identityMap(g)
@@ -449,7 +430,6 @@ export async function summary(puuid: string, gameIds: number[]): Promise<PlayerS
 }
 
 export function registerPlayerIpc(ipcMain: IpcMain): void {
-  ipcMain.handle('players:search', (_e, q: string) => search(q))
   ipcMain.handle('players:summoner', (_e, puuid: string) => summoner(puuid))
   ipcMain.handle('players:profile', (_e, puuid: string) => profile(puuid))
   ipcMain.handle('players:history', (_e, puuid: string, begin: number, count: number, force?: boolean) =>

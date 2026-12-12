@@ -10,7 +10,6 @@ import type {
 } from './players-types'
 
 export const playersApi = {
-  search: (query: string): Promise<PlayerBrief | null> => ipcRenderer.invoke('players:search', query),
   summoner: (puuid: string): Promise<PlayerBrief | null> => ipcRenderer.invoke('players:summoner', puuid),
   profile: (puuid: string): Promise<PlayerProfile | null> => ipcRenderer.invoke('players:profile', puuid),
   history: (puuid: string, begin: number, count: number, force = false): Promise<HistoryPage> =>

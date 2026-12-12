@@ -3,11 +3,6 @@
 type Dict = Record<string, string>
 
 export const playerKo: Dict = {
-  'pl.search.placeholder': '닉네임#태그',
-  'pl.search.open': '플레이어 검색',
-  'pl.search.searching': '찾는 중...',
-  'pl.search.notFound': '플레이어를 찾지 못했습니다.',
-  'pl.search.noClient': '롤 클라이언트에 연결돼야 찾을 수 있습니다.',
   'pl.tab.close': '닫기',
   'pl.loadFail': '플레이어 정보를 불러오지 못했습니다.',
   'pl.private': '전적 비공개',
@@ -93,11 +88,6 @@ export const playerKo: Dict = {
 }
 
 export const playerEn: Dict = {
-  'pl.search.placeholder': 'Name#Tag',
-  'pl.search.open': 'Search player',
-  'pl.search.searching': 'Searching...',
-  'pl.search.notFound': 'Player not found.',
-  'pl.search.noClient': 'Connect to the League client to search.',
   'pl.tab.close': 'Close',
   'pl.loadFail': 'Failed to load the player.',
   'pl.private': 'Private',
@@ -183,11 +173,6 @@ export const playerEn: Dict = {
 }
 
 export const playerZh: Dict = {
-  'pl.search.placeholder': '名称#编号',
-  'pl.search.open': '搜索玩家',
-  'pl.search.searching': '搜索中...',
-  'pl.search.notFound': '未找到该玩家。',
-  'pl.search.noClient': '连接到客户端后才能搜索。',
   'pl.tab.close': '关闭',
   'pl.loadFail': '无法加载玩家信息。',
   'pl.private': '战绩隐藏',

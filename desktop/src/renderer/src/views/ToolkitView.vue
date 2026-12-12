@@ -4,10 +4,10 @@
 import { computed } from 'vue'
 import { useT } from '../i18n'
 import { toolkitPage, type ToolkitPage } from '../toolkit'
+import ServerTools from '../components/toolkit/ServerTools.vue'
+import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
 import LobbyTools from '../components/toolkit/LobbyTools.vue'
 import ProgressTools from '../components/toolkit/ProgressTools.vue'
-import MiscTools from '../components/toolkit/MiscTools.vue'
-import SpectateTools from '../components/toolkit/SpectateTools.vue'
 import ClaimTools from '../components/toolkit/ClaimTools.vue'
 import LootTools from '../components/toolkit/LootTools.vue'
 import FriendTools from '../components/toolkit/FriendTools.vue'
@@ -15,8 +15,8 @@ import ToolkitOverlays from '../components/toolkit/ToolkitOverlays.vue'
 import '../components/toolkit/toolkit.css'
 
 const t = useT()
-const pages: ToolkitPage[] = ['lobby', 'progress', 'misc', 'spectate', 'claim', 'loot', 'friends']
-const navItems = computed(() => pages.map((key) => ({ key, label: t.value('tk.page.' + key) })))
+const pages: ToolkitPage[] = ['lobby', 'progress', 'claim', 'loot', 'friends', 'servers', 'client']
+const navItems = computed(() => pages.map((key) => ({ key, label: ({servers:'서버 직접 조회',client:'클라이언트'} as Record<string,string>)[key] || t.value('tk.page.' + key) })))
 </script>
 
 <template>
@@ -36,11 +36,11 @@ const navItems = computed(() => pages.map((key) => ({ key, label: t.value('tk.pa
     <div class="content tk">
       <LobbyTools v-if="toolkitPage === 'lobby'" />
       <ProgressTools v-else-if="toolkitPage === 'progress'" />
-      <MiscTools v-else-if="toolkitPage === 'misc'" />
-      <SpectateTools v-else-if="toolkitPage === 'spectate'" />
       <ClaimTools v-else-if="toolkitPage === 'claim'" />
       <LootTools v-else-if="toolkitPage === 'loot'" />
-      <FriendTools v-else />
+      <FriendTools v-else-if="toolkitPage === 'friends'" />
+      <ServerTools v-else-if="toolkitPage === 'servers'" />
+      <ClientUxSettings v-else />
     </div>
     <ToolkitOverlays />
   </div>
@@ -52,6 +52,7 @@ const navItems = computed(() => pages.map((key) => ({ key, label: t.value('tk.pa
   height: 100%;
 }
 .nav {
+  overflow-y: auto;
   width: 230px;
   flex: 0 0 auto;
   background: var(--nav-bg);

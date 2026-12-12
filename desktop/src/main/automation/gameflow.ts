@@ -66,15 +66,21 @@ let prevPlayAgainEnabled = false
 let prevReconnectEnabled = false
 
 // ---- 자동 수락 ----
+let acceptSuppressed = false
+
+export function suppressAccept(): void { acceptSuppressed = true; cancelAccept() }
+
 let acceptTimer: NodeJS.Timeout | null = null
 
-function cancelAccept(): void {
+export function cancelAccept(): void {
   if (acceptTimer) clearTimeout(acceptTimer)
   acceptTimer = null
   state.willAcceptAt = -1
 }
 
 async function tickAccept(phase: string): Promise<void> {
+  if (phase !== 'ReadyCheck') acceptSuppressed = false
+  if (acceptSuppressed) return
   if (!settings.autoAccept || phase !== 'ReadyCheck') {
     cancelAccept()
     return
@@ -486,6 +492,7 @@ export async function tick(phase: string): Promise<void> {
 
 /** 클라이언트 연결이 끊겼을 때 */
 export function reset(): void {
+  acceptSuppressed = false
   cancelAccept()
   cancelPlayAgain()
   if (reconnectTimer) clearTimeout(reconnectTimer)

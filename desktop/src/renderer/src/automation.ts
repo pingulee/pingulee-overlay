@@ -37,8 +37,9 @@ function load(): Omit<AutomationSettings, 'lang'> {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null')
     if (saved && typeof saved === 'object') {
-      // 없앤 자동 픽·밴, 챔피언 자동 설정 값은 버린다
-      for (const k of ['pickConfig', 'banConfig', 'champConfig', 'runes', 'spells']) delete saved[k]
+      // 없앤 자동 픽·밴, 챔피언별 룬·주문 설정 값은 버린다
+      for (const k of ['pickConfig', 'banConfig', 'champConfig', 'runes', 'spells', 'normalModeEnabled', 'expectedChampions', 'selectTeammateIntendedChampion', 'showIntent', 'pickStrategy', 'lockInDelaySeconds', 'banEnabled', 'bannedChampions', 'banTeammateIntendedChampion', 'banDelaySeconds', 'benchModeEnabled', 'benchExpectedChampions', 'benchSelectFirstAvailableChampion', 'benchHandleTradeEnabled', 'grabDelaySeconds', 'champConfigEnabled', 'runesV2', 'summonerSpells'])
+        delete saved[k]
       return { ...base, ...saved }
     }
   } catch {
@@ -61,6 +62,7 @@ function sync(): void {
 watch([() => auto, lang], sync, { deep: true })
 // 앱이 켜질 때 저장된 설정을 바로 적용
 sync()
+window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { Object.assign(auto, defaults(), JSON.parse(e.newValue)) } catch { /* 무시 */ } } })
 
 // 예전 이름 (설정 화면 등에서 쓰던 것)
 export const autoAccept = computed({

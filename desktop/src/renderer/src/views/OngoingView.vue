@@ -4,6 +4,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { status } from '../lcu'
 import { useT } from '../i18n'
 import type { OngoingTeams } from '../../../preload/index'
+import OngoingAnalysis from '../components/OngoingAnalysis.vue'
 import PlayerCard from '../components/PlayerCard.vue'
 
 const t = useT()
@@ -52,7 +53,8 @@ function teamLabel(key: string): string {
       <p class="muted">{{ t('ongoing.waiting') }}</p>
     </div>
 
-    <div v-else class="teams">
+    <OngoingAnalysis v-if="teamList.length" />
+    <div v-if="teamList.length" class="teams">
     <div v-for="[key, members] in teamList" :key="key" class="team">
       <div class="team-label" :class="key">{{ teamLabel(key) }}</div>
       <div class="cards">

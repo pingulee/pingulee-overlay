@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { playerTitle } from './privacy'
 import ChangelogPanel from './components/ChangelogPanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
 import { NConfigProvider } from 'naive-ui'
@@ -13,7 +14,6 @@ import PlayerView from './views/PlayerView.vue'
 import PlayerTabsBar from './components/PlayerTabsBar.vue'
 import RespawnTimer from './components/RespawnTimer.vue'
 import { respawnEnabled } from './gameWindows'
-import './inGameSend' // 채팅 보내기 단축키를 앱이 켜질 때 등록
 import { activePlayer, showMyHistory } from './players'
 import logoUrl from './assets/img/pingulee.png'
 import { profile, avatar, ready, refresh } from './auth'
@@ -30,7 +30,7 @@ const maximized = ref(false)
 const historyLabel = computed(() => {
   const me = lcuStatus.value.connected ? lcuStatus.value.me : null
   if (!me || !me.name) return t.value('nav.history')
-  return me.tag ? `${me.name}#${me.tag}` : me.name
+  return playerTitle(me.name, me.tag, me.puuid)
 })
 
 // Akari 처럼 클라이언트에 연결되지 않으면 '진행 중인 게임' 탭을 비활성화한다.
@@ -62,7 +62,7 @@ function openTab(key: typeof tab.value): void {
   activePlayer.value = null // 플레이어 탭을 보고 있었으면 닫지 않고 일반 탭으로
   tab.value = key
 }
-// 플레이어 검색·카드에서 나를 열면 내 전적 탭으로
+// 카드에서 나를 열면 내 전적 탭으로
 watch(showMyHistory, () => openTab('history'))
 
 function syncTrayLabels(): void {

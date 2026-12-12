@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { hidePlayerNames, playerName } from '../privacy'
+import { computed, ref } from 'vue'
 import type { LcuStatus, RankEntry } from '../../../preload/index'
 import { useT } from '../i18n'
 
@@ -25,6 +26,8 @@ function rankText(entry: RankEntry | null): string {
   return `${tier} ${entry.division} · ${entry.lp} ${t.value('unit.lp')}`.replace('  ', ' ')
 }
 
+const copied=ref(false)
+async function copyId():Promise<void>{if(!props.status.me)return;await navigator.clipboard.writeText(props.status.me.puuid);copied.value=true;setTimeout(()=>copied.value=false,2000)}
 const me = computed(() => props.status.me)
 
 // Python 판 level_ring_avatar 와 같이: 아이콘 둘레에 하늘색 경험치 고리, 아래쪽에서 시계 방향으로 찬다.
@@ -55,8 +58,8 @@ const ringOffset = computed(() => RING_LEN * (1 - xpPct.value / 100))
     </div>
     <div class="info">
       <div class="name-line">
-        <span class="name">{{ me.name }}</span>
-        <span v-if="me.tag" class="tag">#{{ me.tag }}</span>
+        <span class="name">{{ playerName(me.name, me.puuid) }}</span>
+        <span v-if="me.tag && !hidePlayerNames" class="tag">#{{ me.tag }}</span><button class="copy-id" @click="copyId">{{ copied ? '복사됨' : '고유 번호 복사' }}</button>
       </div>
       <div class="sub">
         <span class="level">{{ t('unit.level') }} {{ me.level }}</span>
@@ -79,6 +82,7 @@ const ringOffset = computed(() => RING_LEN * (1 - xpPct.value / 100))
 </template>
 
 <style scoped>
+.copy-id{border:1px solid var(--shell-border);background:transparent;color:var(--muted);padding:3px 7px;border-radius:6px;font:inherit;font-size:11px;cursor:pointer;}
 .summoner {
   display: flex;
   align-items: center;

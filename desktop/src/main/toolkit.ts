@@ -9,6 +9,10 @@
  */
 import { ipcMain } from 'electron'
 import * as lcu from './lcu'
+import { analyze } from './ongoingAnalysis'
+import * as sgp from './sgp'
+import { gameDetail } from './players'
+import * as lateDodge from './automation/lateDodge'
 
 type Json = Record<string, any>
 
@@ -130,19 +134,7 @@ async function benchSwap(championId: number): Promise<void> {
   await call('POST', `/lol-champ-select/v1/session/bench/swap/${Number(championId)}`)
 }
 
-// ---------------------------------------------------------------- 기타 (채팅·소환사)
-async function chatMe(): Promise<{ availability: string | null; statusMessage: string }> {
-  const me = await lcu.get<Json>('/lol-chat/v1/me')
-  return { availability: me?.availability ?? null, statusMessage: String(me?.statusMessage || '') }
-}
-
-async function setAvailability(availability: string): Promise<void> {
-  await call('PUT', '/lol-chat/v1/me', { availability })
-}
-
-async function setStatusMessage(message: string): Promise<void> {
-  await call('PUT', '/lol-chat/v1/me', { statusMessage: message })
-}
+// ---------------------------------------------------------------- 챔피언 목록
 
 async function champions(): Promise<{ id: number; name: string }[]> {
   const list = (await call<Json[]>('GET', '/lol-game-data/assets/v1/champion-summary.json')) || []
@@ -150,182 +142,6 @@ async function champions(): Promise<{ id: number; name: string }[]> {
     .filter((c) => c && c.id > 0)
     .map((c) => ({ id: Number(c.id), name: String(c.name || c.alias || c.id) }))
     .sort((a, b) => a.name.localeCompare(b.name))
-}
-
-interface SkinOption {
-  id: number
-  name: string
-  augments: string[]
-}
-
-async function skins(championId: number): Promise<SkinOption[]> {
-  const d = await call<Json>('GET', `/lol-game-data/assets/v1/champions/${Number(championId)}.json`)
-  const out: SkinOption[] = []
-  const seen = new Set<number>()
-  const augmentsOf = (s: Json): string[] =>
-    ((s.skinAugments && s.skinAugments.augments) || [])
-      .filter((a: Json) => a.overlays)
-      .map((a: Json) => String(a.contentId))
-  for (const s of d?.skins || []) {
-    out.push({ id: s.id, name: s.name, augments: augmentsOf(s) })
-    seen.add(s.id)
-    // 단계형(퀘스트) 스킨의 단계들
-    for (const ti of s.questSkinInfo?.tiers || []) {
-      if (seen.has(ti.id)) continue
-      out.push({ id: ti.id, name: ti.name, augments: augmentsOf(ti) })
-      seen.add(ti.id)
-    }
-  }
-  return out
-}
-
-async function setBackground(skinId: number, augment: string | null): Promise<void> {
-  await call('POST', '/lol-summoner/v1/current-summoner/summoner-profile', {
-    key: 'backgroundSkinId',
-    value: Number(skinId)
-  })
-  if (augment !== null && augment !== undefined) {
-    await call('POST', '/lol-summoner/v1/current-summoner/summoner-profile', {
-      key: 'backgroundSkinAugments',
-      value: augment
-    })
-  }
-}
-
-async function bannerAccent(): Promise<void> {
-  await call('POST', '/lol-challenges/v1/update-player-preferences/', { bannerAccent: '2' })
-}
-
-async function removePrestigeCrest(): Promise<void> {
-  const current = await call<Json>('GET', '/lol-regalia/v2/current-summoner/regalia')
-  await call('PUT', '/lol-regalia/v2/current-summoner/regalia', {
-    preferredCrestType: 'prestige',
-    preferredBannerType: current?.bannerType,
-    selectedPrestigeCrest: 22
-  })
-}
-
-async function removeTokens(): Promise<void> {
-  const me = await call<Json>('GET', '/lol-chat/v1/me')
-  await call('POST', '/lol-challenges/v1/update-player-preferences/', {
-    challengeIds: [],
-    bannerAccent: me?.lol?.bannerIdSelected
-  })
-}
-
-const EMOTE_SLOTS = [
-  'EMOTES_ACE',
-  'EMOTES_FIRST_BLOOD',
-  'EMOTES_VICTORY',
-  'EMOTES_WHEEL_CENTER',
-  'EMOTES_WHEEL_UPPER',
-  'EMOTES_WHEEL_RIGHT',
-  'EMOTES_WHEEL_UPPER_RIGHT',
-  'EMOTES_WHEEL_UPPER_LEFT',
-  'EMOTES_WHEEL_LOWER',
-  'EMOTES_START',
-  'EMOTES_WHEEL_LEFT',
-  'EMOTES_WHEEL_LOWER_RIGHT',
-  'EMOTES_WHEEL_LOWER_LEFT'
-]
-
-async function clearEmotes(): Promise<void> {
-  const id = await accountLoadoutId()
-  await call('PATCH', `/lol-loadouts/v4/loadouts/${enc(id)}`, {
-    loadout: Object.fromEntries(EMOTE_SLOTS.map((k) => [k, { inventoryType: 'EMOTE', itemId: -1 }]))
-  })
-}
-
-// 오프라인 고정, 로그인할 때 상태 메시지 다시 적용
-interface Watch {
-  lockOffline: boolean
-  statusOnLogin: boolean
-  statusMessage: string
-}
-let watchSettings: Watch = { lockOffline: false, statusOnLogin: false, statusMessage: '' }
-let watchTimer: NodeJS.Timeout | null = null
-let lastPuuid: string | null = null
-let watchBusy = false
-
-async function watchTick(): Promise<void> {
-  if (watchBusy) return
-  watchBusy = true
-  try {
-    const me = await lcu.get<Json>('/lol-chat/v1/me')
-    if (!me || !me.puuid) {
-      lastPuuid = null
-      return
-    }
-    if (watchSettings.statusOnLogin && me.puuid !== lastPuuid) {
-      if ((me.statusMessage || '') !== watchSettings.statusMessage) {
-        await lcu.request('PUT', '/lol-chat/v1/me', { statusMessage: watchSettings.statusMessage })
-      }
-    }
-    lastPuuid = me.puuid
-    if (watchSettings.lockOffline && me.availability !== 'offline') {
-      await lcu.request('PUT', '/lol-chat/v1/me', { availability: 'offline' })
-    }
-  } finally {
-    watchBusy = false
-  }
-}
-
-function configure(next: Watch): void {
-  watchSettings = { ...watchSettings, ...next }
-  const active = watchSettings.lockOffline || watchSettings.statusOnLogin
-  if (active && !watchTimer) {
-    lastPuuid = null
-    watchTimer = setInterval(() => void watchTick(), 3000)
-    void watchTick()
-  } else if (!active && watchTimer) {
-    clearInterval(watchTimer)
-    watchTimer = null
-  }
-}
-
-// ---------------------------------------------------------------- 관전
-async function spectate(target: string): Promise<void> {
-  const text = target.trim()
-  if (!text) throw new ToolError('empty')
-  let puuid = text
-  if (text.includes('#')) {
-    const [gameName, tagLine] = text.split('#')
-    const found = await call<Json[]>('POST', '/lol-summoner/v1/summoners/aliases', [
-      { gameName: gameName.trim(), tagLine: tagLine.trim() }
-    ])
-    const hit = Array.isArray(found) ? found[0] : null
-    if (!hit || !hit.puuid) throw new ToolError('no-player')
-    puuid = hit.puuid
-  } else if (!/^[0-9a-f-]{36,}$/i.test(text)) {
-    throw new ToolError('need-tag')
-  }
-  // 친구라면 관전 키를 함께 보낸다.
-  const friends = (await lcu.get<Json[]>('/lol-chat/v1/friends')) || []
-  const friend = friends.find((f) => f.puuid === puuid)
-  await call('POST', '/lol-spectator/v1/spectate/launch', {
-    puuid,
-    spectatorKey: friend?.lol?.spectatorKey || '',
-    allowObserveMode: 'ALL',
-    dropInSpectateGameId: '',
-    gameQueueType: ''
-  })
-}
-
-async function watchReplay(gameId: number): Promise<string> {
-  const id = Number(gameId)
-  const meta = await call<Json>('GET', `/lol-replays/v1/metadata/${id}`)
-  let state = String(meta?.state || '')
-  if (state === 'download' || state === 'retryDownload') {
-    await call('POST', `/lol-replays/v1/rofls/${id}/download`, { componentType: 'replay-button_match-history' })
-    for (let i = 0; i < 120; i++) {
-      await new Promise((r) => setTimeout(r, 1000))
-      state = String((await lcu.get<Json>(`/lol-replays/v1/metadata/${id}`))?.state || '')
-      if (state !== 'downloading' && state !== 'checking' && state !== 'download') break
-    }
-  }
-  if (state !== 'watch') throw new ToolError('replay:' + (state || 'unknown'))
-  await call('POST', `/lol-replays/v1/rofls/${id}/watch`, { componentType: 'replay-button_match-history' })
-  return state
 }
 
 // ---------------------------------------------------------------- 보상
@@ -565,6 +381,25 @@ async function quitClient(): Promise<void> {
 
 // ---------------------------------------------------------------- 등록
 const actions: Record<string, (...args: any[]) => Promise<unknown> | unknown> = {
+  currentSelection: () => call('GET', '/lol-champ-select/v1/session'),
+  selectSkin: (skinId: number) => call('PATCH', '/lol-champ-select/v1/session/my-selection', { selectedSkinId: Number(skinId) }),
+  ongoingAnalysis: analyze,
+  sgpAvailability: sgp.availability,
+  sgpProfile: sgp.profile,
+  sgpRanked: sgp.ranked,
+  sgpSpectator: sgp.spectator,
+  sgpTimeline: sgp.timeline,
+  sgpHistory: async (puuid: string, start: number, count: number, server: string, queue?: number) => {
+    const games = await sgp.history(puuid, start, count, server, queue)
+    const queues = await lcu.loadQueues()
+    const rows = []
+    for (const g of games) { const row = await lcu.parseMatch(g, puuid, queues); if (row) rows.push(row) }
+    return { matches: rows, more: games.length >= count }
+  },
+  sgpGame: async (gameId: number, server: string) => gameDetail(gameId, await sgp.game(gameId, server)),
+  lateDodgeState: () => ({ ...lateDodge.state }),
+  armLateDodge: lateDodge.arm,
+  championMastery: async (puuid: string) => call('GET', `/lol-champion-mastery/v1/${enc(puuid)}/champion-mastery`),
   queues,
   createLobby,
   leaveLobby,
@@ -576,19 +411,7 @@ const actions: Record<string, (...args: any[]) => Promise<unknown> | unknown> = 
   dodge,
   playAgain,
   benchSwap,
-  chatMe,
-  setAvailability,
-  setStatusMessage,
-  configure,
   champions,
-  skins,
-  setBackground,
-  bannerAccent,
-  removePrestigeCrest,
-  removeTokens,
-  clearEmotes,
-  spectate,
-  watchReplay,
   missions,
   claimMissions,
   grants,
@@ -608,7 +431,7 @@ const actions: Record<string, (...args: any[]) => Promise<unknown> | unknown> = 
 
 export function registerToolkit(): void {
   ipcMain.handle('toolkit:call', async (_e, action: string, ...args: unknown[]) => {
-    const fn = actions[action]
+    const fn = Object.hasOwn(actions, action) ? actions[action] : undefined
     if (!fn) return { ok: false, error: 'unknown-action' }
     try {
       return { ok: true, data: await fn(...args) }

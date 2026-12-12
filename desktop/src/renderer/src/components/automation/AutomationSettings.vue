@@ -8,6 +8,7 @@ import { auto } from '../../automation'
 import InviteFriends from './InviteFriends.vue'
 import type { AutoRuntimeState } from '../../../../preload/automation'
 import './auto.css'
+import '../toolkit/toolkit.css'
 
 const t = useT()
 
@@ -35,6 +36,8 @@ const matchmakingIn = computed(() => {
   const at = runtime.value?.gameflow.willSearchMatchAt ?? -1
   return at > 0 ? Math.max(0, Math.ceil((at - now.value) / 1000)) : null
 })
+
+function cancelAccept(): void { void window.pinglee.automation.cancelAccept().then(refresh) }
 
 function cancelMatchmaking(): void {
   void window.pinglee.automation.cancelMatchmaking().then(refresh)
@@ -90,7 +93,8 @@ function saveReply(): void {
 </script>
 
 <template>
-  <div class="auto-page">
+  <div class="auto-page tk">
+    <div v-if="runtime && runtime.gameflow.willAcceptAt > 0" class="row"><div class="label"><div class="title">자동 수락까지 {{ Math.max(0, Math.ceil((runtime.gameflow.willAcceptAt - now) / 1000)) }}초</div></div><button class="action-btn" @click="cancelAccept">이번 수락 취소</button></div>
     <!-- 게임 흐름 -->
     <div class="group">{{ t('automation.group.gameflow') }}</div>
     <div class="row">

@@ -16,7 +16,6 @@ import { registerRespawn } from './respawn'
 import { registerOngoingWindow } from './ongoingWindow'
 import { registerFeatures } from './overlay/features'
 import { registerChatOcr } from './overlay/chatOcr'
-import { registerInGameSend } from './inGameSend'
 import appIcon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/tray.png?asset'
 
@@ -367,7 +366,6 @@ registerRespawn() // 부활 타이머 (respawn.ts)
 registerOngoingWindow() // 진행 중인 게임 창 (ongoingWindow.ts)
 registerFeatures() // 골드 비교·아군 궁·증강 등급 (overlay/features.ts)
 registerChatOcr() // 채팅 알림으로 적 스펠·궁 타이머 (overlay/chatOcr.ts)
-registerInGameSend() // 게임 채팅 보내기 (inGameSend.ts)
 
 // 중복 실행 막기 (Python 판 single_instance.py): 이미 켜져 있으면 새로 뜨지 않고 기존 창을 보여 준다.
 const gotLock = app.requestSingleInstanceLock()

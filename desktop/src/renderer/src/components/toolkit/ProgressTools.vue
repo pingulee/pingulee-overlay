@@ -2,9 +2,15 @@
 // 진행 중: 챔피언 선택 닷지, 게임 후 화면 나가기, 챔피언 교체석(칼바람 등).
 // League Akari(MIT, Copyright (c) 2026 Hanxven) in-process/GameflowInProcess.vue 와 championBench 이식.
 import { ref, computed, onMounted, onUnmounted, reactive } from 'vue'
+import { NInputNumber, NSwitch } from 'naive-ui'
 import { tk, useRun, askConfirm } from '../../toolkit'
 
 const { t, run } = useRun()
+const late = ref({ armed: false, at: -1, threshold: 2, error: '' })
+async function armLate(enabled: boolean): Promise<void> {
+  if (enabled && !await askConfirm('종료 직전 닷지 예약', '챔피언 선택이 끝나기 직전에 나갑니다. 닷지 페널티가 적용됩니다. 예약할까요?')) return
+  await run(async () => { late.value = await tk('armLateDodge', enabled, late.value.threshold) })
+}
 
 interface Progress {
   phase: string | null
@@ -17,6 +23,7 @@ const swapping = ref<number | null>(null)
 async function refresh(): Promise<void> {
   try {
     state.value = await tk<Progress>('progress')
+    late.value = await tk('lateDodgeState')
   } catch {
     /* 연결 끊김 등은 다음 차례에 */
   }
@@ -73,6 +80,7 @@ const benchNote = computed(() => {
     </div>
     <button class="action-btn danger" :disabled="!inChampSelect" @click="dodge">{{ t('tk.prog.dodgeBtn') }}</button>
   </div>
+  <div class="row"><div class="label"><div class="title">종료 직전 닷지 예약</div><div class="desc">이번 챔피언 선택에만 적용됩니다. 연결이 끊기거나 선택 창을 나가면 취소됩니다.</div><div v-if="late.armed" class="desc warn">예약됨 {{ late.at > 0 ? '· ' + Math.max(0, Math.ceil((late.at - Date.now()) / 1000)) + '초 뒤 실행' : '· 최종 준비 단계 대기' }}</div><div v-if="late.error" class="desc warn">{{ late.error }}</div></div><n-input-number style="width:100px" v-model:value="late.threshold" :min="1" :max="10" :disabled="late.armed" /><n-switch :value="late.armed" :disabled="!inChampSelect" @update:value="armLate" /></div>
   <div class="row">
     <div class="label">
       <div class="title">{{ t('tk.prog.playAgain') }}</div>
