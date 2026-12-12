@@ -146,6 +146,10 @@ assert bg.lightness()>180,bg.name()
 w.grab().save(str(root/'build/light-history-preview.png'))
 w.show_page('ongoing');[app.processEvents() for _ in range(4)];w.grab().save(str(root/'build/light-ongoing-preview.png'))
 w._chrome.change_theme('dark');[app.processEvents() for _ in range(4)]
+# 테마 버튼은 메뉴 없이 누를 때마다 바뀐다.
+import app_settings
+w._chrome.theme_button.click();[app.processEvents() for _ in range(4)];assert app_settings.get('theme')=='light'
+w._chrome.theme_button.click();[app.processEvents() for _ in range(4)];assert app_settings.get('theme')=='dark'
 img=w.grab().toImage();assert img.pixelColor(img.width()//2,img.height()-30).lightness()<60
 w.hide()
 """.replace('ROOT',repr(str(ROOT)),1)
