@@ -485,9 +485,10 @@ class SettingsPanel(QWidget):
         """Discord 아바타를 둥글게. 로그인 전이면 펭귄 로고."""
         from PySide6.QtGui import QPixmap
         import discord_auth
-        from paths import resource_root
         profile = discord_auth.load_profile()
-        path = (profile or {}).get('avatar') or str(resource_root() / 'assets/pingulee.png')
+        if not (profile and profile.get('avatar')):
+            return discord_auth.default_avatar(size)
+        path = profile['avatar']
         source = QPixmap(path)
         ratio = 2.0
         canvas = QPixmap(round(size * ratio), round(size * ratio))

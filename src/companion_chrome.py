@@ -404,9 +404,12 @@ class WindowChrome(QObject):
     def refresh_account(self):
         """Discord에 로그인했으면 아바타와 이름, 아니면 펭귄과 '로그인'."""
         import discord_auth
-        from overlay_settings_ui import resource_root
         profile=discord_auth.load_profile()
-        path=(profile or {}).get('avatar') or str(resource_root()/'assets/pingulee.png')
+        if not (profile and profile.get('avatar')):
+            # 로그인 전(또는 아바타 없는 계정)은 Discord 기본 아바타
+            self.account_avatar.setPixmap(discord_auth.default_avatar(24))
+            self.finish_account_chip(profile);return
+        path=profile['avatar']
         source=QPixmap(path);size=24;ratio=2
         canvas=QPixmap(size*ratio,size*ratio);canvas.fill(Qt.transparent);canvas.setDevicePixelRatio(ratio)
         painter=QPainter(canvas);painter.setRenderHint(QPainter.Antialiasing);painter.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -415,6 +418,9 @@ class WindowChrome(QObject):
             inset=0 if profile and profile.get('avatar') else 3
             painter.drawPixmap(QRectF(inset,inset,size-2*inset,size-2*inset),source,QRectF(source.rect()))
         painter.end();self.account_avatar.setPixmap(canvas)
+        self.finish_account_chip(profile)
+
+    def finish_account_chip(self,profile):
         self.account_label.setText(profile['name'] if profile else tr('Sign in'))
         self.account_label.adjustSize()
         self.account_chip.setFixedWidth(4+24+8+self.account_label.sizeHint().width()+12)

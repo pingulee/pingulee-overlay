@@ -70,6 +70,30 @@ def sign_out() -> None:
         pass
 
 
+def default_avatar(size: int, ratio: float = 2.0):
+    """로그인 전 Discord 기본 아바타: 블러플 원 안에 흰 Discord 로고."""
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtGui import QColor, QImageReader, QPainter, QPixmap
+    from PySide6.QtCore import QSize
+    from paths import resource_root
+    canvas = QPixmap(round(size * ratio), round(size * ratio))
+    canvas.fill(Qt.transparent)
+    canvas.setDevicePixelRatio(ratio)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(QColor('#5865f2'))
+    painter.drawEllipse(QRectF(0, 0, size, size))
+    logo = size * 0.58
+    reader = QImageReader(str(resource_root() / 'assets/icons/ui/discord.svg'))
+    reader.setScaledSize(QSize(round(logo * ratio), round(logo * ratio)))
+    image = reader.read()
+    if not image.isNull():
+        painter.drawImage(QRectF((size - logo) / 2, (size - logo) / 2 + size * 0.02, logo, logo), image)
+    painter.end()
+    return canvas
+
+
 def avatar_path() -> pathlib.Path:
     return profile_path().with_name('discord-avatar.png')
 
