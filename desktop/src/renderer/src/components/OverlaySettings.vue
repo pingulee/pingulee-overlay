@@ -4,7 +4,7 @@
 // 캡처에서 숨기기는 '스트리머 모드'라는 이름으로 프로그램 탭에 있다.
 // 위치는 게임 안에서 오버레이 오른쪽 위 톱니로 바꾸고, 여기서는 기본 위치로 되돌리기만 한다.
 import { ref, onMounted } from 'vue'
-import { NSwitch } from 'naive-ui'
+import { NSwitch, NSlider } from 'naive-ui'
 import { useT } from '../i18n'
 import { toAccelerator } from '../clientTools'
 import {
@@ -22,6 +22,7 @@ const allyUltimate = ref(true)
 const itemValue = ref(true)
 const augmentTiers = ref(true)
 const moved = ref(false)
+const size = ref(100) // 스펠·궁 체크기 크기(%)
 
 async function load(): Promise<void> {
   const s = await window.pinglee.overlaySettings()
@@ -31,6 +32,7 @@ async function load(): Promise<void> {
   itemValue.value = s.features.item_value
   augmentTiers.value = s.features.augment_tiers
   moved.value = s.prefs.position !== null || s.prefs.size !== 1
+  size.value = Math.round(s.prefs.size * 100)
 }
 
 onMounted(load)
@@ -76,6 +78,13 @@ function previewOngoingWindow(): void {
 async function resetPosition(): Promise<void> {
   await window.pinglee.setOverlayPrefs({ position: null, size: 1 })
   moved.value = false
+  size.value = 100
+}
+
+async function setSize(value: number): Promise<void> {
+  size.value = value
+  const prefs = await window.pinglee.setOverlayPrefs({ size: value / 100 })
+  moved.value = prefs.position !== null || prefs.size !== 1
 }
 </script>
 
@@ -94,6 +103,23 @@ async function resetPosition(): Promise<void> {
       <div class="desc">{{ t('overlay.ultimateDesc') }}</div>
     </div>
     <n-switch :value="enemyUltimate" @update:value="setUltimate" />
+  </div>
+
+  <div v-if="spellOverlay" class="row child">
+    <div class="label">
+      <div class="title">{{ t('overlay.size') }}</div>
+      <div class="desc">{{ t('overlay.sizeDesc') }}</div>
+    </div>
+    <n-slider
+      class="size-slider"
+      :value="size"
+      :min="50"
+      :max="200"
+      :step="5"
+      :format-tooltip="(v: number) => v + '%'"
+      @update:value="setSize"
+    />
+    <span class="size-value">{{ size }}%</span>
   </div>
 
   <div class="row">
@@ -231,5 +257,15 @@ async function resetPosition(): Promise<void> {
 .link-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+.size-slider {
+  width: 180px;
+  flex: 0 0 auto;
+}
+.size-value {
+  width: 44px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 </style>

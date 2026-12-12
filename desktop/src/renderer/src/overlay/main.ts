@@ -6,6 +6,7 @@ import {
   formatRemaining,
   gearRect,
   saveRect,
+  sizeRects,
   SAVE_TEXT,
   portraitRect,
   readyCells,
@@ -18,7 +19,7 @@ const canvas = document.getElementById('overlay') as HTMLCanvasElement
 const ctx = canvas.getContext('2d')!
 const api = window.pingleeOverlay
 
-let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, size: 1, lang: 'ko' }
 let editing = false
 let gearHover = false
 let saveHover = false
@@ -168,7 +169,36 @@ function draw(): void {
     })
   })
   if (frame.rows.length && (frame.gear || editing)) drawGear(gearRect())
-  if (editing && frame.rows.length) drawSave(saveRect(frame.rows.length))
+  if (editing && frame.rows.length) {
+    drawSave(saveRect(frame.rows.length))
+    drawSize(frame.rows.length)
+  }
+}
+
+/** 위치 조정 중 크기 줄이기(−)·키우기(+) 버튼과 지금 배율 */
+function drawSize(count: number): void {
+  const r = sizeRects(count)
+  ctx.save()
+  for (const [rect, text] of [[r.minus, '−'], [r.plus, '+']] as [Rect, string][]) {
+    ctx.beginPath()
+    ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5)
+    ctx.fillStyle = 'rgba(20, 16, 8, 0.85)'
+    ctx.fill()
+    ctx.lineWidth = 1
+    ctx.strokeStyle = '#C8AA6E'
+    ctx.stroke()
+    ctx.font = 'bold 15px "Segoe UI", sans-serif'
+    ctx.fillStyle = '#E8D9B5'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, rect.x + rect.w / 2, rect.y + rect.h / 2)
+  }
+  ctx.font = 'bold 11px "Segoe UI", sans-serif'
+  ctx.fillStyle = '#E8D9B5'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(Math.round(frame.size * 100) + '%', r.label.x, r.label.y + r.label.h / 2)
+  ctx.restore()
 }
 
 /** 위치 조정 중 저장 버튼: 누르면 위치·크기를 저장하고 조정 모드를 끝낸다(톱니와 같음). */
@@ -200,6 +230,12 @@ canvas.addEventListener('mousedown', (e) => {
   if ((frame.gear || editing) && contains(gearRect(), p.x, p.y)) {
     api.toggleEditing()
     return
+  }
+  // 위치 조정 중 크기 버튼
+  if (editing && frame.rows.length) {
+    const r = sizeRects(frame.rows.length)
+    if (contains(r.minus, p.x, p.y)) return api.resize(-0.1)
+    if (contains(r.plus, p.x, p.y)) return api.resize(0.1)
   }
   // 위치 조정 중 저장 버튼
   if (editing && frame.rows.length && contains(saveRect(frame.rows.length), p.x, p.y)) {

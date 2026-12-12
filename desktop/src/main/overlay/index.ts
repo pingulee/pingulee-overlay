@@ -42,7 +42,7 @@ let lastMyTeam = ''
 let snapshot: LcaSnapshot | null = null
 const manualCosmic = new Map<string, boolean>()
 
-let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, lang: 'ko' }
+let frame: OverlayFrame = { at: Date.now(), scale: 1, rows: [], gear: false, editing: false, size: 1, lang: 'ko' }
 let ignoring: boolean | null = null
 let lastBounds = ''
 let lastForeground: number | bigint = 0
@@ -108,7 +108,7 @@ function buildFrame(scale: number): OverlayFrame {
     }
   }
   if (!rows.length && editing) rows.push(...sampleRows())
-  return { at: now, scale, rows, gear: false, editing, lang: automationSettings.lang }
+  return { at: now, scale, rows, gear: false, editing, size: prefs.size, lang: automationSettings.lang }
 }
 
 /** 게임이 없을 때 위치 편집용으로 보여 줄 견본 카드. */
@@ -470,7 +470,9 @@ ipcMain.handle('overlay:set-prefs', (_e, changes: Partial<OverlayPrefs>) => {
   const allowed: Partial<OverlayPrefs> = {}
   if (typeof changes.capture_protection === 'boolean') allowed.capture_protection = changes.capture_protection
   if (changes.position === null) allowed.position = null
-  if (changes.size === 1) allowed.size = 1
+  // 설정 화면의 크기 슬라이더(0.5~2배)
+  if (typeof changes.size === 'number' && Number.isFinite(changes.size))
+    allowed.size = Math.round(Math.max(0.5, Math.min(2, changes.size)) * 100) / 100
   prefs = savePrefs(allowed)
   applyCaptureProtection()
   tick()

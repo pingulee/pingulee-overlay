@@ -26,6 +26,8 @@ export interface OverlayFrame {
   gear: boolean
   /** 위치 조정 중이면 아래에 저장 버튼을 그린다 */
   editing: boolean
+  /** 크기 배율(0.5~2). 위치 조정 중 −/+ 옆에 % 로 보여 준다. */
+  size: number
   /** 앱 언어(저장 버튼 글자) */
   lang: 'ko' | 'en' | 'zh'
 }
@@ -53,6 +55,16 @@ export function windowSize(count: number, editing = false): { width: number; hei
 export function saveRect(count: number): Rect {
   const top = 14 + count * (CARD_H + GAP) - GAP + 2
   return { x: CARD_W + 14 - 70 - PAD, y: top, w: 70, h: SAVE_H }
+}
+
+/** 위치 조정 중 카드 아래 왼쪽의 크기 줄이기·키우기 버튼 */
+export function sizeRects(count: number): { minus: Rect; plus: Rect; label: Rect } {
+  const top = 14 + count * (CARD_H + GAP) - GAP + 2
+  return {
+    minus: { x: PAD, y: top, w: 20, h: SAVE_H },
+    plus: { x: PAD + 23, y: top, w: 20, h: SAVE_H },
+    label: { x: PAD + 47, y: top, w: 30, h: SAVE_H }
+  }
 }
 
 export const SAVE_TEXT = { ko: '저장', en: 'Save', zh: '保存' } as const
