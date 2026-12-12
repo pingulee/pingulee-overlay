@@ -25,6 +25,7 @@ export interface LcaPlayer {
   position: string
   /** 게임 언어로 된 챔피언 이름(채팅 알림 확인용) */
   championName: string
+  isDead: boolean
 }
 
 export interface LcaSnapshot {
@@ -243,7 +244,8 @@ export function parse(data: Json): LcaSnapshot {
       team,
       isSelf: self,
       position: p.position || '',
-      championName: String(p.championName || '')
+      championName: String(p.championName || ''),
+      isDead: Boolean(p.isDead)
     }
     players.push(player)
     const cosmic = cosmicConfirmed(p.runes, self ? activePlayer.fullRunes : null)

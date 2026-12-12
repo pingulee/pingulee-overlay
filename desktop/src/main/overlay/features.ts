@@ -2,7 +2,8 @@
  * 기능 오버레이: 게임 화면 전체를 덮는 클릭 통과 창에 아래 셋을 그린다.
  * Python 판 feature_overlay.py, hud_reader.py, game_context.py(scoreboard_gold), opgg_stats.py 를 옮겼다.
  *   - 골드 비교(item_value): Tab 점수판 가운데에 줄별·팀 합계 아이템 가치 차이
- *   - 아군 궁극기(ally_ultimate): 화면 오른쪽 아래 아군 초상화의 궁 쿨 숫자를 화면 글자 인식으로 읽어 센다
+ *   - 아군 궁극기(ally_ultimate): 아군 초상화 위 초록 보석(궁 준비 표시)이 꺼지는 순간을 화면에서 잡고,
+ *     그때부터 궁 쿨타임(챔피언·레벨·아이템 가속, 공식 API 값)을 계산해 센다. 화면에 쿨 숫자가 보이면 그 값을 더 믿는다
  *   - 증강 등급(augment_tiers): 칼바람 나락(무작위 총력전: 아수라장)·아레나에서 증강 선택 창의 이름을 읽어
  *     OP.GG 공개 페이지의 내 챔피언 증강 등급을 옆에 보여 준다
  * 화면은 게임 창이 맨 앞일 때 정해진 작은 영역만 찍는다(채팅·시계는 읽지 않는다).
@@ -13,7 +14,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { homedir } from 'os'
 import * as win32 from './win32'
 import { mapNumber, parse } from './livedata'
-import { rAvailable } from './timer'
+import { rAvailable, estimatedRank, ultimateCooldown, cooldownWithHaste } from './timer'
+import { GAME } from './gamedata'
 import { loadFeatures, loadPrefs, type Features } from './settings'
 import { onGameData, markAuxWindow } from './index'
 import { native } from '../native'
@@ -165,6 +167,109 @@ class VisibleTimer {
 }
 
 let timers = [0, 1, 2, 3].map(() => new VisibleTimer())
+
+/**
+ * 초록 보석으로 궁 사용 순간을 잡아 쿨타임을 계산한다.
+ * 준비(초록)를 한 번 본 뒤 초록이 두 번 연속 안 보이면 그 첫 순간에 궁을 쓴 것으로 본다.
+ * 죽어 있는 동안은 초상화가 흑백이라 판단하지 않는다. 앱을 켰을 때 이미 쿨이면 다음 준비부터 센다.
+ */
+class GemTimer {
+  champion = ''
+  readySeen = false
+  missSince: number | null = null
+  misses = 0
+  endsAt: number | null = null
+
+  reset(champion: string): void {
+    this.champion = champion
+    this.readySeen = false
+    this.missSince = null
+    this.misses = 0
+    this.endsAt = null
+  }
+
+  observe(green: number, now: number, cooldown: () => number): void {
+    if (green > 0.35) {
+      this.readySeen = true
+      this.missSince = null
+      this.misses = 0
+      this.endsAt = null
+      return
+    }
+    if (green > 0.12) return // 애매하면 넘긴다
+    if (!this.readySeen || this.endsAt !== null) return
+    if (this.missSince === null) this.missSince = now
+    if (++this.misses >= 2) {
+      const cd = cooldown()
+      if (cd > 0) this.endsAt = this.missSince + cd
+      this.readySeen = false
+    }
+  }
+
+  remaining(now: number): number | null {
+    return this.endsAt !== null && this.endsAt > now ? this.endsAt - now : null
+  }
+}
+
+let gems = [0, 1, 2, 3].map(() => new GemTimer())
+let gemBusy = false
+
+/** BGRA 그림의 (x, y, w, h) 칸 가운데(가로 30~70%, 세로 25~70%)에서 초록 픽셀 비율. native GreenRatio 와 같은 기준 */
+function greenRatio(img: { width: number; data: Buffer }, x: number, y: number, w: number, h: number): number {
+  let total = 0
+  let green = 0
+  for (let yy = Math.floor(y + h * 0.25); yy < Math.ceil(y + h * 0.7); yy++)
+    for (let xx = Math.floor(x + w * 0.3); xx < Math.ceil(x + w * 0.7); xx++) {
+      const i = (yy * img.width + xx) * 4
+      const b = img.data[i]
+      const g = img.data[i + 1]
+      const r = img.data[i + 2]
+      total++
+      if (g > 110 && g > r * 1.3 && g > b * 1.05) green++
+    }
+  return total ? green / total : 0
+}
+
+function allies(data: Json): ReturnType<typeof parse>['players'] {
+  const snap = parse(data)
+  return snap.players.filter((p) => p.team === snap.myTeam && !p.isSelf).slice(0, 4)
+}
+
+/** 0.25초마다 아군 초상화 넷을 한 번에 찍어 초록 보석을 본다(작업 스레드에서 찍는다) */
+async function watchGems(): Promise<void> {
+  const api = native()
+  const data = Date.now() - rawAt < 3000 ? raw : null
+  if (gemBusy || !api || !data || !currentFeatures().ally_ultimate) return
+  const rect = win32.gameRect()
+  if (!rect || !api.isGameForeground()) return
+  gemBusy = true
+  const token = epoch
+  try {
+    const boxes = allyBoxes(rect.width, rect.height)
+    const left = Math.min(...boxes.map((b) => b.x))
+    const top = Math.min(...boxes.map((b) => b.y))
+    const right = Math.max(...boxes.map((b) => b.x + b.w))
+    const bottom = Math.max(...boxes.map((b) => b.y + b.h))
+    const now = Date.now() / 1000
+    const img = await api.captureAsync(rect.x + left, rect.y + top, right - left, bottom - top, 1)
+    if (!img || token !== epoch) return
+    allies(data).forEach((p, i) => {
+      const gem = gems[i]
+      if (gem.champion !== p.championId) gem.reset(p.championId)
+      if (!rAvailable(p.championId, p.level)) return gem.reset(p.championId)
+      if (p.isDead) return
+      const b = boxes[i]
+      gem.observe(greenRatio(img, b.x - left, b.y - top, b.w, b.h), now, () => {
+        const haste = p.items.reduce((sum, id) => sum + (GAME.items[id]?.[0] ?? 0), 0)
+        return cooldownWithHaste(ultimateCooldown(p.championId, estimatedRank(p.championId, p.level)), haste)
+      })
+    })
+  } catch {
+    /* 다음 차례에 */
+  } finally {
+    gemBusy = false
+  }
+}
 
 function duration(text: string): number | null {
   const t = text.replace(/\s+/g, '').replace('：', ':')
@@ -475,12 +580,13 @@ function frame(data: Json): FeatureFrame {
   const now = Date.now() / 1000
   const ults: AllyUlt[] = []
   if (f.ally_ultimate) {
-    const snap = parse(data)
-    const allies = snap.players.filter((p) => p.team === snap.myTeam && !p.isSelf).slice(0, 4)
-    allies.forEach((p, index) => {
+    allies(data).forEach((p, index) => {
       if (!rAvailable(p.championId, p.level)) return
+      // 화면에 쿨 숫자가 보이면(읽혔으면) 그 값, 아니면 보석이 꺼진 순간부터 계산한 값
       const s = timers[index].state(now)
-      if (s) ults.push({ index, state: s[0], endsAt: Date.now() + s[1] * 1000 })
+      if (s) return void ults.push({ index, state: s[0], endsAt: Date.now() + s[1] * 1000 })
+      const left = gems[index].remaining(now)
+      if (left !== null) ults.push({ index, state: 'cooldown', endsAt: Date.now() + left * 1000 })
     })
   }
   if (Date.now() - lastMatchesAt > 2500) augmentMatches = []
@@ -510,6 +616,7 @@ function tick(): void {
   if (lastGameTime !== null && gameTime < lastGameTime - 5) {
     epoch++
     timers = [0, 1, 2, 3].map(() => new VisibleTimer())
+    gems = [0, 1, 2, 3].map(() => new GemTimer())
     augmentMatches = []
   }
   lastGameTime = gameTime
@@ -560,5 +667,6 @@ export function registerFeatures(): void {
   })
   setInterval(tick, 250)
   setInterval(watchTab, 8)
+  setInterval(() => void watchGems(), 250)
   setInterval(() => void readScreen(), 1000)
 }
