@@ -276,7 +276,8 @@ class GlowTab(QPushButton):
         super().__init__(text);self.setObjectName(object_name);self.setCursor(Qt.PointingHandCursor);self.setProperty('active',False)
         self.inset=inset  # 스타일시트 오른쪽 여백(줄·빛을 글자 폭에만 그리기 위해)
 
-    BAR_WIDTH=36.0
+    BAR_WIDTH=24.0
+    BAR_HEIGHT=4.0
 
     def set_active(self,active):
         self.setProperty('active',bool(active));self.style().unpolish(self);self.style().polish(self);self.update()
@@ -298,7 +299,8 @@ class GlowTab(QPushButton):
         color.setAlpha(40);glow.setColorAt(.6,color)
         color.setAlpha(0);glow.setColorAt(1,color)
         painter.fillRect(QRectF(-half,-half,line,half),glow);painter.restore()
-        bar=QPainterPath();bar.addRoundedRect(QRectF(left,height-3,line,3),1.5,1.5)  # 끝이 둥근 알약 모양
+        # 아래에서 솟아오른 탭 표시: 위 모서리만 둥글고 아래는 바닥에 붙는다 (아래로 넘친 부분은 위젯 밖이라 잘림)
+        bar=QPainterPath();bar.addRoundedRect(QRectF(left,height-self.BAR_HEIGHT,line,self.BAR_HEIGHT*2),2,2)
         painter.fillPath(bar,QColor(ACCENT));painter.end()
 
 

@@ -56,18 +56,6 @@ STYLE = '''
 
 
 def ui_icon(name, size=20):
-    if name == 'penguin':
-        # 앱 설정 메뉴: 펭귄 이모지 (Twemoji, 색은 그대로)
-        from PySide6.QtGui import QIcon, QImageReader, QPixmap
-        from paths import resource_root
-        reader = QImageReader(str(resource_root() / 'assets/icons/ui/penguin.svg'))
-        reader.setScaledSize(QSize(size * 2, size * 2))
-        image = reader.read()
-        if image.isNull():
-            return None
-        pixmap = QPixmap.fromImage(image)
-        pixmap.setDevicePixelRatio(2)
-        return QIcon(pixmap)
     from companion_chrome import fluent_icon
     return fluent_icon(name, size)
 
