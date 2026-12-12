@@ -497,7 +497,7 @@ class CompanionWindow(QMainWindow):
         root=__import__('paths').resource_root()
         self.setWindowIcon(QIcon(str(root/'assets/pingulee.ico')))
         self.setStyleSheet('''
-          QMainWindow,QWidget {background:#141416;color:#dddddf;font-family:"Inter","Malgun Gothic";font-size:11px;}
+          QMainWindow,QWidget {background:#141416;color:#dddddf;font-family:"Pretendard Variable","Inter","Malgun Gothic";font-size:11px;}
           QFrame#sidebar {background:#101012;border-right:1px solid #232327;}
           QLabel {background:transparent;}
           QLabel#brand {font-size:18px;font-weight:700;color:#eeeeef;}
@@ -670,6 +670,15 @@ class CompanionWindow(QMainWindow):
         if queue and queue!=getattr(self,'current_queue',None):
             self.current_queue=queue
             for card in self.cards.values():card.history_signature=None
+        # 진행 중인 게임(로비·챔피언 선택·인게임)이 있으면 탭을 켜고, 새로 잡히면 그 탭으로 자동 이동한다.
+        in_game=bool(players) or phase in ('Lobby','Matchmaking','ReadyCheck','ChampSelect','GameStart','InProgress','Reconnect','WaitingForStats','PreEndOfGame')
+        had_game=getattr(self,'_had_game',False);self._had_game=in_game
+        if hasattr(self,'_chrome'):
+            self._chrome.set_ongoing_available(in_game)
+            if in_game and not had_game and self.page!='ongoing':
+                self.show_page('ongoing')  # 게임이 잡히면 자동 이동
+            elif not in_game and had_game and self.page=='ongoing':
+                self.show_page('history')  # 게임이 끝나면 전적으로 돌아간다
         is_lobby=phase in ('Lobby','Matchmaking','ReadyCheck')
         self.heading.setText(tr('Lobby') if is_lobby else tr('Champ Select') if phase=='ChampSelect' else tr('Ongoing Game'))
         mode=(payload.get('game_data') or {}).get('gameMode') or (queue or {}).get('mode')

@@ -123,15 +123,15 @@ def symbol(name):
     painter.end();return QIcon(image)
 
 
-FONT_FAMILY='"Inter","Malgun Gothic"'
+FONT_FAMILY='"Pretendard Variable","Inter","Malgun Gothic"'
 
 
 def load_fonts():
-    """Blitz와 같은 글꼴: 영문·숫자는 Inter, 한글은 맑은 고딕, 로고 글자는 Comfortaa."""
+    """Blitz·Akari처럼 한글·영문을 한 글꼴(Pretendard)로. 로고 글자만 Comfortaa."""
     import os,pathlib
     from PySide6.QtGui import QFontDatabase
     from overlay_settings_ui import resource_root
-    for path in (resource_root()/'assets/fonts/Inter.ttf',resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
+    for path in (resource_root()/'assets/fonts/Pretendard.ttf',resource_root()/'assets/fonts/Inter.ttf',resource_root()/'assets/fonts/Comfortaa-Regular.ttf',resource_root()/'assets/fonts/Comfortaa-Bold.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgun.ttf',pathlib.Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts/malgunbd.ttf'):
         if path.is_file():QFontDatabase.addApplicationFont(str(path))
 
 
@@ -388,6 +388,7 @@ class WindowChrome(QObject):
           QPushButton#topTab {background:transparent;border:0;border-radius:0;padding:0 14px;color:rgba(255,255,255,0.7);font-size:14px;font-weight:500;text-align:center;min-height:40px;max-height:40px;}
           QPushButton#topTab:hover {color:#ffffff;background:transparent;}
           QPushButton#topTab[active="true"] {color:#ffffff;}
+          QPushButton#topTab:disabled {color:rgba(255,255,255,0.28);}
           QWidget#profileRow {background:transparent;border-radius:6px;}
           QWidget#profileRow:hover {background:#1d1e23;}
           QLabel#accountName {font-size:13px;color:#ffffff;}
@@ -446,6 +447,7 @@ class WindowChrome(QObject):
         self.profile.hide();nav.addSpacing(4)
         self.history=NavTab(lambda:self.window.show_page('history'));nav.addWidget(self.history)
         self.ongoing=NavTab(lambda:self.window.show_page('ongoing'));nav.addWidget(self.ongoing)
+        self.ongoing.setEnabled(False)  # 진행 중인 게임이 잡히기 전에는 Akari처럼 비활성화
         self.preferences=NavTab(lambda:self.window.open_settings('app'));nav.addWidget(self.preferences)
         nav.addStretch(1)
         rows.addWidget(second)
@@ -559,6 +561,10 @@ class WindowChrome(QObject):
     # ---------- 메뉴 ----------
     def set_active(self,page):
         self.history.set_active(page=='history');self.ongoing.set_active(page=='ongoing')
+
+    def set_ongoing_available(self,available):
+        """진행 중인 게임이 있을 때만 '진행 중인 게임' 탭을 켠다 (Akari와 같음)."""
+        self.ongoing.setEnabled(bool(available))
 
     def apply_sidebar(self):self.apply_labels()
     def place_expand_line(self):pass

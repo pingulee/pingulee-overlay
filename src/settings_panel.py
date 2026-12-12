@@ -3,7 +3,7 @@
 왼쪽: 앱 설정 / 오버레이, 오른쪽: 선택한 페이지.
 """
 from PySide6.QtCore import Qt, QRectF, QSize, QPoint, Signal, QPropertyAnimation, Property, QEasingCurve, QEvent
-from PySide6.QtGui import QPainter, QPainterPath
+from PySide6.QtGui import QPainter, QPainterPath, QIcon
 from theme import QColor
 from PySide6.QtWidgets import (QWidget, QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QScrollArea, QStackedWidget, QAbstractButton)
@@ -102,7 +102,7 @@ class DropdownPopup(QFrame):
             row.clicked.connect(lambda checked=False, index=index: (self.close(), dropdown.choose(index)))
             rows.addWidget(row)
         self.adjustSize()
-        self.resize(max(self.width(), dropdown.width() + 16, 150), self.height())
+        self.resize(max(dropdown.width(), 140), self.height())
 
 
 class Dropdown(QPushButton):
@@ -139,15 +139,29 @@ class Dropdown(QPushButton):
 
     def open_popup(self):
         popup = DropdownPopup(self)
-        bottom_right = self.mapToGlobal(QPoint(self.width(), -4))
-        popup.move(bottom_right.x() - popup.width(), bottom_right.y() - popup.height())
+        # Akari처럼 버튼 바로 아래에, 버튼과 같은 왼쪽 끝에 붙여 연다.
+        top_left = self.mapToGlobal(QPoint(0, self.height() + 4))
+        popup.move(top_left.x(), top_left.y())
         screen = self.screen().availableGeometry() if self.screen() else None
-        if screen is not None and popup.y() < screen.top():
-            # 위에 자리가 없으면 아래로 연다.
-            below = self.mapToGlobal(QPoint(self.width(), self.height() + 4))
-            popup.move(below.x() - popup.width(), below.y())
+        if screen is not None and popup.geometry().bottom() > screen.bottom():
+            # 아래에 자리가 없으면 위로 연다.
+            above = self.mapToGlobal(QPoint(0, -4))
+            popup.move(above.x(), above.y() - popup.height())
+        self._set_open(True)
+        popup.destroyed.connect(lambda: self._set_open(False))
         popup.show()
         self.popup = popup
+
+    def _set_open(self, opened):
+        # 열려 있으면 화살표를 위로 뒤집는다.
+        arrow = ui_icon('chevron_down_16_regular', 32)
+        if arrow is None:
+            return
+        pixmap = arrow.pixmap(QSize(12, 12))
+        if opened:
+            from PySide6.QtGui import QTransform
+            pixmap = pixmap.transformed(QTransform().scale(1, -1), Qt.SmoothTransformation)
+        self.setIcon(QIcon(pixmap))
 
     def wheelEvent(self, event):
         event.ignore()  # 휠은 스크롤에 넘긴다
@@ -415,7 +429,7 @@ class SettingsPanel(QWidget):
         self.stack.setCurrentIndex(self.PAGES.index(key))
         for name, button in self.nav_buttons.items():
             button.setChecked(name == key)
-        self.title.setText({'account': tr('Account - Settings'), 'app': tr('Settings - App')}.get(key, tr('Settings - Overlay')))
+        self.title.setText({'account': tr('Account'), 'app': tr('App Settings')}.get(key, tr('Overlay')))
 
     def scroll_page(self, content):
         scroll = QScrollArea()
@@ -434,7 +448,7 @@ class SettingsPanel(QWidget):
         card = QFrame()
         card.setObjectName('settingsCard')
         from round_paint import round_widget
-        round_widget(card, '#1b1e24', '#262930', 12)
+        round_widget(card, '#1b1e24', None, 12)  # Blitz처럼 바깥 테두리 없이 행 구분선만
         rows = QVBoxLayout(card)
         rows.setContentsMargins(0, 4, 0, 4)
         rows.setSpacing(0)
