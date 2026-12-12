@@ -258,6 +258,8 @@ class GlowTab(QPushButton):
         super().__init__(text);self.setObjectName(object_name);self.setCursor(Qt.PointingHandCursor);self.setProperty('active',False)
         self.inset=inset  # 스타일시트 오른쪽 여백(줄·빛을 글자 폭에만 그리기 위해)
 
+    BAR_WIDTH=36.0
+
     def set_active(self,active):
         self.setProperty('active',bool(active));self.style().unpolish(self);self.style().polish(self);self.update()
 
@@ -269,9 +271,7 @@ class GlowTab(QPushButton):
         painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
         # 줄 바로 위에만 납작한 타원으로 짧게 번지는 빛. 가장자리는 완전히 투명해 사각형이 보이지 않는다.
         # 줄은 글자 가운데에 짧게
-        text_width=self.fontMetrics().horizontalAdvance(self.text()) if self.text() else width
-        if not self.icon().isNull():text_width+=self.iconSize().width()+4  # 아이콘까지 포함한 가운데
-        line=max(16.0,min(width-8,text_width*0.5))  # 글자 폭의 절반만
+        line=min(width-8.0,self.BAR_WIDTH)  # Blitz처럼 글자 길이와 상관없이 항상 같은 길이
         left=(width-line)/2
         reach=min(12.0,height*0.4);half=line/2
         painter.save();painter.translate(width/2,height);painter.scale(1,reach/half)
@@ -280,7 +280,7 @@ class GlowTab(QPushButton):
         color.setAlpha(40);glow.setColorAt(.6,color)
         color.setAlpha(0);glow.setColorAt(1,color)
         painter.fillRect(QRectF(-half,-half,line,half),glow);painter.restore()
-        bar=QPainterPath();bar.addRoundedRect(QRectF(left,height-2,line,2),1,1)
+        bar=QPainterPath();bar.addRoundedRect(QRectF(left,height-3,line,3),1.5,1.5)  # 끝이 둥근 알약 모양
         painter.fillPath(bar,QColor(ACCENT));painter.end()
 
 
