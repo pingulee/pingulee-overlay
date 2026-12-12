@@ -258,19 +258,11 @@ watch(autostart, (v) => {
       <!-- 클라이언트 설정: 나중에 채울 자리 (설치된 클라이언트 목록은 전적 탭 시작 화면에 있음) -->
       <template v-else-if="page === 'client'">
         <div class="group">{{ t('client.game') }}</div>
-        <div class="row" :class="{ parent: terminateEnabled }">
+        <!-- 강제 종료: 켜기와 단축키 고르기를 한 줄에 -->
+        <div class="row">
           <div class="label">
             <div class="title">{{ t('client.terminate') }}</div>
             <div class="desc">{{ t('client.terminateDesc') }}</div>
-          </div>
-          <n-switch v-model:value="terminateEnabled" />
-        </div>
-
-        <!-- 켜져 있을 때만 하위 항목으로 단축키를 보여 준다 -->
-        <div v-if="terminateEnabled" class="row child">
-          <div class="label">
-            <div class="title">{{ t('client.shortcut') }}</div>
-            <div class="desc">{{ t('client.shortcutDesc') }}</div>
             <div v-if="shortcutFailed && terminateEnabled && terminateShortcut" class="desc warn">
               {{ t('client.shortcutFailed') }}
             </div>
@@ -282,6 +274,7 @@ watch(autostart, (v) => {
           <button class="link-btn" :disabled="!terminateShortcut" @click="terminateShortcut = null">
             {{ t('client.unset') }}
           </button>
+          <n-switch v-model:value="terminateEnabled" />
         </div>
 
         <div class="row">
