@@ -147,7 +147,7 @@ function teamLabel(key: string): string {
 .cards {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
+  overflow: hidden;
   flex: 1;
   min-height: 0;
   padding-bottom: 4px;

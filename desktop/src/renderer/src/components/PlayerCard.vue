@@ -16,6 +16,7 @@ const t = useT()
 const info = ref<PlayerInfo | null>(null)
 const loading = ref(true)
 const champIcon = ref<string | null>(null)
+const copied = ref(false)
 
 // 메모·태그·만난 적 있음 (players.ts / savedPlayers.ts)
 const saved = ref<SavedPlayer | null>(null)
@@ -35,7 +36,21 @@ async function load(force = false): Promise<void> {
   loading.value = false
 }
 
-// 이름을 누르면 그 플레이어 탭을 연다.
+// 닉네임(이름#태그)을 누르면 클립보드에 복사한다.
+async function copyName(): Promise<void> {
+  if (props.member.hidden || !info.value) return
+  const id = info.value.tag ? `${info.value.name}#${info.value.tag}` : info.value.name
+  if (!id) return
+  try {
+    await navigator.clipboard.writeText(id)
+    copied.value = true
+    setTimeout(() => (copied.value = false), 1000)
+  } catch {
+    /* 클립보드 접근 실패는 무시 */
+  }
+}
+
+// 초상화를 누르면 그 플레이어 탭을 연다.
 function openTab(): void {
   if (props.member.hidden) return
   openPlayer(
@@ -97,15 +112,16 @@ function date(sec: number): string {
 <template>
   <div class="card" :class="{ self, hidden: member.hidden }">
     <div class="head">
-      <div class="avatar">
+      <div class="avatar" :class="{ link: !member.hidden }" :title="info ? playerTitle(info.name, info.tag, member.puuid) : ''" @click="openTab">
         <img v-if="info?.icon" :src="info.icon" alt="" />
         <span v-else class="ph" />
         <span v-if="info?.level" class="lv">{{ info.level }}</span>
       </div>
       <div class="who">
-        <div class="name-line link" :title="info ? playerTitle(info.name, info.tag, member.puuid) : ''" @click="openTab">
+        <div class="name-line" :class="{ link: info && !member.hidden }" :title="info ? t('ongoing.copyName') : ''" @click="copyName">
           <span class="name">{{ member.hidden ? t('ongoing.hidden') : info ? playerName(info.name, member.puuid) : (loading ? '...' : '?') }}</span>
           <span v-if="info?.tag" class="tag">#{{ info.tag }}</span>
+          <span v-if="copied" class="copied">{{ t('ongoing.copied') }}</span>
         </div>
         <div class="ranks">
           <span v-for="(e, i) in [info?.solo || null, info?.flex || null]" :key="i" class="rank" :title="e ? e.tier : ''" :style="{ color: TIER_COLORS[e?.tier || ''] || 'var(--muted)' }"
@@ -153,8 +169,10 @@ function date(sec: number): string {
 
 <style scoped>
 .card {
-  width: 240px;
-  flex: 0 0 auto;
+  /* 아카리처럼 한 줄에 모두 들어가도록 폭을 나눠 가진다(가로 스크롤 없음). 넓으면 300px 에서 멈춘다. */
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 300px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--shell-border);
@@ -291,6 +309,16 @@ function date(sec: number): string {
 .name-line.link:hover .name {
   color: #c084fc;
   text-decoration: underline;
+}
+.avatar.link {
+  cursor: pointer;
+}
+.copied {
+  margin-left: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #34d399;
+  flex: 0 0 auto;
 }
 .tag-chip.met {
   background: rgba(245, 158, 11, 0.2);
