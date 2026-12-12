@@ -86,7 +86,6 @@ KO = {
     'Voice alerts': '음성 알림',
     # 전적 페이지
     'Match History': '전적',
-    'Sign in with Discord to use pinglee.': 'pinglee를 쓰려면 Discord로 로그인해 주세요.',
     'Signed in as {name}': '{name}(으)로 로그인했습니다',
     'Premade': '프리메이드',
     'Account': '계정',
@@ -227,7 +226,6 @@ ZH = {
     'Show allies': '显示友方',
     'Voice alerts': '语音提醒',
     'Match History': '战绩',
-    'Sign in with Discord to use pinglee.': '请使用 Discord 登录以使用 pinglee。',
     'Signed in as {name}': '已以 {name} 登录',
     'Premade': '组排',
     'Account': '账户',
