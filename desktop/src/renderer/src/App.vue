@@ -81,8 +81,8 @@ onMounted(async () => {
         <!-- 헤더 -->
         <header class="header titlebar">
           <div class="brand no-drag">
-            <img class="logo-img" :src="logoUrl" alt="pinglee" />
-            <span class="logo">pinglee</span>
+            <img class="logo-img" :src="logoUrl" alt="pingulee" />
+            <span class="logo">pingulee</span>
             <span class="ver">v2.0.0</span>
           </div>
           <nav class="tabs no-drag">

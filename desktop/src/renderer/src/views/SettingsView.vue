@@ -104,18 +104,13 @@ watch(autostart, (v) => {
 
     <div class="content">
       <template v-if="page === 'account'">
+        <!-- 프로필과 Discord 계정을 한 줄로: 아바타 · 이름 · @아이디 · 로그아웃 -->
         <div class="account-card">
           <img v-if="avatar" :src="avatar" class="avatar" alt="" />
           <span v-else class="avatar fallback" />
           <div class="account-info">
             <div class="account-name">{{ profile?.name }}</div>
             <div class="account-sub">@{{ profile?.username }}</div>
-          </div>
-        </div>
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('account.discord') }}</div>
-            <div class="desc">@{{ profile?.username }}</div>
           </div>
           <button class="signout" @click="logout">{{ t('account.signout') }}</button>
         </div>
@@ -296,6 +291,11 @@ watch(autostart, (v) => {
   align-items: center;
   gap: 16px;
   padding: 6px 0 22px;
+  border-bottom: 1px solid var(--shell-border);
+}
+.account-info {
+  flex: 1;
+  min-width: 0;
 }
 .avatar {
   width: 56px;
