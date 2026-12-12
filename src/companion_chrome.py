@@ -268,8 +268,9 @@ class GlowTab(QPushButton):
         width=self.width()-self.inset;height=self.height()
         painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
         # 줄 바로 위에만 납작한 타원으로 짧게 번지는 빛. 가장자리는 완전히 투명해 사각형이 보이지 않는다.
-        # 줄은 글자 폭만큼만 가운데에 짧게
-        line=min(width-8,self.fontMetrics().horizontalAdvance(self.text())+4) if self.text() else width*0.6
+        # 줄은 글자 가운데에 짧게
+        text_width=self.fontMetrics().horizontalAdvance(self.text()) if self.text() else width
+        line=max(16.0,min(width-8,text_width*0.5))  # 글자 폭의 절반만
         left=(width-line)/2
         reach=min(12.0,height*0.4);half=line/2
         painter.save();painter.translate(width/2,height);painter.scale(1,reach/half)
