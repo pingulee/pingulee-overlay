@@ -46,7 +46,7 @@ async function save(): Promise<void> {
   if (tagInput.value.trim()) addTag()
   saved.value = await window.pinglee.players.saveNote(props.puuid, {
     note: note.value.trim(),
-    tags: tags.value,
+    tags: [...tags.value], // 반응형 배열은 IPC 로 복제되지 않는다
     name: props.name,
     tag: props.tag
   })

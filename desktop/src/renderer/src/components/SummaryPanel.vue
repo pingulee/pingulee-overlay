@@ -24,13 +24,17 @@ watch(
       const mine = ++seq
       if (!props.gameIds.length) {
         data.value = null
+        loading.value = false
         return
       }
       loading.value = true
-      const result = await window.pinglee.players.summary(props.puuid, props.gameIds)
-      if (mine === seq) {
-        data.value = result
-        loading.value = false
+      try {
+        const result = await window.pinglee.players.summary(props.puuid, [...props.gameIds])
+        if (mine === seq) data.value = result
+      } catch {
+        if (mine === seq) data.value = null
+      } finally {
+        if (mine === seq) loading.value = false
       }
     }, 250)
   },

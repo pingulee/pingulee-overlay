@@ -148,7 +148,7 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-/** 플레이어의 최근 게임(가공 전, 최신순). 진행 중인 게임 카드(ongoing.ts)도 이것을 쓴다. */
+/** 플레이어의 최근 게임(가공 전, 최신순). 진행 중인 게임 카드(ongoing.ts)가 먼저 20판을 물었으면 LCU 가 20판만 준다. */
 export async function rawHistory(puuid: string, force = false): Promise<Record<string, any>[] | null> {
   const hit = historyCache.get(puuid)
   if (!force && hit && Date.now() - hit.at < HISTORY_TTL) return hit.games
@@ -156,7 +156,8 @@ export async function rawHistory(puuid: string, force = false): Promise<Record<s
   if (pending) return pending
   const job = limited(() =>
     lcu.get<Record<string, any>>(
-      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${RAW_HISTORY_MAX - 1}`
+      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${RAW_HISTORY_MAX - 1}`,
+      30000
     )
   )
     .then((data) => {
@@ -199,7 +200,7 @@ const RAW_LIMIT = 400
 async function rawGame(gameId: number): Promise<Record<string, any> | null> {
   const hit = rawGames.get(gameId)
   if (hit) return hit
-  const g = await lcu.get<Record<string, any>>('/lol-match-history/v1/games/' + gameId)
+  const g = await lcu.get<Record<string, any>>('/lol-match-history/v1/games/' + gameId, 15000)
   if (!g || !Array.isArray(g.participants)) return null
   rawGames.set(gameId, g)
   if (rawGames.size > RAW_LIMIT) rawGames.delete(rawGames.keys().next().value as number)
