@@ -162,14 +162,16 @@ onMounted(async () => {
   right: 0;
   bottom: 0;
   height: 70%;
-  background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(168, 85, 247, 0.28), transparent 75%);
+  background: radial-gradient(ellipse 28px 100% at 50% 100%, rgba(168, 85, 247, 0.28), transparent 75%);
   pointer-events: none;
 }
+/* Blitz 와 같은 크기: 글자 길이와 상관없이 폭 24px · 높이 3px, 가운데 */
 .tab.active::after {
   content: '';
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 50%;
+  width: 24px;
+  transform: translateX(-50%);
   bottom: 0;
   height: 3px;
   border-radius: 3px 3px 0 0;
