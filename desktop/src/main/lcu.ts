@@ -217,19 +217,6 @@ export async function request<T = unknown>(method: string, endpoint: string, bod
 }
 
 /** JSON 본문을 보내는 POST(조회용, 예: 닉네임#태그 → 소환사). 2xx 이면 응답 JSON, 아니면 null. */
-export async function postJson<T = unknown>(endpoint: string, body: unknown): Promise<T | null> {
-  if (disconnected) return null
-  const lock = await ensureLock()
-  if (!lock) return null
-  try {
-    const res = await rawGet(lock, endpoint, 'POST', JSON.stringify(body))
-    if (res.status < 200 || res.status >= 300) return null
-    return JSON.parse(res.body.toString('utf-8')) as T
-  } catch {
-    return null
-  }
-}
-
 async function getBinary(endpoint: string): Promise<Buffer | null> {
   if (disconnected) return null
   const lock = await ensureLock()

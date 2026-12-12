@@ -83,14 +83,6 @@ export async function profile(puuid: string, server: string): Promise<any> {
 export async function ranked(puuid: string, server: string): Promise<any> {
   return remote(server, 'common', `/leagues-ledge/v2/rankedStats/puuid/${encodeURIComponent(puuid)}`, true)
 }
-export async function spectator(puuid: string, server: string): Promise<any> {
-  return remote(
-    server,
-    'common',
-    `/gsm/v1/ledge/spectator/region/${sub(server)}/puuid/${encodeURIComponent(puuid)}`,
-    true
-  )
-}
 export async function timeline(gameId: number, server: string): Promise<any> {
   return remote(
     server,

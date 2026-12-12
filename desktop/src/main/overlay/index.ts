@@ -13,7 +13,6 @@ import { loadFeatures, saveFeatures, loadPrefs, savePrefs, type Features, type O
 import {
   readyCells,
   contains,
-  portraitRect,
   gearRect,
   windowSize,
   type OverlayFrame,

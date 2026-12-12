@@ -45,6 +45,3 @@ export function stopPolling(): void {
   }
 }
 
-export function refreshNow(): Promise<void> {
-  return poll()
-}

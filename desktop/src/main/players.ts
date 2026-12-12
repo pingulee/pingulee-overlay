@@ -26,8 +26,6 @@ import type {
   RelatedPlayer
 } from '../preload/players-types'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 async function brief(summoner: Record<string, any> | null): Promise<PlayerBrief | null> {
   if (!summoner?.puuid) return null
   return {
