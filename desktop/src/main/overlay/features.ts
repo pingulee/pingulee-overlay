@@ -4,8 +4,8 @@
  *   - 골드 비교(item_value): Tab 점수판 가운데에 줄별·팀 합계 아이템 가치 차이
  *   - 아군 궁극기(ally_ultimate): 아군 초상화 위 초록 보석(궁 준비 표시)이 꺼지는 순간을 화면에서 잡고,
  *     그때부터 궁 쿨타임(챔피언·레벨·아이템 가속, 공식 API 값)을 계산해 센다. 화면에 쿨 숫자가 보이면 그 값을 더 믿는다
- *   - 증강 등급(augment_tiers): 칼바람 나락(무작위 총력전: 아수라장)·아레나에서 증강 선택 창의 이름을 읽어
- *     OP.GG 공개 페이지의 내 챔피언 증강 등급을 옆에 보여 준다
+ *   - 증강 등급(augment_tiers): 칼바람 나락(무작위 총력전: 아수라장)·아레나에서 증강 선택 창의 글자를 읽어
+ *     OP.GG 공개 페이지의 내 챔피언 증강 등급을 카드 아래에 보여 준다(맞추는 계산은 augmentMatch.ts)
  * 화면은 게임 창이 맨 앞일 때 정해진 작은 영역만 찍는다(채팅·시계는 읽지 않는다).
  */
 import { BrowserWindow, screen } from 'electron'
@@ -20,7 +20,8 @@ import { loadFeatures, loadPrefs, type Features } from './settings'
 import { onGameData, markAuxWindow } from './index'
 import { native } from '../native'
 import * as lcu from '../lcu'
-import type { AllyUlt, AugmentEntry, AugmentMatch, FeatureFrame, Scoreboard } from '../../shared/features'
+import { matchAugments, normalized, type CatalogEntry } from './augmentMatch'
+import type { AllyUlt, AugmentMatch, FeatureFrame, Scoreboard } from '../../shared/features'
 
 type Json = Record<string, any>
 
@@ -308,18 +309,15 @@ function allyBoxes(width: number, height: number): { x: number; y: number; w: nu
 // ---------------- 증강 등급 (opgg_stats.py) ----------------
 
 type Mode = 'aram-mayhem' | 'arena'
-let catalog: (AugmentEntry & { aliases: string[] })[] = []
+let catalog: CatalogEntry[] = []
 let catalogKey = ''
 let catalogBusy = false
 let catalogRetryAt = 0
 let augmentMatches: AugmentMatch[] = []
 let lastMatchesAt = 0
 let ownChampion = ''
+let ownChampionIcon: string | null = null
 let ocrLangs: string[] = ['ko']
-
-function normalized(text: string): string {
-  return text.normalize('NFKC').replace(/[^\p{L}\p{N}_]/gu, '').toLowerCase()
-}
 
 function flightText(doc: string): string {
   const parts: string[] = []
@@ -342,6 +340,9 @@ function* walk(value: unknown): Generator<Json> {
   }
 }
 
+// 캐시 파일 모양이 바뀌면 올린다(2: 증강 설명 추가). 예전 모양의 파일은 다시 받는다.
+const CACHE_VERSION = 2
+
 function parseAugments(doc: string, mode: Mode, championId: number | null): Json {
   const text = flightText(doc)
   const found = new Map<string, Json>()
@@ -358,6 +359,8 @@ function parseAugments(doc: string, mode: Mode, championId: number | null): Json
       const icon = String(obj.largeIcon || obj.image_url || obj.image || '')
       if (!obj.name || !icon.includes('augment/')) continue
       const entry: Json = { name: obj.name, id: obj.id, icon, mode }
+      // 설명: 이름이 틀리게 읽혀도 카드의 설명 글로 증강을 알아보는 데 쓴다
+      if (typeof obj.desc === 'string' && obj.desc) entry.desc = obj.desc.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
       if (Number.isInteger(obj.tier)) entry.tier = obj.tier
       for (const [src, dst] of [['win_rate', 'win_rate'], ['pick_rate', 'pick_rate'], ['performance', 'performance'], ['popular', 'pick_rate']])
         if (typeof obj[src] === 'number') entry[dst] = obj[src]
@@ -369,7 +372,7 @@ function parseAugments(doc: string, mode: Mode, championId: number | null): Json
     }
   }
   const patch = /"patch":"([0-9.]+)"/.exec(text)
-  return { source: 'OP.GG', mode, patch: patch ? patch[1] : null, fetched_at: Date.now() / 1000, augments: [...found.values()] }
+  return { source: 'OP.GG', version: CACHE_VERSION, mode, patch: patch ? patch[1] : null, fetched_at: Date.now() / 1000, augments: [...found.values()] }
 }
 
 async function download(url: string): Promise<string> {
@@ -396,7 +399,8 @@ async function loadAugments(mode: Mode, slug: string, championId: number | null,
   let previous: Json | null = null
   try {
     previous = JSON.parse(readFileSync(path, 'utf-8'))
-    if (previous && Date.now() / 1000 - (previous.fetched_at || 0) < 86400 && previous.augments?.length) return previous
+    if (previous && previous.version === CACHE_VERSION && Date.now() / 1000 - (previous.fetched_at || 0) < 86400 && previous.augments?.length)
+      return previous
   } catch {
     /* 없음 */
   }
@@ -442,6 +446,7 @@ async function prepareCatalog(data: Json, mode: Mode): Promise<void> {
   try {
     const slug = own.championId === 'MonkeyKing' ? 'wukong' : own.championId.toLowerCase()
     const id = await championKey(own.championId)
+    ownChampionIcon = id != null ? await lcu.championIcon(id) : null
     const locale = String((await lcu.get<{ locale?: string }>('/riotclient/region-locale'))?.locale || '')
     const chinese = locale.toLowerCase().startsWith('zh')
     ocrLangs = chinese ? ['zh-Hans-CN', 'ko'] : ['ko']
@@ -461,7 +466,7 @@ async function prepareCatalog(data: Json, mode: Mode): Promise<void> {
       if (e.id != null)
         for (const t of translations)
           for (const other of t.augments || []) if (String(other.id) === String(e.id)) aliases.add(other.name)
-      return { name: e.name, tier: e.tier, win_rate: e.win_rate, aliases: [...aliases] }
+      return { name: e.name, tier: e.tier, win_rate: e.win_rate, aliases: [...aliases], desc: e.desc }
     })
   } catch (error) {
     console.warn('[features] 증강 통계를 받지 못했습니다', error)
@@ -498,7 +503,9 @@ async function readScreen(): Promise<void> {
     w: Math.round(rect.width * 0.64),
     h: Math.round(rect.height * 0.48)
   }
-  if (readAugments) regions.push({ x: rect.x + crop.x, y: rect.y + crop.y, w: crop.w, h: crop.h, scale: 1, multi: true })
+  // 낮은 해상도에서는 증강 이름·설명 글자가 작아 두 배로 키워 읽는다
+  if (readAugments)
+    regions.push({ x: rect.x + crop.x, y: rect.y + crop.y, w: crop.w, h: crop.h, scale: rect.height < 1400 ? 2 : 1, multi: true })
   // 글자 읽기에 시간이 걸리므로 숫자는 화면을 찍은 시각 기준으로 센다.
   const captured = Date.now() / 1000
   try {
@@ -514,21 +521,17 @@ async function readScreen(): Promise<void> {
       }
     }
     if (readAugments) {
-      const r = results[i]
-      const matches: AugmentMatch[] = []
-      for (const line of r?.lines || []) {
-        const key = normalized(line.text)
-        const entry = catalog.find((e) => e.aliases.some((a) => normalized(a).length >= 3 && normalized(a) === key))
-        if (entry)
-          matches.push({
-            entry: { name: entry.name, tier: entry.tier, win_rate: entry.win_rate },
-            x: (crop.x + line.x) / rect.width,
-            y: (crop.y + line.y) / rect.height
-          })
+      // 카드가 둘 이상 나란히 읽혔을 때만 결과가 온다. 한 번 못 읽었다고 바로 지우지 않는다(카드 반짝임 등):
+      // 선택 창이 닫히면 frame() 이 잠시 뒤 지운다.
+      const found = matchAugments(results[i]?.lines || [], catalog, rect.height)
+      if (found.length) {
+        augmentMatches = found.map((m) => ({
+          entry: { name: m.entry.name, tier: m.entry.tier, win_rate: m.entry.win_rate },
+          x: (crop.x + m.cx) / rect.width,
+          y: (crop.y + m.cy) / rect.height
+        }))
+        lastMatchesAt = Date.now()
       }
-      const distinct = new Map(matches.map((m) => [normalized(m.entry.name), m]))
-      augmentMatches = distinct.size >= 2 ? [...distinct.values()] : []
-      if (augmentMatches.length) lastMatchesAt = Date.now()
     }
   } catch (error) {
     console.warn('[features] 화면 글자 읽기 실패', error)
@@ -602,12 +605,15 @@ function frame(data: Json): FeatureFrame {
       if (left !== null) ults.push({ index, state: 'cooldown', endsAt: Date.now() + left * 1000 })
     })
   }
-  if (Date.now() - lastMatchesAt > 2500) augmentMatches = []
+  if (Date.now() - lastMatchesAt > 1800) augmentMatches = []
+  const augments = f.augment_tiers ? augmentMatches : []
   return {
     scoreboard: f.item_value ? scoreboard(data) : null,
     ults,
-    augments: f.augment_tiers ? augmentMatches : [],
-    champion: ownChampion
+    augments,
+    champion: ownChampion,
+    // 그림은 증강 선택 창이 떠 있을 때만 보낸다(평소 0.25초마다 보내기엔 크다)
+    championIcon: augments.length ? ownChampionIcon : null
   }
 }
 
@@ -690,5 +696,9 @@ export function registerFeatures(): void {
   setInterval(tick, 250)
   setInterval(watchTab, 8)
   setInterval(() => void watchGems(), 250)
-  setInterval(() => void readScreen(), 1000)
+  // 평소에는 1초마다 읽고, 증강 등급을 보여 주는 동안에는 0.5초마다 읽는다(다시 뽑기로 카드가 바뀌면 빨리 따라가게)
+  let readTick = 0
+  setInterval(() => {
+    if (++readTick % 2 === 0 || augmentMatches.length > 0) void readScreen()
+  }, 500)
 }

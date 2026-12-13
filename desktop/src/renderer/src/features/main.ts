@@ -177,34 +177,76 @@ function drawUlts(w: number, h: number): void {
 const TIER_COLOR: Record<number, string> = { 0: '#FFCE50', 1: '#F8BC36', 2: '#C5CDE0', 3: '#CB9B76', 4: '#A18BBF', 5: '#8995A5' }
 const TIER_LABEL: Record<number, string> = { 0: 'OP', 1: 'S', 2: 'A', 3: 'B', 4: 'C', 5: 'D' }
 
-/** 어두운 패널과 방패 모양 등급 배지 */
+// 내 챔피언 그림(증강을 보여 줄 때만 프레임에 실려 온다). 다 불러오면 다시 그린다.
+let iconSrc = ''
+let iconImage: HTMLImageElement | null = null
+function championImage(): HTMLImageElement | null {
+  const src = frame?.championIcon
+  if (!src) return null
+  if (src !== iconSrc) {
+    iconSrc = src
+    iconImage = new Image()
+    iconImage.onload = () => draw()
+    iconImage.src = src
+  }
+  return iconImage && iconImage.complete && iconImage.naturalWidth ? iconImage : null
+}
+
+/**
+ * 증강 카드 아래 가운데에 어두운 패널: 윗줄에 내 챔피언 이름과 그림, 아랫줄에 "Tier"와 방패 모양 등급 배지.
+ * m.x, m.y 는 증강 이름 줄의 가운데(= 카드 가운데)이고, 패널은 거기서 카드 아랫단까지 내려 그린다(1080p 기준 225).
+ */
 function drawAugment(m: AugmentMatch, w: number, h: number): void {
   const f = h / 1080
   const tier = m.entry.tier
   if (typeof tier !== 'number' && typeof m.entry.win_rate !== 'number') return
-  const x = m.x * w
-  const y = m.y * h - 72 * f
-  const rw = 176 * f
-  const rh = 68 * f
-  ctx.fillStyle = 'rgba(12,13,19,0.92)'
+  const pw = 116 * f
+  const ph = 64 * f
+  const cx = m.x * w
+  const x = cx - pw / 2
+  const y = m.y * h + 225 * f
+  ctx.fillStyle = 'rgba(12,13,19,0.94)'
   ctx.beginPath()
-  ctx.roundRect(x, y, rw, rh, 4 * f)
+  ctx.roundRect(x, y, pw, ph, 4 * f)
   ctx.fill()
-  ctx.fillStyle = '#EEEFF3'
-  ctx.font = font(13 * f)
-  ctx.textAlign = 'center'
+  ctx.lineWidth = Math.max(1, f)
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'
+  ctx.stroke()
+
+  // 윗줄: 챔피언 이름 + 그림(둘을 합쳐 가운데 정렬)
+  const label = (frame?.champion || m.entry.name).toUpperCase()
+  const icon = championImage()
+  const iw = icon ? 18 * f : 0
+  const gap = icon ? 6 * f : 0
+  ctx.font = font(10.5 * f)
   ctx.textBaseline = 'middle'
-  ctx.fillText(frame?.champion ? frame.champion.toUpperCase() : m.entry.name, x + rw / 2, y + 17 * f, rw - 16 * f)
+  ctx.textAlign = 'left'
+  const room = pw - 14 * f - iw - gap
+  const tw = Math.min(ctx.measureText(label).width, room)
+  const left = cx - (tw + gap + iw) / 2
+  const rowY = y + 18 * f
+  ctx.fillStyle = '#C9CDD8'
+  ctx.fillText(label, left, rowY + 0.5 * f, room)
+  if (icon) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(left + tw + gap, rowY - iw / 2, iw, iw, 3 * f)
+    ctx.clip()
+    ctx.drawImage(icon, left + tw + gap, rowY - iw / 2, iw, iw)
+    ctx.restore()
+  }
+
+  // 아랫줄: Tier + 등급 배지
   if (typeof tier === 'number') {
     const color = TIER_COLOR[tier] || '#BCC5D4'
-    const center = x + rw / 2 + 20 * f
+    const center = cx + 15 * f
+    const sw = 19 * f
+    const sh = 23 * f
     const top = y + 34 * f
-    const sw = 22 * f
-    const sh = 28 * f
     ctx.beginPath()
-    ctx.moveTo(center - sw / 2, top + 3 * f)
+    ctx.moveTo(center - sw / 2, top + 2.5 * f)
     ctx.lineTo(center, top)
-    ctx.lineTo(center + sw / 2, top + 3 * f)
+    ctx.lineTo(center + sw / 2, top + 2.5 * f)
     ctx.lineTo(center + sw / 2, top + sh * 0.67)
     ctx.lineTo(center, top + sh)
     ctx.lineTo(center - sw / 2, top + sh * 0.67)
@@ -217,16 +259,20 @@ function drawAugment(m: AugmentMatch, w: number, h: number): void {
     ctx.lineWidth = Math.max(1, f)
     ctx.strokeStyle = shade(color, 1.25)
     ctx.stroke()
+    const text = TIER_LABEL[tier] ?? String(tier)
     ctx.fillStyle = '#221E17'
-    ctx.font = font(15 * f)
-    ctx.fillText(TIER_LABEL[tier] ?? String(tier), center, top + sh * 0.4)
+    ctx.font = font((text.length > 1 ? 10 : 13) * f, 800)
+    ctx.textAlign = 'center'
+    ctx.fillText(text, center, top + sh * 0.44)
     ctx.fillStyle = '#E5E6EC'
-    ctx.font = font(14 * f)
+    ctx.font = font(11.5 * f)
     ctx.textAlign = 'right'
-    ctx.fillText('Tier', center - sw / 2 - 8 * f, top + sh / 2)
+    ctx.fillText('Tier', center - sw / 2 - 7 * f, top + sh / 2)
   } else if (typeof m.entry.win_rate === 'number') {
-    ctx.font = font(13 * f)
-    ctx.fillText(`${m.entry.win_rate.toFixed(1)}% WR`, x + rw / 2, y + 48 * f)
+    ctx.fillStyle = '#E5E6EC'
+    ctx.font = font(12 * f)
+    ctx.textAlign = 'center'
+    ctx.fillText(`${m.entry.win_rate.toFixed(1)}% WR`, cx, y + 46 * f)
   }
 }
 

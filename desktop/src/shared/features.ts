@@ -28,7 +28,8 @@ export interface AugmentEntry {
 
 export interface AugmentMatch {
   entry: AugmentEntry
-  x: number // 게임 화면 안의 비율(0~1)
+  // 증강 이름 줄의 가운데(카드 가운데와 같다). 게임 화면 안의 비율(0~1)
+  x: number
   y: number
 }
 
@@ -37,4 +38,5 @@ export interface FeatureFrame {
   ults: AllyUlt[]
   augments: AugmentMatch[]
   champion: string // 증강 패널 제목(내 챔피언)
+  championIcon: string | null // 내 챔피언 그림(data URL). 증강을 보여 줄 때만 온다
 }
