@@ -9,7 +9,6 @@
  */
 import { ipcMain } from 'electron'
 import * as lcu from './lcu'
-import { analyze } from './ongoingAnalysis'
 
 type Json = Record<string, any>
 
@@ -288,7 +287,6 @@ async function quitClient(): Promise<void> {
 const actions: Record<string, (...args: any[]) => Promise<unknown> | unknown> = {
   currentSelection: () => call('GET', '/lol-champ-select/v1/session'),
   selectSkin: (skinId: number) => call('PATCH', '/lol-champ-select/v1/session/my-selection', { selectedSkinId: Number(skinId) }),
-  ongoingAnalysis: analyze,
   championMastery: async (puuid: string) => call('GET', `/lol-champion-mastery/v1/${enc(puuid)}/champion-mastery`),
   progress,
   dodge,

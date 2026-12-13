@@ -81,21 +81,3 @@ test('SGP 형식을 전적과 상세 화면에 사용할 LCU 형식으로 변환
   assert.equal(game.teams[0].towerKills, 5)
   assert.equal(sgp.normalize({ metadata: {} }), null)
 })
-test('같은 게임의 상대 팀 참가자를 사전 구성 팀으로 잘못 묶지 않는다', () => {
-  const h = harness()
-  const { premades } = h.load('src/main/ongoingAnalysis')
-  const g = (id, team) => ({
-    gameId: id,
-    participantIdentities: [
-      { participantId: 1, player: { puuid: 'a' } },
-      { participantId: 2, player: { puuid: 'b' } }
-    ],
-    participants: [
-      { participantId: 1, teamId: 100 },
-      { participantId: 2, teamId: team }
-    ]
-  })
-  assert.equal(premades({ a: [g(1, 200)], b: [g(1, 200)] }, 1).length, 0)
-  assert.equal(premades({ a: [g(1, 100), g(1, 100)], b: [g(1, 100)] }, 2).length, 0)
-  assert.equal(premades({ a: [g(1, 100)], b: [g(1, 100)] }, 1)[0].games, 1)
-})
