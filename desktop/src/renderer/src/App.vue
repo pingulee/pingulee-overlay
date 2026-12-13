@@ -118,13 +118,15 @@ onMounted(async () => {
           <PlayerTabsBar class="no-drag" />
           <div class="spacer" />
           <RespawnTimer v-if="respawnEnabled" class="no-drag" />
+          <!-- 계정·테마·언어·업데이트 내역은 한 묶음으로 붙여 둔다(헤더의 넓은 간격을 받지 않게) -->
+          <div class="tools no-drag">
           <button class="account no-drag" :title="profile?.name || ''" @click="openAccount">
             <img v-if="avatar" :src="avatar" class="account-avatar" alt="" />
             <span v-else class="account-avatar account-fallback" />
             <span class="account-name">{{ profile?.name }}</span>
           </button>
           <button
-            class="notes-btn icon-btn no-drag"
+            class="notes-btn no-drag"
             :title="t('settings.theme') + ': ' + t(isDark ? 'theme.dark' : 'theme.light')"
             @click="toggleTheme"
           >
@@ -137,7 +139,7 @@ onMounted(async () => {
             </svg>
           </button>
           <n-popselect :value="lang" :options="langOptions" trigger="click" @update:value="setLang">
-            <button class="notes-btn icon-btn no-drag" :title="t('settings.language')">
+            <button class="notes-btn no-drag" :title="t('settings.language')">
               <svg viewBox="0 0 24 24" width="19" height="19">
                 <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" />
                 <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
@@ -150,6 +152,7 @@ onMounted(async () => {
               <path d="M14 3v5h5M9 13h6M9 17h6M9 9h1" />
             </svg>
           </button>
+          </div>
           <TitleControls class="no-drag" />
         </header>
 
@@ -279,10 +282,16 @@ onMounted(async () => {
 .spacer {
   flex: 1;
 }
-.notes-btn {
-  width: 32px;
-  height: 32px;
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   margin-right: 6px;
+  flex-shrink: 0;
+}
+.notes-btn {
+  width: 30px;
+  height: 30px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -294,10 +303,26 @@ onMounted(async () => {
 .notes-btn:hover {
   background: var(--row-hover);
 }
-/* 테마·언어 아이콘은 서로 붙여 둔다 */
-.icon-btn {
-  margin-right: 0;
+/* 마우스를 올리면 아이콘이 살짝 기울고, 누르는 동안은 작아진다 */
+.notes-btn svg {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+.notes-btn:hover svg {
+  transform: rotate(-14deg) scale(1.1);
+}
+.notes-btn:active svg {
+  transform: rotate(-14deg) scale(0.92);
+}
+@media (prefers-reduced-motion: reduce) {
+  .notes-btn svg {
+    transition: none;
+  }
+  .notes-btn:hover svg,
+  .notes-btn:active svg {
+    transform: none;
+  }
+}
+
 .notes-btn path {
   stroke: var(--muted);
   stroke-width: 1.8;
@@ -313,7 +338,7 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   height: 32px;
-  margin-right: 8px;
+  margin-right: 2px;
   padding: 0 10px 0 4px;
   border: 0;
   border-radius: 16px;
