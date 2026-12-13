@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { NSelect, NSwitch, NInputNumber } from 'naive-ui'
-import { useT, type Lang } from '../i18n'
+import { NSwitch, NInputNumber } from 'naive-ui'
+import { useT } from '../i18n'
 import { settingsPage } from '../navigation'
 import OverlaySettings from '../components/OverlaySettings.vue'
 import ClientUxSettings from '../components/toolkit/ClientUxSettings.vue'
@@ -18,17 +18,6 @@ async function setStreamerMode(value: boolean): Promise<void> {
   streamerMode.value = (await window.pinglee.setOverlayPrefs({ capture_protection: value })).capture_protection
 }
 
-const props = defineProps<{
-  lang: Lang
-  languages: { code: Lang; label: string }[]
-  themeName: 'dark' | 'light'
-}>()
-
-const emit = defineEmits<{
-  (e: 'update-lang', value: Lang): void
-  (e: 'update-theme', value: 'dark' | 'light'): void
-}>()
-
 const t = useT()
 // 헤더에서 정한 페이지(설정 탭: 프로그램, 계정 칩: 계정)
 const page = settingsPage
@@ -39,12 +28,6 @@ const navItems = computed(() => [
   { key: 'client', label: t.value('settings.client') },
   { key: 'automation', label: t.value('settings.automation') },
   { key: 'overlay', label: t.value('settings.overlay') }
-])
-
-const langOptions = computed(() => props.languages.map((l) => ({ label: l.label, value: l.code })))
-const themeOptions = computed(() => [
-  { label: t.value('theme.dark'), value: 'dark' },
-  { label: t.value('theme.light'), value: 'light' }
 ])
 
 // 업데이트 상태 문구
@@ -155,32 +138,6 @@ watch(autostart, (v) => {
       </template>
 
       <template v-else-if="page === 'program'">
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('settings.language') }}</div>
-            <div class="desc">{{ t('settings.languageDesc') }}</div>
-          </div>
-          <n-select
-            class="control"
-            :value="lang"
-            :options="langOptions"
-            @update:value="(v: Lang) => emit('update-lang', v)"
-          />
-        </div>
-
-        <div class="row">
-          <div class="label">
-            <div class="title">{{ t('settings.theme') }}</div>
-            <div class="desc">{{ t('settings.themeDesc') }}</div>
-          </div>
-          <n-select
-            class="control"
-            :value="themeName"
-            :options="themeOptions"
-            @update:value="(v: 'dark' | 'light') => emit('update-theme', v)"
-          />
-        </div>
-
         <div class="row">
           <div class="label">
             <div class="title">{{ t('settings.autostart') }}</div>

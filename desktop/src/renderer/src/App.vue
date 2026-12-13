@@ -2,8 +2,8 @@
 import { playerTitle } from './names'
 import ChangelogPanel from './components/ChangelogPanel.vue'
 import { ref, onMounted, computed, watch } from 'vue'
-import { NConfigProvider } from 'naive-ui'
-import { naiveTheme, themeOverrides, themeName, setTheme } from './theme'
+import { NConfigProvider, NPopselect } from 'naive-ui'
+import { naiveTheme, themeOverrides, isDark, setTheme } from './theme'
 import { lang, setLang, LANGUAGES, useT } from './i18n'
 import TitleControls from './components/TitleControls.vue'
 import SettingsView from './views/SettingsView.vue'
@@ -23,6 +23,11 @@ import './updates'
 import { settingsPage } from './navigation'
 
 const t = useT()
+// 오른쪽 위 아이콘: 테마는 누를 때마다 다크·라이트가 바뀌고, 언어는 눌러서 고른다
+const langOptions = LANGUAGES.map((l) => ({ label: l.label, value: l.code }))
+function toggleTheme(): void {
+  setTheme(isDark.value ? 'light' : 'dark')
+}
 const notesOpen = ref(false)
 const tab = ref<'history' | 'ongoing' | 'toolkit' | 'settings'>('history')
 const maximized = ref(false)
@@ -118,6 +123,27 @@ onMounted(async () => {
             <span v-else class="account-avatar account-fallback" />
             <span class="account-name">{{ profile?.name }}</span>
           </button>
+          <button
+            class="notes-btn icon-btn no-drag"
+            :title="t('settings.theme') + ': ' + t(isDark ? 'theme.dark' : 'theme.light')"
+            @click="toggleTheme"
+          >
+            <svg v-if="isDark" viewBox="0 0 24 24" width="19" height="19">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" width="19" height="19">
+              <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
+              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+            </svg>
+          </button>
+          <n-popselect :value="lang" :options="langOptions" trigger="click" @update:value="setLang">
+            <button class="notes-btn icon-btn no-drag" :title="t('settings.language')">
+              <svg viewBox="0 0 24 24" width="19" height="19">
+                <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" />
+                <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+              </svg>
+            </button>
+          </n-popselect>
           <button class="notes-btn no-drag" :title="t('notes.title')" @click="notesOpen = true">
             <svg viewBox="0 0 24 24" width="19" height="19">
               <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
@@ -141,14 +167,7 @@ onMounted(async () => {
 
         <ToolkitView v-else-if="tab === 'toolkit'" />
 
-        <SettingsView
-          v-else
-          :lang="lang"
-          :languages="LANGUAGES"
-          :theme-name="themeName"
-          @update-lang="setLang"
-          @update-theme="setTheme"
-        />
+        <SettingsView v-else />
         </main>
         <ChangelogPanel v-if="notesOpen" @close="notesOpen = false" />
       </template>
@@ -274,6 +293,10 @@ onMounted(async () => {
 }
 .notes-btn:hover {
   background: var(--row-hover);
+}
+/* 테마·언어 아이콘은 서로 붙여 둔다 */
+.icon-btn {
+  margin-right: 0;
 }
 .notes-btn path {
   stroke: var(--muted);
