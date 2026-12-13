@@ -31,6 +31,8 @@ export interface AugmentMatch {
   // 증강 이름 줄의 가운데(카드 가운데와 같다). 게임 화면 안의 비율(0~1)
   x: number
   y: number
+  // 이름 줄의 윗단(비율). 등급 패널은 이 바로 위에 그린다
+  top: number
 }
 
 export interface FeatureFrame {

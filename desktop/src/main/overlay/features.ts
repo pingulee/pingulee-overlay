@@ -5,7 +5,7 @@
  *   - 아군 궁극기(ally_ultimate): 아군 초상화 위 초록 보석(궁 준비 표시)이 꺼지는 순간을 화면에서 잡고,
  *     그때부터 궁 쿨타임(챔피언·레벨·아이템 가속, 공식 API 값)을 계산해 센다. 화면에 쿨 숫자가 보이면 그 값을 더 믿는다
  *   - 증강 등급(augment_tiers): 칼바람 나락(무작위 총력전: 아수라장)·아레나에서 증강 선택 창의 글자를 읽어
- *     OP.GG 공개 페이지의 내 챔피언 증강 등급을 카드 아래에 보여 준다(맞추는 계산은 augmentMatch.ts)
+ *     OP.GG 공개 페이지의 내 챔피언 증강 등급을 증강 이름 바로 위에 보여 준다(맞추는 계산은 augmentMatch.ts)
  * 화면은 게임 창이 맨 앞일 때 정해진 작은 영역만 찍는다(채팅·시계는 읽지 않는다).
  */
 import { BrowserWindow, screen } from 'electron'
@@ -528,7 +528,8 @@ async function readScreen(): Promise<void> {
         augmentMatches = found.map((m) => ({
           entry: { name: m.entry.name, tier: m.entry.tier, win_rate: m.entry.win_rate },
           x: (crop.x + m.cx) / rect.width,
-          y: (crop.y + m.cy) / rect.height
+          y: (crop.y + m.cy) / rect.height,
+          top: (crop.y + m.top) / rect.height
         }))
         lastMatchesAt = Date.now()
       }

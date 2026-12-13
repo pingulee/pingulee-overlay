@@ -21,11 +21,16 @@ test('증강 선택 창: 이름이 틀리게 읽혀도(무한 반복 → 하 바
     assert.ok(!lines.some((l) => l.text === '무한 반복'), size)
     const found = matchAugments(lines, fixture.catalog, height)
     assert.deepEqual(names(found), WANT, size)
-    // 카드 가운데(화면의 30.8%·50%·69.2%)와 이름 높이(41.1%)를 짚는다: 패널을 이 아래에 그린다
+    // 카드 가운데(화면의 30.8%·50%·69.2%)와 이름 높이(41.1%)를 짚는다: 패널을 이름 바로 위에 그린다
     const x = found.map((f) => (Math.round(width * 0.18) + f.cx) / width)
     const y = found.map((f) => (Math.round(height * 0.22) + f.cy) / height)
     ;[0.308, 0.5, 0.692].forEach((want, i) => assert.ok(Math.abs(x[i] - want) < 0.012, `${size} x${i} ${x[i]}`))
     y.forEach((v, i) => assert.ok(Math.abs(v - 0.411) < 0.012, `${size} y${i} ${v}`))
+    // 이름 줄의 윗단은 가운데보다 조금 위(글자 반 줄)이고, 세 장이 같은 높이다
+    found.forEach((f, i) => {
+      assert.ok(f.top < f.cy && f.cy - f.top < height * 0.03, `${size} top${i} ${f.top} ${f.cy}`)
+      assert.ok(Math.abs(f.top - found[0].top) < height * 0.012, `${size} top${i} ${f.top}`)
+    })
   }
 })
 
@@ -34,6 +39,7 @@ test('증강 선택 창: 이름 줄이 하나도 안 읽힌 카드는 옆 카드
   const found = matchAugments(lines, fixture.catalog, 1440)
   assert.deepEqual(names(found), WANT)
   assert.ok(Math.abs(found[1].cy - found[0].cy) < 1)
+  assert.ok(Math.abs(found[1].top - found[0].top) < 1)
 })
 
 test('증강 선택 창이 아니면 아무것도 내지 않는다', () => {

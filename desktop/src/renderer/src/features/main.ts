@@ -15,6 +15,7 @@ const canvas = document.getElementById('features') as HTMLCanvasElement
 const ctx = canvas.getContext('2d')!
 let frame: FeatureFrame | null = null
 let tab = false
+let tabQuiet = false // 증강이 보이는 동안 누른 Tab: 뗄 때까지 골드 비교를 숨긴다
 
 function resize(): void {
   const ratio = window.devicePixelRatio || 1
@@ -193,8 +194,8 @@ function championImage(): HTMLImageElement | null {
 }
 
 /**
- * 증강 카드 아래 가운데에 어두운 패널: 윗줄에 내 챔피언 이름과 그림, 아랫줄에 "Tier"와 방패 모양 등급 배지.
- * m.x, m.y 는 증강 이름 줄의 가운데(= 카드 가운데)이고, 패널은 거기서 카드 아랫단까지 내려 그린다(1080p 기준 225).
+ * 증강 이름 바로 위(Blitz 와 같은 자리)에 어두운 패널: 윗줄에 내 챔피언 이름과 그림, 아랫줄에 "Tier"와 방패 모양 등급 배지.
+ * m.x 는 증강 이름 줄의 가운데(= 카드 가운데), m.top 은 이름 줄의 윗단이다.
  */
 function drawAugment(m: AugmentMatch, w: number, h: number): void {
   const f = h / 1080
@@ -204,7 +205,7 @@ function drawAugment(m: AugmentMatch, w: number, h: number): void {
   const ph = 64 * f
   const cx = m.x * w
   const x = cx - pw / 2
-  const y = m.y * h + 225 * f
+  const y = m.top * h - 4 * f - ph
   ctx.fillStyle = 'rgba(12,13,19,0.94)'
   ctx.beginPath()
   ctx.roundRect(x, y, pw, ph, 4 * f)
@@ -287,7 +288,10 @@ function draw(): void {
   const h = window.innerHeight
   ctx.clearRect(0, 0, w, h)
   if (!frame) return
-  if (tab) drawScoreboard(w, h)
+  // 증강 선택 창이 떠 있는 동안에는 Tab 을 눌러도 골드 비교를 그리지 않는다(증강 카드와 등급을 가리지 않게).
+  // 누른 채로 증강을 잠깐 못 읽어도 다시 나타나지 않도록, 그 Tab 을 뗄 때까지 유지한다.
+  if (tab && frame.augments.length) tabQuiet = true
+  if (tab && !tabQuiet) drawScoreboard(w, h)
   drawUlts(w, h)
   for (const m of frame.augments) drawAugment(m, w, h)
 }
@@ -303,6 +307,7 @@ window.pingleeFeatures.onFrame((next) => {
 })
 window.pingleeFeatures.onTab((down) => {
   tab = down
+  if (!down) tabQuiet = false
   draw()
 })
 // 궁 쿨 숫자가 바뀌는 순간을 놓치지 않도록 자주 다시 그린다

@@ -31,6 +31,8 @@ export interface Found<T extends CatalogEntry = CatalogEntry> {
   /** 이름 줄의 가운데(읽은 그림 안의 좌표). 이름은 카드 가운데에 정렬돼 있어 카드 가운데와 같다 */
   cx: number
   cy: number
+  /** 이름 줄의 윗단. 등급 패널을 이름 바로 위에 얹을 때 쓴다 */
+  top: number
 }
 
 export function normalized(text: string): string {
@@ -164,11 +166,18 @@ export function matchAugments<T extends CatalogEntry>(lines: OcrLine[], catalog:
       const tops = [...column].sort((a, b) => a.cy - b.cy)
       line = tops.find((l) => l.h >= median * 1.2) || tops[0]
     }
-    found.push({ entry: best.p.entry, cx: line.cx, cy: line.cy, anchored })
+    found.push({ entry: best.p.entry, cx: line.cx, cy: line.cy, top: line.y, anchored })
   }
   // 이름 줄을 못 찾은 카드는 높이를 짐작한 것이라, 이름 줄을 찾은 카드의 높이에 맞춘다(이름은 모두 같은 높이다)
-  const sure = found.filter((f) => f.anchored).map((f) => f.cy).sort((a, b) => a - b)
-  if (sure.length) for (const f of found) if (!f.anchored) f.cy = sure[Math.floor(sure.length / 2)]
+  const sure = found.filter((f) => f.anchored).sort((a, b) => a.cy - b.cy)
+  if (sure.length) {
+    const middle = sure[Math.floor(sure.length / 2)]
+    for (const f of found)
+      if (!f.anchored) {
+        f.cy = middle.cy
+        f.top = middle.top
+      }
+  }
 
   // 같은 증강이 두 번 나오면 하나만, 그리고 같은 높이에 나란한 카드끼리만 남긴다
   const distinct = [...new Map(found.map((f) => [normalized(f.entry.name), f])).values()]
@@ -178,5 +187,5 @@ export function matchAugments<T extends CatalogEntry>(lines: OcrLine[], catalog:
     if (near.length > group.length) group = near
   }
   if (group.length < 2) return []
-  return group.sort((a, b) => a.cx - b.cx).map(({ entry, cx, cy }) => ({ entry, cx, cy }))
+  return group.sort((a, b) => a.cx - b.cx).map(({ entry, cx, cy, top }) => ({ entry, cx, cy, top }))
 }
