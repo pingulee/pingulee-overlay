@@ -6,13 +6,16 @@
  *   - 로비: /lol-lobby/v2/lobby 의 members
  */
 import * as lcu from './lcu'
+import * as sgp from './sgp'
 
 const EMPTY_PUUID = '00000000-0000-0000-0000-000000000000'
 const IN_GAME = ['GameStart', 'InProgress', 'WaitingForStats', 'PreEndOfGame', 'EndOfGame', 'Reconnect']
 const CACHE_MS = 3 * 60 * 1000
 const HISTORY_COUNT = 20
-// 지금 모드만 고르므로 넉넉히 읽는다(LCU 는 한 번에 최대 100판)
+// Riot 서버에서 못 읽을 때만 쓴다: 롤 클라이언트는 모드를 골라 주지 않아 넉넉히 읽는다(한 번에 최대 100판)
 const FETCH_COUNT = 100
+// 롤 클라이언트를 거친 전적 조회는 느리다(10명을 한꺼번에 물으면 20초 넘게 걸리기도 한다)
+const LCU_HISTORY_TIMEOUT = 30000
 
 /** 지금 하고 있는(로비·픽창·게임) 큐. 전적은 이 큐만 보여 준다. -1 이면 모름(전부 보여 줌). */
 let currentQueueId = -1
@@ -124,20 +127,41 @@ export async function teams(): Promise<OngoingTeams> {
 const cache = new Map<string, { at: number; data: PlayerInfo }>()
 const inflight = new Map<string, Promise<PlayerInfo | null>>()
 
+let sgpRetryAt = 0
+
+/**
+ * 최근 전적 원본(LCU 모양). League Akari 처럼 Riot 서버(SGP)에서 지금 모드만 바로 읽는다(10명이 1초 안팎).
+ * 그 서버를 못 쓰면(지원하지 않는 지역·로그인 문제) 롤 클라이언트를 거쳐 읽는다. null 이면 읽지 못한 것.
+ */
+async function recentGames(puuid: string, queueId: number): Promise<Record<string, any>[] | null> {
+  if (Date.now() >= sgpRetryAt) {
+    try {
+      return await sgp.history(puuid, 0, HISTORY_COUNT, undefined, queueId >= 0 ? queueId : undefined)
+    } catch {
+      // 한 번 안 되면 잠깐은 다시 묻지 않는다(10명이 저마다 기다렸다가 넘어오면 더 느리다)
+      sgpRetryAt = Date.now() + 60000
+    }
+  }
+  const history = await lcu.get<Record<string, any>>(
+    `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${FETCH_COUNT - 1}`,
+    LCU_HISTORY_TIMEOUT
+  )
+  if (!history) return null
+  const container = history.games || {}
+  return Array.isArray(container) ? container : container.games || []
+}
+
 async function loadPlayer(puuid: string, queueId: number): Promise<PlayerInfo | null> {
-  const summoner = await lcu.get<Record<string, any>>('/lol-summoner/v2/summoners/puuid/' + puuid)
-  if (!summoner) return null
-  const [stats, history, queues] = await Promise.all([
+  // 소환사·랭크·전적을 한꺼번에 묻는다(차례로 물으면 그만큼 늦는다)
+  const [summoner, stats, games, queues] = await Promise.all([
+    lcu.get<Record<string, any>>('/lol-summoner/v2/summoners/puuid/' + puuid),
     lcu.get<unknown>('/lol-ranked/v1/ranked-stats/' + puuid),
-    lcu.get<Record<string, any>>(
-      `/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=${FETCH_COUNT - 1}`
-    ),
+    recentGames(puuid, queueId),
     lcu.loadQueues()
   ])
-  const container = history?.games || {}
-  const games: Record<string, any>[] = Array.isArray(container) ? container : container.games || []
+  if (!summoner) return null
   const matches: lcu.MatchRow[] = []
-  for (const g of games) {
+  for (const g of games || []) {
     const row = await lcu.parseMatch(g, puuid, queues)
     if (row) matches.push(row)
   }
@@ -157,7 +181,7 @@ async function loadPlayer(puuid: string, queueId: number): Promise<PlayerInfo | 
     tag: String(summoner.tagLine || ''),
     level: summoner.summonerLevel ?? null,
     icon: await lcu.profileIcon(summoner.profileIconId),
-    privacy: summoner.privacy === 'PRIVATE' && !history,
+    privacy: summoner.privacy === 'PRIVATE' && !games?.length,
     solo: lcu.rankedEntry(stats, 'RANKED_SOLO_5x5'),
     flex: lcu.rankedEntry(stats, 'RANKED_FLEX_SR'),
     matches,

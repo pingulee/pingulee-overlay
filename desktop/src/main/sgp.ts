@@ -4,13 +4,22 @@ import config from './leagueServers'
 import { mapSgpGameSummaryToLcu0Format } from '../shared/akari/sgp-mapper'
 type Json = Record<string, any>
 const servers = config.servers as Record<string, { common: string | null; matchHistory: string | null }>
+// 지금 접속한 서버는 잘 바뀌지 않는다. 진행 중인 게임이 10명을 한꺼번에 물을 때마다 다시 묻지 않게 잠깐 기억한다.
+let currentServer: { at: number; value: Promise<string> } | null = null
+function current(): Promise<string> {
+  if (currentServer && Date.now() - currentServer.at < 30000) return currentServer.value
+  const value = Promise.all([lcu.get<Json>('/riotclient/region-locale'), lcu.get<Json>('/lol-login/v1/session')]).then(
+    ([region, login]) => {
+      const r = String(region?.region || '').toUpperCase()
+      if (!r) currentServer = null // 클라이언트가 꺼져 있으면 기억하지 않는다
+      return r === 'TENCENT' ? `TENCENT_${login?.rsoPlatformId || ''}` : r
+    }
+  )
+  currentServer = { at: Date.now(), value }
+  return value
+}
 export async function availability(): Promise<{ current: string; servers: string[] }> {
-  const [region, login] = await Promise.all([
-    lcu.get<Json>('/riotclient/region-locale'),
-    lcu.get<Json>('/lol-login/v1/session')
-  ])
-  const r = String(region?.region || '').toUpperCase()
-  return { current: r === 'TENCENT' ? `TENCENT_${login?.rsoPlatformId || ''}` : r, servers: Object.keys(servers) }
+  return { current: await current(), servers: Object.keys(servers) }
 }
 async function remote(
   server: string,

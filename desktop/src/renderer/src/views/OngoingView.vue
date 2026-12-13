@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 진행 중인 게임: 로비·챔피언 선택·게임 중 같이 하는 플레이어 카드 (League Akari 의 Ongoing Game 을 따름)
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { status } from '../lcu'
 import { useT } from '../i18n'
 import type { OngoingTeams } from '../../../preload/index'
@@ -22,6 +22,11 @@ onMounted(() => {
   timer = setInterval(poll, 3000)
 })
 onBeforeUnmount(() => timer && clearInterval(timer))
+// 단계가 바뀌면(챔피언 선택 시작·게임 시작 등) 다음 차례를 기다리지 않고 바로 다시 읽는다
+watch(
+  () => [status.value.connected, status.value.phase],
+  () => void poll()
+)
 
 const phaseLabel = computed(() => t.value('phase.' + (status.value.phase || 'None')))
 const live = computed(() => ['ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(status.value.phase || ''))
