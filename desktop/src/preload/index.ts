@@ -174,6 +174,7 @@ const api = {
   setMinimizeToTray: (value: boolean) => ipcRenderer.send('app:set-minimize-to-tray', value),
   setTrayLabels: (labels: { open: string; quit: string }) => ipcRenderer.send('app:tray-labels', labels),
   setAutostart: (value: boolean) => ipcRenderer.send('app:set-autostart', value),
+  getAutostart: (): Promise<boolean> => ipcRenderer.invoke('app:get-autostart'),
   lcuStatus: (): Promise<LcuStatus> => ipcRenderer.invoke('lcu:status'),
   lcuMatches: (begin: number, count: number): Promise<MatchHistory> =>
     ipcRenderer.invoke('lcu:matches', begin, count),

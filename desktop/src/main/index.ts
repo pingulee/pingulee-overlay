@@ -324,11 +324,19 @@ ipcMain.handle('discord:logout', () => {
 ipcMain.on('app:set-minimize-to-tray', (_e, value: boolean) => {
   minimizeToTray = value
 })
-// 시작 시 실행: Windows 로그인 항목 등록. 개발 실행(electron.exe)은 등록하지 않는다.
-ipcMain.on('app:set-autostart', (_e, value: boolean) => {
-  if (!app.isPackaged) return
-  app.setLoginItemSettings({ openAtLogin: Boolean(value), path: process.execPath })
+// 시작 시 실행: Windows 로그인 항목 등록. 개발 실행(electron.exe)은 앱 폴더를 함께 넘겨야 핑구리가 뜬다.
+// 이름은 항상 'pinglee' 하나만 써서 다른 버전의 등록이 따로 남지 않게 한다.
+const loginItem = (): { path: string; args: string[] } => ({
+  path: process.execPath,
+  args: app.isPackaged ? [] : [`"${app.getAppPath()}"`]
 })
+ipcMain.on('app:set-autostart', (_e, value: boolean) => {
+  app.setLoginItemSettings({ ...loginItem(), name: 'pinglee', openAtLogin: Boolean(value) })
+})
+// 설정 화면의 스위치는 저장해 둔 값이 아니라 실제 등록 상태를 보여 준다
+ipcMain.handle('app:get-autostart', () =>
+  app.getLoginItemSettings(loginItem()).launchItems.some((item) => item.name === 'pinglee' && item.enabled)
+)
 ipcMain.on('app:tray-labels',(_e, labels: { open: string; quit: string }) => {
   if (labels?.open && labels?.quit) {
     trayLabels = labels

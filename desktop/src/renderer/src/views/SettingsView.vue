@@ -96,17 +96,18 @@ async function fixWindow(): Promise<void> {
   fixBusy.value = false
 }
 
-const autostart = ref(localStorage.getItem('pinglee.autostart') === 'true')
+const autostart = ref(false)
+void window.pinglee.getAutostart().then((v) => (autostart.value = Boolean(v)))
 const tray = ref(localStorage.getItem('pinglee.tray') !== 'false')
 
 watch(tray, (v) => {
   localStorage.setItem('pinglee.tray', String(v))
   window.pinglee.setMinimizeToTray(v)
 })
-watch(autostart, (v) => {
-  localStorage.setItem('pinglee.autostart', String(v))
+function changeAutostart(v: boolean): void {
+  autostart.value = v
   window.pinglee.setAutostart(v)
-})
+}
 </script>
 
 <template>
@@ -143,7 +144,7 @@ watch(autostart, (v) => {
             <div class="title">{{ t('settings.autostart') }}</div>
             <div class="desc">{{ t('settings.autostartDesc') }}</div>
           </div>
-          <n-switch v-model:value="autostart" />
+          <n-switch :value="autostart" @update:value="changeAutostart" />
         </div>
 
         <div class="row">

@@ -35,6 +35,7 @@ Object.assign(api, {
   setOngoingWindow: async () => true,
   setInGameSend: async () => [],
   getSettingsLock: async () => false,
+  getAutostart: async () => false,
   respawn: async () => ({ isDead: false, timeLeft: 0, totalTime: 0 }),
   updateStatus: async () => ({ state: 'idle', current: '1.0.0', latest: null }),
   ongoingPlayer: async (puuid) => {
