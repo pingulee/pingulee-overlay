@@ -28,7 +28,7 @@ export interface OverlayPrefs {
 const PREF_DEFAULTS: OverlayPrefs = { capture_protection: true, position: null, size: 1 }
 
 function folder(): string {
-  return join(process.env['LOCALAPPDATA'] || homedir(), 'pinglee')
+  return join(process.env['LOCALAPPDATA'] || homedir(), process.env['PINGLEE_DATA_NAME'] || 'pinglee')
 }
 
 function readJson(path: string): Record<string, unknown> {

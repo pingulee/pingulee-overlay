@@ -1,0 +1,39 @@
+{
+  "appId": "com.pingulee.spell",
+  "productName": "pingulee-spell",
+  "copyright": "pingulee",
+  "extraMetadata": {
+    "name": "pingulee-spell",
+    "description": "pingulee spell timer & gold comparison",
+    "main": "./out-lite/main/index.js"
+  },
+  "directories": { "output": "dist-lite", "buildResources": "resources" },
+  "files": [
+    "out-lite/**/*",
+    "resources/icon.png",
+    "resources/tray.png",
+    "package.json",
+    "!node_modules/**/*",
+    "node_modules/koffi/{package.json,LICENSE.txt}",
+    "node_modules/koffi/**/*.{js,cjs}",
+    "node_modules/@koromix/koffi-win32-x64/**/*"
+  ],
+  "electronLanguages": ["ko", "en-US"],
+  "extraResources": [
+    { "from": "native/build/Release/pinglee_native.node", "to": "native/pinglee_native.node" },
+    { "from": "../third_party/LeagueAkari-LICENSE.txt", "to": "licenses/LeagueAkari-LICENSE.txt" }
+  ],
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "icon": "resources/icon.ico",
+    "artifactName": "pingulee-spell-setup-${version}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "shortcutName": "pingulee 스펠 체크"
+  },
+  "publish": null
+}

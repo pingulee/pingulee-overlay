@@ -581,7 +581,7 @@ interface Learned {
 }
 
 function regionFile(): string {
-  return join(process.env['LOCALAPPDATA'] || homedir(), 'pinglee', 'chat_region.json')
+  return join(process.env['LOCALAPPDATA'] || homedir(), process.env['PINGLEE_DATA_NAME'] || 'pinglee', 'chat_region.json')
 }
 
 let learnedByScreen: Record<string, Learned> = {}

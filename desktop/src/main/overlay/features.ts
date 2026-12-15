@@ -387,7 +387,7 @@ async function download(url: string): Promise<string> {
 }
 
 function augmentFolder(): string {
-  return join(process.env['LOCALAPPDATA'] || homedir(), 'pinglee', 'augments')
+  return join(process.env['LOCALAPPDATA'] || homedir(), process.env['PINGLEE_DATA_NAME'] || 'pinglee', 'augments')
 }
 
 /** Python 판과 같은 캐시 파일(하루 동안 다시 받지 않는다). 못 받으면 예전 캐시를 쓴다. */

@@ -20,7 +20,7 @@ let retryAt = 0
 let disconnected = false
 
 function dataDir(): string {
-  return join(process.env['LOCALAPPDATA'] || process.cwd(), 'pinglee')
+  return join(process.env['LOCALAPPDATA'] || process.cwd(), process.env['PINGLEE_DATA_NAME'] || 'pinglee')
 }
 
 function lockfileCandidates(): string[] {

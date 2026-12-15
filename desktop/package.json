@@ -16,7 +16,9 @@
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "build:native": "node-gyp rebuild --directory native --target=33.4.11 --dist-url=https://electronjs.org/headers --arch=x64",
-    "dist": "npm run build:native && electron-vite build && electron-builder --win"
+    "dist": "npm run build:native && electron-vite build && electron-builder --win",
+    "build:lite": "electron-vite build --config electron.vite.lite.config.ts",
+    "dist:lite": "npm run build:native && npm run build:lite && electron-builder --win --config electron-builder.lite.json"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -44,6 +46,8 @@
     },
     "files": [
       "out/**/*",
+      "resources/icon.png",
+      "resources/tray.png",
       "package.json"
     ],
     "extraResources": [

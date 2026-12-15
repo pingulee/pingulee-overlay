@@ -1,6 +1,8 @@
 node_modules
 out
+out-lite
 dist
+dist-lite
 *.log
 .DS_Store
 native/build
