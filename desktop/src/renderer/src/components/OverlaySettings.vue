@@ -34,7 +34,7 @@ async function load(): Promise<void> {
 onMounted(load)
 
 // 채팅창 학습: 누르고 게임에서 Enter 로 채팅창을 열면 채팅 줄을 찾아 위치·크기를 저장한다
-const chat = ref<ChatLearnState>({ state: 'idle', learned: false, manual: false })
+const chat = ref<ChatLearnState>({ state: 'idle', learned: false, manual: false, config: false, timestampsOff: false })
 let offChat: (() => void) | null = null
 onMounted(async () => {
   chat.value = await window.pinglee.chatOcrState()
@@ -52,6 +52,8 @@ function chatStatus(s: ChatLearnState): string {
   if (s.state === 'learning') return t.value('chatOcr.learning', { s: s.secondsLeft, n: s.lines })
   if (s.state === 'done') return t.value('chatOcr.done', { n: s.lines })
   if (s.state === 'failed') return t.value('chatOcr.failed.' + s.reason)
+  if (s.timestampsOff) return t.value('chatOcr.noTimestamps')
+  if (s.config && !s.manual) return t.value('chatOcr.config')
   return s.manual ? t.value('chatOcr.learned') : s.learned ? t.value('chatOcr.auto') : t.value('chatOcr.default')
 }
 
@@ -104,7 +106,7 @@ function previewOngoingWindow(): void {
     <div class="label">
       <div class="title">{{ t('chatOcr.title') }}</div>
       <div class="desc">{{ t('chatOcr.desc') }}</div>
-      <div class="desc" :class="{ warn: chat.state === 'failed' }">{{ chatStatus(chat) }}</div>
+      <div class="desc" :class="{ warn: chat.state === 'failed' || (chat.state === 'idle' && chat.timestampsOff) }">{{ chatStatus(chat) }}</div>
     </div>
     <button class="reset" :class="{ on: chat.state === 'learning' }" @click="learnChat">
       {{ chat.state === 'learning' ? t('chatOcr.stop') : t('chatOcr.learn') }}

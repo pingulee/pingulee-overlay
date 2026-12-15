@@ -10,7 +10,7 @@ export interface ClientEntry {
 }
 
 export type ChatLearnState =
-  | { state: 'idle'; learned: boolean; manual: boolean }
+  | { state: 'idle'; learned: boolean; manual: boolean; config: boolean; timestampsOff: boolean }
   | { state: 'learning'; secondsLeft: number; lines: number }
   | { state: 'done'; lines: number }
   | { state: 'failed'; reason: 'no-game' | 'no-chat' | 'no-ocr' }

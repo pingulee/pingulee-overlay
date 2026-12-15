@@ -50,7 +50,7 @@ Object.assign(api, {
     features: { spell_overlay: true, ally_ultimate: true, item_value: true, augment_tiers: true },
     prefs: { capture_protection: true, position: null, size: 1 }
   }),
-  chatOcrState: async () => ({ state: 'idle', learned: false, manual: false }),
+  chatOcrState: async () => ({ state: 'idle', learned: false, manual: false, config: true, timestampsOff: false }),
   ongoingTeams: async () => ({
     stage: 'champ-select',
     queue: '개인 랭크',

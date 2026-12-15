@@ -7,7 +7,7 @@ import type { PingleeLiteApi } from '../../../preload/lite'
 const api = (window as unknown as { pingleeLite: PingleeLiteApi }).pingleeLite
 
 const on = reactive({ spell: true, gold: true, capture: true, autostart: false })
-const chat = ref<ChatLearnState>({ state: 'idle', learned: false, manual: false })
+const chat = ref<ChatLearnState>({ state: 'idle', learned: false, manual: false, config: false, timestampsOff: false })
 
 onMounted(async () => {
   api.onChatLearn((s) => (chat.value = s))
@@ -50,6 +50,8 @@ function chatStatus(s: ChatLearnState): string {
   if (s.state === 'learning') return `학습 중… 게임에서 Enter로 채팅창을 열어 두세요. (${s.secondsLeft}초 남음, 찾은 줄 ${s.lines}개)`
   if (s.state === 'done') return `학습 완료: 채팅 줄 ${s.lines}개로 위치와 크기를 정했습니다.`
   if (s.state === 'failed') return FAILED[s.reason]
+  if (s.timestampsOff) return '롤에서 채팅 시각 표시가 꺼져 있어 알림을 읽을 수 없습니다. 게임 설정 > 인터페이스에서 채팅 시각 표시를 켜 주세요.'
+  if (s.config && !s.manual) return '롤 설정에 저장된 채팅창 위치와 크기를 씁니다.'
   if (s.manual) return '학습한 채팅창 위치를 씁니다.'
   return s.learned ? '게임 중 본 채팅 줄로 맞춘 위치를 씁니다.' : '기본 위치를 씁니다. 채팅창을 옮겼다면 학습해 주세요.'
 }
@@ -78,7 +80,7 @@ function chatStatus(s: ChatLearnState): string {
           <div class="label">
             <div class="title">채팅 알림 읽기</div>
             <div class="desc">아군이 채팅에 남긴 적 스펠·궁 알림으로 타이머를 자동으로 돌립니다.</div>
-            <div class="desc state" :class="{ warn: chat.state === 'failed' }">{{ chatStatus(chat) }}</div>
+            <div class="desc state" :class="{ warn: chat.state === 'failed' || (chat.state === 'idle' && chat.timestampsOff) }">{{ chatStatus(chat) }}</div>
             <div class="actions">
               <button class="small" @click="learnChat">{{ chat.state === 'learning' ? '학습 멈춤' : '채팅창 학습' }}</button>
               <button class="small plain" :disabled="chat.state === 'learning'" @click="resetChat">초기화</button>

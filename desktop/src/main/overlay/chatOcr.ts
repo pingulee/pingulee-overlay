@@ -3,9 +3,10 @@
  * 적 스펠·궁 체크기의 타이머를 자동으로 돌린다.
  * 한국어 클라이언트("아리님이 점멸 사용")와 중국어 클라이언트("无极剑圣使用了闪现")를 읽는다. 어느 쪽인지는 게임이 주는 적 이름으로 안다.
  *
- * 채팅창 영역: 사람마다 채팅창 위치·크기가 다르므로, 채팅 줄 앞의 시각 표시([mm:ss])를 찾아 영역을 정한다.
- *   - 설정 > 오버레이의 '채팅창 학습' 버튼: 게임에서 Enter 로 채팅창을 열면 줄들을 찾아 영역을 저장한다.
- *   - 학습 전에는 기본 위치(Python 판과 같은 값)를 쓰고, 게임 중 채팅 줄이 보이면 영역을 조금씩 넓혀 맞춘다.
+ * 채팅창 영역: 사람마다 위치·크기가 다르므로 롤 설정 파일(game.cfg)의 값으로 정한다(chatLayout.ts).
+ *   - 채팅 줄 앞의 시각 표시([mm:ss])를 화면 전체에서 찾아, 정한 자리가 맞는지 확인하고 다르면 찾은 자리로 바꾼다.
+ *   - 맞춘 영역은 화면 크기와 채팅창 설정마다 따로 저장한다. 채팅창을 옮기면 설정이 달라져 새로 맞춘다.
+ *   - 설정 > 오버레이의 '채팅창 학습' 버튼: 게임에서 Enter 로 채팅창을 열면 줄들을 찾아 바로 정한다.
  * 찍은 화면은 메모리에서만 쓰고 저장하거나 보내지 않는다.
  */
 import { BrowserWindow, ipcMain } from 'electron'
@@ -20,6 +21,7 @@ import { ULT_NAMES } from './ultNames'
 import { ULT_NAMES_ZH } from './ultNamesZh'
 import { simplified } from './hanzi'
 import { native } from '../native'
+import { chatLayout, forgetLayout, type ChatLayout } from './chatLayout'
 
 type Img = { width: number; height: number; data: Buffer }
 type Word = { text: string; x: number; y: number; w: number; h: number }
@@ -159,18 +161,19 @@ function chineseTarget(words: Word[], enemies: Enemy[], img: Img): [string, Set<
   return ['', new Set()]
 }
 
+// 글자가 작으면(FHD) 시각의 닫는 괄호가 숫자 1로 읽힌다: '[03:22]' → '03:221', '03221'. 분은 늘 두 자리이므로 끝의 1은 괄호로 본다.
 function normalizeClock(text: string): string | null {
   let t = compact(text).replace(/^[^0-9]+|[^0-9]+$/g, '')
   if ((t.match(/:/g) || []).length === 1) t = t.replace(/[.·•]/g, '')
-  const m = /^(\d{1,3})[:.·•]([0-5]\d)$/.exec(t)
+  const m = /^(\d{1,3})[:.·•]([0-5]\d)1?$/.exec(t)
   if (m) return m[1] + ':' + m[2]
-  if (/^\d{4,5}$/.test(t) && Number(t.slice(-2)) < 60) return t.slice(0, -2) + ':' + t.slice(-2)
-  return null
+  const loose = /^(\d{2})([0-5]\d)1?$/.exec(t)
+  return loose ? loose[1] + ':' + loose[2] : null
 }
 
 function clockFromLine(text: string): string | null {
   // 맨 앞 숫자 자리에 부스러기가 읽히기도 한다(':〕6:44'). 틀린 시각은 뒤에서 6초 조건에 걸러진다.
-  const m = /^\D{0,3}?(\d{1,3})[:.·•]([0-5]\d)(?=\D|$)/.exec(compact(text))
+  const m = /^\D{0,3}?(\d{1,3})[:.·•]([0-5]\d)1?(?=\D|$)/.exec(compact(text))
   return m ? m[1] + ':' + m[2] : null
 }
 
@@ -181,7 +184,7 @@ function startsWithClock(text: string): boolean {
 
 /** 쌍점이 빠져 '0644 ...'처럼 읽힌 줄 머리의 시각. 덜 확실하므로 다른 후보 뒤에 둔다. */
 function looseClockFromLine(text: string): string | null {
-  const m = /^\[?(\d{2,3})([0-5]\d)(?=\D)/.exec(compact(text))
+  const m = /^\[?(\d{2})[•·.]?([0-5]\d)1?(?=\D)/.exec(compact(text))
   return m ? m[1] + ':' + m[2] : null
 }
 
@@ -246,6 +249,23 @@ const SPELL_HEAD: Record<string, string> = {
   SummonerSmite: '강타'
 }
 
+/**
+ * '점'으로 시작하는 스펠(점멸·점화)을 가린다. 글자가 작으면 '점멸'이 '점엳'·'점믇'·'점띋'처럼 읽혀 자모 거리로는 못 가리지만,
+ * '멸'은 받침이 남고 '화'는 받침 없이 ㅗ 계열 모음이 남는다. 이 적이 둘 중 하나만 들었으면 '점' 한 글자로 충분하다.
+ */
+function dotOrFlash(tip: string, dId: string | null, fId: string | null): Kind | null {
+  if (tip[0] !== '점') return null
+  const flash: Kind | null = dId === 'SummonerFlash' ? 'D' : fId === 'SummonerFlash' ? 'F' : null
+  const ignite: Kind | null = dId === 'SummonerDot' ? 'D' : fId === 'SummonerDot' ? 'F' : null
+  if (!flash || !ignite) return flash ?? ignite
+  const second = tip[1] ? hangulParts(tip[1]) : null
+  if (!second) return null
+  const round = second[1] >= 8 && second[1] <= 11 // ㅗㅘㅙㅚ
+  const closed = [4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 25].includes(second[2]) // ㄴ·ㄷ·ㄹ·ㅌ 받침
+  if (closed && !round) return flash
+  return !second[2] && round ? ignite : null
+}
+
 /** 알림 꼬리의 앞 두 글자가 스펠 이름과 자모 몇 개나 다른지(글자가 없거나 한글이 아니면 3). */
 function headDistance(tip: string, spellId: string | null): number {
   const head = spellId ? SPELL_HEAD[spellId] : undefined
@@ -297,6 +317,8 @@ function koreanKinds(tail: string, dId: string | null, fId: string | null, champ
   // 한글이 아닌 글자 한두 개뿐이고 곧바로 '사(용)'이 오거나 거기서 끝나면 R 로 본다.
   // (낱자모는 compact 의 NFKC 정규화로 U+1100 대가 되므로 그 범위도 넣는다.)
   else if (/^[0-9A-Za-zㄱ-ㆎᄀ-ᇿ一-鿿]{1,2}(?:사|$)/.test(tip)) hits.add('R')
+  const dot = hits.size ? null : dotOrFlash(tip, dId, fId)
+  if (dot) hits.add(dot)
   // 앞글자가 정확히 안 맞으면(흐려서 '점멸'이 '점열'로 읽히는 등) 이 적이 든 두 스펠 중 뚜렷이 가까운 쪽으로 본다.
   if (!hits.size && dId !== fId) {
     const d = headDistance(tip, dId)
@@ -489,6 +511,28 @@ function mergedLines(lines: { words: Word[] }[]): { text: string; words: Word[] 
     })
 }
 
+/**
+ * 채팅창을 좁게 쓰면 알림이 두 줄로 꺾인다. 시각으로 시작하는 줄 바로 아래에 시각 없는 줄이 왼쪽 끝을 맞춰 붙어 있으면
+ * 이은 줄도 함께 본다(원래 줄은 그대로 둔다. 같은 알림은 gate 가 한 번만 받는다).
+ */
+function withWrapped(lines: { text: string; words: Word[] }[]): { text: string; words: Word[] }[] {
+  const out = [...lines]
+  const box = (ws: Word[]): { left: number; top: number; bottom: number } => ({
+    left: Math.min(...ws.map((w) => w.x)),
+    top: Math.min(...ws.map((w) => w.y)),
+    bottom: Math.max(...ws.map((w) => w.y + w.h))
+  })
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (!startsWithClock(lines[i].text) || startsWithClock(lines[i + 1].text)) continue
+    const a = box(lines[i].words)
+    const b = box(lines[i + 1].words)
+    const height = a.bottom - a.top
+    if (b.top - a.bottom > height || Math.abs(b.left - a.left) > height * 2) continue
+    out.push({ text: lines[i].text + ' ' + lines[i + 1].text, words: [...lines[i].words, ...lines[i + 1].words] })
+  }
+  return out
+}
+
 /** 글자 구간 [start, finish) 이 그림에서 빨간색(적 이름)인지 */
 function redSpan(words: Word[], start: number, finish: number, img: Img): boolean {
   let offset = 0
@@ -571,8 +615,19 @@ export interface Region {
   w: number
   h: number
 }
-// Python 판 기본값: 왼쪽 아래 (4K 기준 1170x370, 위에서 1320)
-const DEFAULT_REGION: Region = { x: 0, y: 1320 / 2160, w: 1170 / 3840, h: 370 / 2160 }
+// 채팅창을 안 옮겼을 때의 자리(왼쪽 아래)와 기본 크기. 게임 화면은 높이에 맞춰 커지므로 가로도 높이의 몇 배인지로 둔다.
+// 4K(3840x2160)에서 왼쪽 위 (71, 1308), 글자가 들어가는 크기 1170x400 쯤이다.
+const PANEL = { x: 0.0185, y: 0.6056, w: 1170 / 2160, h: 400 / 2160 }
+
+/** 롤 설정의 채팅창 위치·크기로 읽을 영역을 정한다. 설정을 못 읽었으면 기본 자리. */
+export function layoutRegion(layout: ChatLayout | null, width: number, height: number): Region {
+  const w = (PANEL.w * (layout?.widthRatio ?? 1) * height) / width
+  const h = PANEL.h * (layout?.heightRatio ?? 1)
+  // 조금 넉넉하게 잡고, 오른쪽·아래 끝에 붙은 채팅창도 화면 안에 들어오게 한다
+  const x = Math.max(0, Math.min((layout?.x ?? PANEL.x) - 0.01, 1 - w))
+  const y = Math.max(0, Math.min((layout?.y ?? PANEL.y) - 0.01, 1 - h))
+  return { x, y, w: Math.min(1 - x, w + 0.02), h: Math.min(1 - y, h + 0.01) }
+}
 
 interface Learned {
   region: Region
@@ -601,11 +656,8 @@ function saveLearned(): void {
   }
 }
 
-const screenKey = (w: number, h: number): string => `${w}x${h}`
-
-function currentRegion(w: number, h: number): Region {
-  return learnedByScreen[screenKey(w, h)]?.region ?? DEFAULT_REGION
-}
+/** 화면 크기와 채팅창 설정마다 따로 기억한다(한국 롤·중국 롤처럼 설정이 다르면 섞이지 않는다) */
+const screenKey = (w: number, h: number, layout: ChatLayout | null): string => `${w}x${h}` + (layout ? '|' + layout.signature : '')
 
 /**
  * 읽을 때는 영역을 아래로 두 줄쯤 넓힌다. 알림은 6초 안의 것만 받는데 그동안 그 줄은 채팅창 맨 아래에 있다.
@@ -617,61 +669,80 @@ export function readingRegion(r: Region): Region {
   return { x: r.x, y: r.y, w: r.w, h: Math.min(1 - r.y, r.h + pad) }
 }
 
-/**
- * 넓은 범위(화면 왼쪽 55%, 위 30%~아래 96%)를 읽어 시각 표시로 시작하는 채팅 줄을 찾고,
- * 그 줄들을 감싸는 영역(채팅창은 아래부터 쌓이므로 아래쪽 기준으로 8줄 높이)을 돌려준다.
- */
-async function scanChat(rect: win32.GameRect): Promise<{ region: Region; lines: number } | null> {
-  const api = native()
-  if (!api) return null
-  const sx = 0
-  const sy = Math.round(rect.height * 0.3)
-  const sw = Math.round(rect.width * 0.55)
-  const sh = Math.round(rect.height * 0.66)
-  const shot = await api.captureAsync(rect.x + sx, rect.y + sy, sw, sh, 1)
-  if (!shot) return null
-  const results = await api.ocrImage(shot.data, shot.width, shot.height, langs())
-  const stamped: Word[][] = []
-  for (const r of results)
-    for (const line of mergedLines(r.lines)) if (startsWithClock(line.text)) stamped.push(line.words)
-  if (!stamped.length) return null
-  const left = Math.min(...stamped.map((ws) => ws[0].x))
-  const right = Math.max(...stamped.flatMap((ws) => ws.map((w) => w.x + w.w)))
-  const top = Math.min(...stamped.flatMap((ws) => ws.map((w) => w.y)))
-  const bottom = Math.max(...stamped.flatMap((ws) => ws.map((w) => w.y + w.h)))
-  const heights = stamped.flatMap((ws) => ws.map((w) => w.h)).sort((a, b) => a - b)
-  const lineH = heights[Math.floor(heights.length / 2)] || 20
-  const gap = lineH * 1.6
-  const regionBottom = bottom + gap * 0.6
-  const regionTop = Math.min(top - gap * 0.4, regionBottom - gap * 8)
-  const regionLeft = Math.max(0, left - lineH * 0.6)
-  // 긴 메시지가 오른쪽으로 길어질 수 있어 본 줄보다 넓게 잡는다(기본 폭보다 좁지 않게)
-  const regionRight = Math.max(right + lineH * 2, regionLeft + DEFAULT_REGION.w * rect.width * 0.8)
-  const clamp = (v: number): number => Math.max(0, Math.min(1, v))
-  const x = clamp((sx + regionLeft) / rect.width)
-  const y = clamp((sy + Math.max(0, regionTop)) / rect.height)
-  return {
-    region: {
-      x,
-      y,
-      w: Math.min(1 - x, (regionRight - regionLeft) / rect.width),
-      h: Math.min(1 - y, (Math.min(sh, regionBottom) - Math.max(0, regionTop)) / rect.height)
-    },
-    lines: stamped.length
-  }
+/** 시각 다음에 글이 이어지는 채팅 줄인지. 화면 위 경기 시계('12:34 144 FPS')와 시계만 있는 글자는 뺀다. */
+function isChatLine(text: string): boolean {
+  const rest = compact(text).replace(/^\D{0,3}?\d{1,3}[:.·•]?[0-5]\d\D?/, '')
+  return startsWithClock(text) && rest.length >= 3 && /[^\d\W]|[가-힣㐀-鿿]/.test(rest) && !/fps|\d+ms/i.test(rest)
 }
 
-/** 두 영역을 함께 감싸는 영역 */
-function union(a: Region, b: Region): Region {
-  const x = Math.min(a.x, b.x)
-  const y = Math.min(a.y, b.y)
-  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
+/**
+ * 시각으로 시작하는 줄들 가운데 채팅창을 고른다: 왼쪽 끝이 나란하고 위아래로 붙어 있는 가장 큰 무리.
+ * 채팅창은 아래부터 쌓이므로 아래쪽 기준으로 8줄 높이를 감싼다. 좌표는 모두 화면 안의 비율이 아니라 픽셀.
+ */
+export function chatArea(lines: Word[][], width: number, height: number): { region: Region; lines: number } | null {
+  const rows = lines.map((ws) => ({
+    left: Math.min(...ws.map((w) => w.x)),
+    right: Math.max(...ws.map((w) => w.x + w.w)),
+    top: Math.min(...ws.map((w) => w.y)),
+    bottom: Math.max(...ws.map((w) => w.y + w.h))
+  }))
+  if (!rows.length) return null
+  rows.sort((a, b) => a.top - b.top)
+  const heights = rows.map((r) => r.bottom - r.top).sort((a, b) => a - b)
+  const lineH = heights[Math.floor(heights.length / 2)] || 20
+  const groups: (typeof rows)[] = []
+  for (const row of rows) {
+    const group = groups.find((g) => Math.abs(g[0].left - row.left) <= lineH * 1.5 && row.top - g[g.length - 1].bottom <= lineH * 8)
+    if (!group) groups.push([row])
+    else if (row.top - group[group.length - 1].top > lineH * 0.5) group.push(row)
+    else group[group.length - 1].right = Math.max(group[group.length - 1].right, row.right) // 같은 줄을 두 번 읽은 것
+  }
+  const best = groups.sort((a, b) => b.length - a.length || b[b.length - 1].bottom - a[a.length - 1].bottom)[0]
+  const gap = lineH * 1.6
+  const bottom = Math.min(height, best[best.length - 1].bottom + gap * 0.6)
+  const top = Math.max(0, Math.min(best[0].top - gap * 0.4, bottom - gap * 8))
+  const left = Math.max(0, Math.min(...best.map((r) => r.left)) - lineH * 0.6)
+  // 긴 메시지가 오른쪽으로 길어질 수 있어 본 줄보다 넓게 잡는다(기본 폭보다 좁지 않게)
+  const right = Math.min(width, Math.max(Math.max(...best.map((r) => r.right)) + lineH * 2, left + PANEL.w * height * 0.9))
+  return { region: { x: left / width, y: top / height, w: (right - left) / width, h: (bottom - top) / height }, lines: best.length }
+}
+
+/**
+ * 화면 전체에서 채팅 줄을 찾는다. 채팅창은 오른쪽·위쪽에도 둘 수 있다.
+ * 글자 인식이 받는 그림 크기에 한계가 있어 가운데가 겹치는 왼쪽·오른쪽 두 장으로 나눠 읽는다.
+ */
+async function scanChat(rect: win32.GameRect, languages: string[]): Promise<{ region: Region; lines: number } | null> {
+  const api = native()
+  if (!api) return null
+  const scale = rect.height < 1400 ? 2 : 1 // 낮은 해상도는 글자가 작아 키워 읽는다
+  const tile = Math.round(rect.width * 0.55)
+  const lines: Word[][] = []
+  for (const sx of [0, rect.width - tile]) {
+    const shot = await api.captureAsync(rect.x + sx, rect.y, tile, rect.height, scale)
+    if (!shot) continue
+    for (const r of await api.ocrImage(shot.data, shot.width, shot.height, languages))
+      for (const line of mergedLines(r.lines))
+        if (isChatLine(line.text))
+          lines.push(line.words.map((w) => ({ text: w.text, x: w.x / scale + sx, y: w.y / scale, w: w.w / scale, h: w.h / scale })))
+  }
+  return chatArea(lines, rect.width, rect.height)
+}
+
+/** 찾은 채팅 줄이 지금 읽는 영역 안에 있는지(맨 아랫줄과 왼쪽 끝이 들어오면 된다) */
+export function covers(reading: Region, found: Region): boolean {
+  const slack = 0.006
+  return (
+    found.x >= reading.x - slack &&
+    found.x < reading.x + reading.w * 0.5 &&
+    found.y + found.h <= reading.y + reading.h + slack &&
+    found.y + found.h > reading.y + reading.h * 0.2
+  )
 }
 
 // ---------------- 학습 (설정 화면 버튼) ----------------
 
 export type LearnState =
-  | { state: 'idle'; learned: boolean; manual: boolean }
+  | { state: 'idle'; learned: boolean; manual: boolean; config: boolean; timestampsOff: boolean }
   | { state: 'learning'; secondsLeft: number; lines: number }
   | { state: 'done'; lines: number }
   | { state: 'failed'; reason: 'no-game' | 'no-chat' | 'no-ocr' }
@@ -683,11 +754,20 @@ function broadcast(state: LearnState): void {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('chat-ocr:learn', state)
 }
 
-function idleState(): LearnState {
+async function idleState(): Promise<LearnState> {
   const rect = win32.gameRect()
-  const key = rect ? screenKey(rect.width, rect.height) : Object.keys(learnedByScreen)[0]
+  const layout = await chatLayout()
+  // 게임이 꺼져 있으면 화면 크기를 모르므로 지금 채팅창 설정으로 맞춰 둔 것이 있는지만 본다
+  const same = (key: string): boolean => (layout ? key.endsWith('|' + layout.signature) : !key.includes('|'))
+  const key = rect ? screenKey(rect.width, rect.height, layout) : Object.keys(learnedByScreen).find(same)
   const learned = key ? learnedByScreen[key] : undefined
-  return { state: 'idle', learned: Boolean(learned), manual: Boolean(learned?.manual) }
+  return {
+    state: 'idle',
+    learned: Boolean(learned),
+    manual: Boolean(learned?.manual),
+    config: Boolean(layout),
+    timestampsOff: layout?.timestamps === false
+  }
 }
 
 async function learnStep(): Promise<void> {
@@ -698,18 +778,18 @@ async function learnStep(): Promise<void> {
   if (!api) return finishLearning({ state: 'failed', reason: 'no-ocr' })
   if (rect && api.isGameForeground()) {
     try {
-      const found = await scanChat(rect)
+      const found = await scanChat(rect, langs())
       if (found && learning && (!learning.best || found.lines >= learning.best.lines)) {
         learning.best = found
-        learning.key = screenKey(rect.width, rect.height)
+        learning.key = screenKey(rect.width, rect.height, await chatLayout())
       }
     } catch {
       return finishLearning({ state: 'failed', reason: 'no-ocr' })
     }
   }
   if (!learning) return
-  // 채팅 줄을 4줄 넘게 찾았거나 시간이 다 되면 끝낸다
-  if ((learning.best && learning.best.lines >= 4) || left <= 0) {
+  // 채팅 줄을 3줄 넘게 찾았거나 시간이 다 되면 끝낸다
+  if ((learning.best && learning.best.lines >= 3) || left <= 0) {
     if (!learning.best) return finishLearning({ state: 'failed', reason: win32.gameRect() ? 'no-chat' : 'no-game' })
     learnedByScreen[learning.key] = { region: learning.best.region, learnedAt: Date.now(), manual: true }
     saveLearned()
@@ -732,33 +812,49 @@ const gate = new NotificationGate()
 let turn = false // 컬러 읽기와 글자색 읽기를 번갈아 한다
 let busy = false
 let lastScan = 0
+let clockSeenAt = 0 // 지금 영역에서 채팅 줄(시각으로 시작)을 마지막으로 본 때
+let misplaced = 0 // 화면에서 찾은 채팅이 학습한 영역 밖에 있던 횟수(이어서)
 let retryAt = 0
 
 function langs(): string[] {
   return ['ko', 'zh-Hans-CN']
 }
 
+/** 적 이름이 한자면 중국어 클라이언트다 */
+const languagesFor = (enemies: Enemy[]): string[] => [enemies.some((e) => isChinese(e.name)) ? 'zh-Hans-CN' : 'ko']
+
 async function readOnce(): Promise<void> {
   const api = native()
   const context = chatContext()
   if (!api || !context || learning) return
+  const started = gate.started
   gate.beginFrame(context.gameTime, context.enemies)
+  if (gate.started !== started) forgetLayout() // 새 게임
   const rect = win32.gameRect()
   if (!rect || !api.isGameForeground()) return
-  const key = screenKey(rect.width, rect.height)
+  const layout = await chatLayout()
+  if (layout?.timestamps === false) return // 시각 표시가 꺼져 있으면 알림을 가릴 수 없다(설정 화면에서 안내)
+  const key = screenKey(rect.width, rect.height, layout)
+  const region = (): Region => learnedByScreen[key]?.region ?? layoutRegion(layout, rect.width, rect.height)
 
-  // 학습하지 않은 화면: 15초마다 채팅 줄을 찾아 영역을 넓혀 맞춘다(학습 버튼으로 정한 영역은 그대로 둔다)
-  if (!learnedByScreen[key]?.manual && Date.now() - lastScan > 15000) {
+  // 설정 파일로 정한 자리가 맞는지 화면에서 확인한다. 아직 확인 못 했으면 10초마다(설정을 못 읽었으면 4초마다),
+  // 확인한 뒤에는 그 자리에서 채팅 줄이 20초 넘게 안 보일 때만 본다(게임 안에서 막 옮겼을 수 있다).
+  const learned = learnedByScreen[key]
+  const wait = learned ? 20_000 : layout ? 10_000 : 4000
+  if (Date.now() - lastScan > wait && (!learned || Date.now() - clockSeenAt > wait)) {
     lastScan = Date.now()
-    const found = await scanChat(rect).catch(() => null)
-    if (found) {
-      const previous = learnedByScreen[key]?.region
-      learnedByScreen[key] = { region: previous ? union(previous, found.region) : found.region, learnedAt: Date.now(), manual: false }
+    const found = await scanChat(rect, languagesFor(context.enemies)).catch(() => null)
+    const inside = found && covers(readingRegion(region()), found.region)
+    if (inside) misplaced = 0
+    // 다른 자리에서 찾은 것은 두 줄 이상일 때만 믿고, 버튼으로 학습한 자리는 두 번 이어서 어긋나야 바꾼다
+    if (found && (inside ? !learned : found.lines >= 2 && (!learned?.manual || ++misplaced >= 2))) {
+      misplaced = 0
+      learnedByScreen[key] = { region: inside ? region() : found.region, learnedAt: Date.now(), manual: false }
       saveLearned()
     }
   }
 
-  const r = readingRegion(currentRegion(rect.width, rect.height))
+  const r = readingRegion(region())
   const x = rect.x + Math.round(r.x * rect.width)
   const y = rect.y + Math.round(r.y * rect.height)
   const w = Math.round(r.w * rect.width)
@@ -767,9 +863,9 @@ async function readOnce(): Promise<void> {
   // 화면 찍기는 작업 스레드에서 한다(메인 스레드가 멈추면 오버레이 마우스 훅 때문에 마우스가 끊긴다)
   const big = await api.captureAsync(x, y, w, h, 2)
   if (!big) return
-  // 원래 색은 작으면 3배로 키워서 읽는다
-  const color = w < 900 ? await api.captureAsync(x, y, w, h, 3) : big
+  // 글자가 작으면 잘 읽히는 배율이 글자마다 달라 2배와 3배를 번갈아 읽는다
   turn = !turn
+  const color = w < 900 && turn ? await api.captureAsync(x, y, w, h, 3) : big
   for (const command of await readCaptured(api, big, color, context, gate, turn ? 'color' : 'foreground'))
     markFromChat(command[0], command[1], command[2] + (Date.now() / 1000 - captured))
 }
@@ -802,13 +898,14 @@ export async function readCaptured(
   for (const { reading, source } of variants) {
     const results = await api.ocrImage(reading.data, reading.width, reading.height, [chinese ? 'zh-Hans-CN' : 'ko'])
     for (const result of results) {
-      for (const line of mergedLines(result.lines)) {
+      for (const line of withWrapped(mergedLines(result.lines))) {
+        if (startsWithClock(line.text)) clockSeenAt = Date.now()
         const [corrected, red] = (chinese ? chineseTarget : koreanTarget)(line.words, context.enemies, source)
         if (!red.size) continue
         // 보낸 사람 색 때문에 시각을 잘못 읽을 수 있어 회색 시각 칸만 따로 읽는다
         const height = Math.max(...line.words.map((wd) => wd.h))
         const top = Math.min(...line.words.map((wd) => wd.y))
-        const left = Math.max(0, Math.round(Math.min(...line.words.map((wd) => wd.x))) - 2)
+        const left = Math.max(0, Math.round(line.words[0].x) - 2)
         const clock = clockImage(source, left, top - 3, height * 6, height + 6)
         let isolated = ''
         if (clock) {
@@ -849,7 +946,7 @@ export function registerChatOcr(): void {
     broadcast({ state: 'learning', secondsLeft: 60, lines: 0 })
     learnTimer = setTimeout(() => void learnStep(), 500)
   })
-  ipcMain.handle('chat-ocr:cancel', () => finishLearning(idleState()))
+  ipcMain.handle('chat-ocr:cancel', async () => finishLearning(await idleState()))
   ipcMain.handle('chat-ocr:reset', () => {
     learnedByScreen = {}
     saveLearned()

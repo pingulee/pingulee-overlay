@@ -7,7 +7,7 @@ const zlib = require('node:zlib')
 const ts = require('typescript')
 
 // 채팅 알림 읽기(src/main/overlay/chatOcr.ts)를 Electron 없이 불러온다. 화면 찍기·오버레이는 빈 것으로 바꾼다.
-function loadChatOcr() {
+function loadChatOcr(entry = 'chatOcr') {
   const cache = new Map()
   const stubs = new Map([
     [path.join('overlay', 'index'), { chatContext: () => null, markFromChat: () => false }],
@@ -32,7 +32,7 @@ function loadChatOcr() {
     vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename: file })(req, mod, mod.exports)
     return mod.exports
   }
-  return load(path.resolve(__dirname, '..', 'src/main/overlay/chatOcr'))
+  return load(path.resolve(__dirname, '..', 'src/main/overlay', entry))
 }
 
 // 게임 화면을 2배로 찍는 것(captureAsync scale 2)을 흉내 낸다.
@@ -122,6 +122,9 @@ test('스펠 글자가 틀리게 읽혀도 그 적이 든 스펠 중 가까운 �
   assert.deepEqual(accept('06:44 판테온님이점열사용', '판테온'), ['e1', 'D', 3]) // 멸→열
   assert.deepEqual(accept('06:44 판테온님이점화사용', '판테온'), ['e1', 'F', 3])
   assert.deepEqual(accept('06:44 판테온님이점확사용', '판테온'), ['e1', 'F', 3]) // 화→확
+  for (const read of ['점엳', '점믇', '점띋', '점픋', '점뜯']) assert.deepEqual(accept(`06:44 판테온님이${read}사용`, '판테온'), ['e1', 'D', 3], read)
+  for (const read of ['점회', '점호', '점와']) assert.deepEqual(accept(`06:44 판테온님이${read}사용`, '판테온'), ['e1', 'F', 3], read)
+  assert.deepEqual(accept('06:44 바이님이점띋사용', '바이'), ['e2', 'F', 3]) // 점화가 없으면 '점'으로 충분하다
   assert.equal(accept('06:44 판테온님이점', '판테온'), null) // '점'만으로는 점멸·점화를 못 가린다
   assert.deepEqual(accept('06:44 바이님이점멸사용', '바이'), ['e2', 'F', 3])
   assert.deepEqual(accept('06:44 바이님이강타사용', '바이'), ['e2', 'D', 3])
@@ -272,4 +275,76 @@ test('중국판·대만판: 모든 챔피언의 모든 스펠과 궁 알림을 �
     [...new Set(failed.map(([id]) => id))].sort(),
     ['Anivia', 'Belveth', 'Corki', 'Elise', 'Jayce', 'Karma', 'Kassadin', 'KogMaw', 'Nidalee', 'Quinn', 'Samira', 'Shyvana', 'Teemo', 'Udyr']
   )
+})
+
+test('작은 글자에서 시각의 닫는 괄호가 1로 읽혀도 받는다', async () => {
+  for (const stamp of ['[03:221', '[03221', '[03•221', '[0322]', '[03:22]'])
+    assert.deepEqual(await readZh(stamp + 'sender(痛苦之拥):潮汐海灵使用了闪现', '潮汐海灵'), [['RED_4', 'D', 3]], stamp)
+  // 지난 알림이 다른 시각으로 잘못 살아나지 않는다(03:02 를 30:21 로 보던 것)
+  assert.deepEqual(await readZh('[03021sender(痛苦之拥):潮汐海灵使用了闪现', '潮汐海灵', { time: 30 * 60 + 24 }), [])
+})
+
+// ---- 채팅창 위치·크기: 롤 설정 파일(game.cfg) ----
+const CFG = `[General]
+Width=3840
+[HUD]
+GlobalScale=0.0000
+ShowTimestamps=1
+ChatScale=100
+[Chat]
+ReplayNativeOffsetX=0.0000
+PanelWidthRatio=1.0000
+PanelHeightRatio=1.0000
+NativeOffsetY=0.6056
+NativeOffsetX=0.0185
+[ItemShop]
+NativeOffsetY=-0.0269
+NativeOffsetX=0.0906
+[TFTChat]
+NativeOffsetX=0.5`
+
+test('롤 설정 파일에서 채팅창 위치·크기를 읽는다', () => {
+  const { parseLayout } = loadChatOcr('chatLayout')
+  const layout = parseLayout(CFG)
+  assert.deepEqual([layout.x, layout.y, layout.widthRatio, layout.heightRatio, layout.timestamps], [0.0185, 0.6056, 1, 1, true])
+  // 한 번도 안 옮겼으면 값이 없다
+  const untouched = parseLayout(CFG.replace(/NativeOffsetY=0.6056\nNativeOffsetX=0.0185\n/, ''))
+  assert.deepEqual([untouched.x, untouched.y], [null, null])
+  assert.equal(parseLayout(CFG.replace('ShowTimestamps=1', 'ShowTimestamps=0')).timestamps, false)
+  // 옮기거나 크기를 바꾸면 다른 설정으로 보고, 채팅과 상관없는 값은 보지 않는다
+  assert.notEqual(parseLayout(CFG.replace('=0.0185', '=0.7000')).signature, layout.signature)
+  assert.notEqual(parseLayout(CFG.replace('PanelWidthRatio=1.0000', 'PanelWidthRatio=1.4000')).signature, layout.signature)
+  assert.equal(parseLayout(CFG.replace('Width=3840', 'Width=1920')).signature, layout.signature)
+  assert.equal(parseLayout('').x, null)
+})
+
+test('설정 파일의 위치·크기로 읽을 영역을 정한다', () => {
+  const { layoutRegion, readingRegion } = loadChatOcr()
+  const { parseLayout } = loadChatOcr('chatLayout')
+  const at = (changes, w = 3840, h = 2160) => layoutRegion(parseLayout(Object.entries(changes).reduce((t, [a, b]) => t.replace(a, b), CFG)), w, h)
+  // 중국판 실제 설정: 실제로 알림이 읽힌 자리(왼쪽 2.5%, 아래 78.5%)를 담는다
+  const real = at({})
+  assert.ok(real.x <= 0.0251 && real.x + real.w >= 0.27 && real.y <= 0.6418)
+  assert.ok(readingRegion(real).y + readingRegion(real).h >= 0.785)
+  assert.deepEqual(layoutRegion(null, 3840, 2160), real) // 설정을 못 읽으면 기본 자리
+  // 오른쪽으로 옮긴 채팅창
+  const right = at({ 'NativeOffsetX=0.0185': 'NativeOffsetX=0.7200' })
+  assert.ok(right.x > 0.6 && right.x <= 0.72 && right.x + right.w <= 1)
+  // 크기를 키우면 영역도 커지고, 화면 밖으로는 안 나간다
+  const large = at({ 'PanelWidthRatio=1.0000': 'PanelWidthRatio=1.5000', 'PanelHeightRatio=1.0000': 'PanelHeightRatio=1.5000' })
+  assert.ok(large.w > real.w * 1.4 && large.h > real.h * 1.4 && large.y + large.h <= 1)
+  // 가로로 긴 화면에서는 채팅창이 차지하는 가로 비율이 작다
+  assert.ok(at({}, 3440, 1440).w < real.w)
+})
+
+test('화면에서 채팅 줄이 모인 곳을 어디서든 찾는다', () => {
+  const { chatArea, covers, layoutRegion, readingRegion } = loadChatOcr()
+  const line = (x, y, w = 600) => [{ text: '[03:22]', x, y, w: 90, h: 28 }, { text: 'sender', x: x + 100, y, w: w - 100, h: 28 }]
+  const found = chatArea([line(2900, 900), line(2900, 945), line(2902, 990, 800), line(2000, 60), line(2901, 990, 500)], 3840, 2160)
+  assert.equal(found.lines, 3) // 따로 떨어진 줄은 빼고, 같은 줄을 두 번 읽은 것은 하나로 센다
+  const { x, y, w, h } = found.region
+  assert.ok(x * 3840 <= 2900 && (x + w) * 3840 >= 3700 && y * 2160 <= 900 && (y + h) * 2160 >= 1018 && x + w <= 1)
+  assert.equal(covers(readingRegion(layoutRegion(null, 3840, 2160)), found.region), false)
+  assert.equal(covers(readingRegion(found.region), found.region), true)
+  assert.equal(chatArea([], 3840, 2160), null)
 })
