@@ -1,7 +1,7 @@
 /**
  * 채팅 알림 읽기: 아군이 채팅에 남긴 적 스펠·궁 알림("[05:12] 아리님이 점멸 사용")을 화면 글자 인식으로 읽어
  * 적 스펠·궁 체크기의 타이머를 자동으로 돌린다.
- * Python 판 chat_ocr.py, chat_notifications.py 를 옮겼다(한국어 클라이언트 기준. 중국어는 정확히 일치하는 이름만).
+ * 한국어 클라이언트("아리님이 점멸 사용")와 중국어 클라이언트("无极剑圣使用了闪现")를 읽는다. 어느 쪽인지는 게임이 주는 적 이름으로 안다.
  *
  * 채팅창 영역: 사람마다 채팅창 위치·크기가 다르므로, 채팅 줄 앞의 시각 표시([mm:ss])를 찾아 영역을 정한다.
  *   - 설정 > 오버레이의 '채팅창 학습' 버튼: 게임에서 Enter 로 채팅창을 열면 줄들을 찾아 영역을 저장한다.
@@ -17,6 +17,7 @@ import { chatContext, markFromChat } from './index'
 import { canonicalSpellId } from './livedata'
 import { rAvailable } from './timer'
 import { ULT_NAMES } from './ultNames'
+import { ULT_NAMES_ZH } from './ultNamesZh'
 import { native } from '../native'
 
 type Img = { width: number; height: number; data: Buffer }
@@ -53,16 +54,82 @@ function notificationTail(text: string, name: string): string | null {
     if (candidate.startsWith(name + '님이')) return candidate.slice(name.length + 2)
     if (candidate.startsWith(name)) {
       const tail = candidate.slice(name.length)
-      for (const marker of ['已使用了', '已经使用了', '已使用', '已经使用', '使用了', '施放了']) {
-        if (tail.startsWith(marker)) {
-          const used = tail.slice(marker.length)
-          if (/^[Rr](?:$|[-–—:一]|[㐀-鿿])/.test(used)) return 'R使用'
-          return used + '使用'
-        }
-      }
+      const marker = ZH_USED.exec(tail)
+      if (marker?.index === 0) return tail.slice(marker[0].length)
     }
   }
   return null
+}
+
+// ---------------- 중국어 알림 ----------------
+
+/** "<이름>使用了闪现" 의 '使用了'. 앞에 已·已经 이 붙기도 하고, 흐리면 使 가 빠지거나 用 만 남기도 한다. */
+const ZH_USED = /(?:已经|已)?(?:(?:使|陋|吏)用了?|施放了|用了|使(?=[Rr]))/
+
+const isChinese = (name: string): boolean => /[㐀-鿿]/.test(name)
+
+/** 글자 단위 편집 거리(한자는 자모로 풀 수 없다) */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++)
+      next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)))
+    row = next
+  }
+  return row[b.length]
+}
+
+/**
+ * 중국어 알림의 '使用了' 뒤에서 무엇을 썼는지 고른다. 후보는 그 적이 실제로 든 두 스펠과 궁뿐이다.
+ * 스펠 이름은 두 글자라 흐리면 한 글자가 틀리게 읽힌다('丙现'). 한 글자까지 틀린 것은 후보가 하나일 때만 받는다.
+ */
+function chineseKinds(tail: string, dId: string | null, fId: string | null, championId: string): Set<Kind> {
+  const tip = tail.replace(/^[^0-9A-Za-z㐀-鿿]+/, '').replace(/[氵冫]台/g, '治')
+  if (/^[Rr]/.test(tip)) return new Set(['R'])
+  const labels: [Kind, string[]][] = [
+    ['D', SPELL_PREFIX[dId ?? ''] || []],
+    ['F', SPELL_PREFIX[fId ?? ''] || []],
+    ['R', [compact(ULT_NAMES_ZH[championId] || ''), '大招', '终极技能', '終極技能']]
+  ]
+  const exact = new Set<Kind>()
+  const near = new Set<Kind>()
+  for (const [kind, words] of labels)
+    for (const word of words) {
+      if (word.length < 2 || !isChinese(word)) continue
+      if (tip.startsWith(word)) exact.add(kind)
+      else if (tip.length >= 2 && (tip[0] === word[0] || tip[1] === word[1])) near.add(kind)
+    }
+  return exact.size ? exact : near
+}
+
+/**
+ * '使用了' 앞의 빨간 적 이름을 찾는다. 배경이 비쳐 '无极剑圣'이 '无剑圣'·'无极0」圣'처럼 읽히므로
+ * 지금 적 다섯 명 가운데 가장 가까운 이름을 받되, 절반 넘게 다르거나 두 이름이 똑같이 가까우면 넘긴다.
+ */
+function chineseTarget(words: Word[], enemies: Enemy[], img: Img): [string, Set<string>] {
+  const text = words.map((w) => compact(w.text)).join('')
+  const names = [...new Set(enemies.map((e) => compact(e.name)).filter(Boolean))]
+  for (const marker of text.matchAll(new RegExp(ZH_USED, 'g'))) {
+    const at = marker.index!
+    // 보낸 사람('이름(챔피언):') 뒤부터가 적 이름이다
+    const from = Math.max(...[':', ')', ']'].map((c) => text.lastIndexOf(c, at - 1))) + 1
+    const found: { name: string; distance: number; start: number }[] = []
+    for (const name of names) {
+      let best: { distance: number; start: number } | null = null
+      for (let start = Math.max(from, at - name.length - 2); start < at; start++) {
+        const distance = editDistance(text.slice(start, at), name)
+        if (!best || distance < best.distance) best = { distance, start }
+      }
+      if (best && best.distance <= Math.floor(name.length / 2)) found.push({ name, ...best })
+    }
+    found.sort((a, b) => a.distance - b.distance)
+    const first = found[0]
+    if (!first || found[1]?.distance === first.distance) continue
+    if (!redSpan(words, first.start, at, img)) continue
+    return [first.name + text.slice(at), new Set([first.name])]
+  }
+  return ['', new Set()]
 }
 
 function normalizeClock(text: string): string | null {
@@ -185,6 +252,33 @@ function resolveEnemyName(observed: string, enemies: Enemy[]): string | null {
   return close.length === 1 ? close[0] : null
 }
 
+/**
+ * 한국어 알림의 '님이' 뒤에서 무엇을 썼는지 고른다. 앞글자만 보고, 정해진 앞글자로 시작하면 인정한다.
+ * 예: 초가스가 점멸을 들었고 "초가스님이점멸..." 이면 점멸. "점"만 읽히면 점멸·점화를 못 가르니 넘긴다.
+ */
+function koreanKinds(tail: string, dId: string | null, fId: string | null, championId: string): Set<Kind> {
+  // 이름과 붙어 읽힌 따옴표·쉼표 같은 부스러기는 떼고 본다
+  const tip = tail.replace(/^[^0-9A-Za-z가-힣ㄱ-ㆎᄀ-ᇿ一-鿿]+/, '')
+  const hits = new Set<Kind>()
+  if (dId && (SPELL_PREFIX[dId] || []).some((p: string) => tip.startsWith(p))) hits.add('D')
+  if (fId && (SPELL_PREFIX[fId] || []).some((p: string) => tip.startsWith(p))) hits.add('F')
+  const ultName = compact(ULT_NAMES[championId] || '')
+  const pfx = (a: string, b: string): boolean => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
+  if (/^[Rr]/.test(tip) || (ultName && pfx(tip, ultName)) || ['궁', '궁극기'].some((w) => pfx(tip, w))) hits.add('R')
+  // 궁 알림은 "<이름> 님이 R 사용" 이고 '님이 R' 까지만 맞으면 된다. 그런데 한글 인식기는 혼자 있는 영문 R 을
+  // 다른 글자(P·B·日·尺 등)로 읽기도 한다. 스펠 이름은 늘 한글 두 글자 이상이므로, '님이' 바로 뒤가
+  // 한글이 아닌 글자 한두 개뿐이고 곧바로 '사(용)'이 오거나 거기서 끝나면 R 로 본다.
+  // (낱자모는 compact 의 NFKC 정규화로 U+1100 대가 되므로 그 범위도 넣는다.)
+  else if (/^[0-9A-Za-zㄱ-ㆎᄀ-ᇿ一-鿿]{1,2}(?:사|$)/.test(tip)) hits.add('R')
+  // 앞글자가 정확히 안 맞으면(흐려서 '점멸'이 '점열'로 읽히는 등) 이 적이 든 두 스펠 중 뚜렷이 가까운 쪽으로 본다.
+  if (!hits.size && dId !== fId) {
+    const d = headDistance(tip, dId)
+    const f = headDistance(tip, fId)
+    if (Math.min(d, f) <= 2 && Math.abs(d - f) >= 2) hits.add(d < f ? 'D' : 'F')
+  }
+  return hits
+}
+
 /** 경기 시작 전·오래된·중복 알림을 거르고 (슬롯, D/F/R, 몇 초 전)을 돌려준다. */
 export class NotificationGate {
   started: number | null = null
@@ -215,37 +309,17 @@ export class NotificationGate {
       if (tail === null) continue
       // 준비됨·쿨타임 안내는 사용 알림이 아니다(숫자가 섞인 줄 포함)
       if (
-        ['준비', '대기중', '재사용대기', '쿨타임', '미습득', 'ready', '冷却', '准备', '就绪', '未学习'].some((w) =>
+        ['준비', '대기중', '재사용대기', '쿨타임', '미습득', 'ready', '冷却', '冷卻', '准备', '準備', '就绪', '就緒', '未学习', '未學習'].some((w) =>
           tail.toLowerCase().includes(w)
         ) ||
         /\d+(?:\.\d+)?(?:초|秒|s|%)/i.test(tail) ||
         /^[Rr][-–—:：]?\d/.test(tail)
       )
         continue
-      // '님이' 뒤 앞글자만 본다. 적이 실제로 든 두 스펠과 궁만 후보로 두고, 정해진 앞글자로 시작하면 인정한다.
-      // 예: 초가스가 점멸을 들었고 "초가스님이점멸..." 이면 점멸. "점"만 읽히면 점멸·점화를 못 가르니 넘긴다.
-      // 이름과 붙어 읽힌 따옴표·쉼표 같은 부스러기는 떼고 본다
-      const tip = tail.replace(/^[^0-9A-Za-z가-힣ㄱ-ㆎᄀ-ᇿ一-鿿]+/, '')
+      // 적이 실제로 든 두 스펠과 궁만 후보로 둔다
       const dId = canonicalSpellId(enemy.spellD)
       const fId = canonicalSpellId(enemy.spellF)
-      const hits = new Set<Kind>()
-      if (dId && (SPELL_PREFIX[dId] || []).some((p: string) => tip.startsWith(p))) hits.add('D')
-      if (fId && (SPELL_PREFIX[fId] || []).some((p: string) => tip.startsWith(p))) hits.add('F')
-      const ultName = compact(ULT_NAMES[enemy.championId] || '')
-      const pfx = (a: string, b: string): boolean => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
-      if (/^[Rr]/.test(tip) || (ultName && pfx(tip, ultName)) || ['궁', '궁극기', '大招', '终极技能', '終極技能'].some((w) => pfx(tip, w)))
-        hits.add('R')
-      // 궁 알림은 "<이름> 님이 R 사용" 이고 '님이 R' 까지만 맞으면 된다. 그런데 한글 인식기는 혼자 있는 영문 R 을
-      // 다른 글자(P·B·日·尺 등)로 읽기도 한다. 스펠 이름은 늘 한글 두 글자 이상이므로, '님이' 바로 뒤가
-      // 한글이 아닌 글자 한두 개뿐이고 곧바로 '사(용)'이 오거나 거기서 끝나면 R 로 본다.
-      // (낱자모는 compact 의 NFKC 정규화로 U+1100 대가 되므로 그 범위도 넣는다.)
-      else if (/^[0-9A-Za-zㄱ-ㆎᄀ-ᇿ一-鿿]{1,2}(?:사|$)/.test(tip)) hits.add('R')
-      // 앞글자가 정확히 안 맞으면(흐려서 '점멸'이 '점열'로 읽히는 등) 이 적이 든 두 스펠 중 뚜렷이 가까운 쪽으로 본다.
-      if (!hits.size && dId !== fId) {
-        const d = headDistance(tip, dId)
-        const f = headDistance(tip, fId)
-        if (Math.min(d, f) <= 2 && Math.abs(d - f) >= 2) hits.add(d < f ? 'D' : 'F')
-      }
+      const hits = (isChinese(name) ? chineseKinds : koreanKinds)(tail, dId, fId, enemy.championId)
       if (hits.size !== 1) continue // 못 맞추거나 두 스펠이 앞글자가 같으면(점멸·점화) 넘긴다
       const which: Kind = [...hits][0]
       if (which === 'R' && !rAvailable(enemy.championId, enemy.level)) return null
@@ -696,11 +770,13 @@ export async function readCaptured(
   if (second !== 'foreground') variants.push({ reading: sharp, source: sharp })
   if (second !== 'color') variants.push({ reading: textForeground(big), source: big })
 
+  // 적 이름이 한자면 중국어 클라이언트다: 중국어로 읽고 '使用了' 앞의 이름을 찾는다
+  const chinese = context.enemies.some((e) => isChinese(e.name))
   for (const { reading, source } of variants) {
-    const results = await api.ocrImage(reading.data, reading.width, reading.height, ['ko'])
+    const results = await api.ocrImage(reading.data, reading.width, reading.height, [chinese ? 'zh-Hans-CN' : 'ko'])
     for (const result of results) {
       for (const line of mergedLines(result.lines)) {
-        const [corrected, red] = koreanTarget(line.words, context.enemies, source)
+        const [corrected, red] = (chinese ? chineseTarget : koreanTarget)(line.words, context.enemies, source)
         if (!red.size) continue
         // 보낸 사람 색 때문에 시각을 잘못 읽을 수 있어 회색 시각 칸만 따로 읽는다
         const height = Math.max(...line.words.map((wd) => wd.h))

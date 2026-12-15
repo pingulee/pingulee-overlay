@@ -153,3 +153,116 @@ test('궁 알림은 "님이 R" 까지만 맞으면 받고, R 이 다른 글자�
   assert.equal(accept('06:44 바이님이R사용', '바이'), null) // 5레벨은 궁이 없다
 })
 
+// ---- 중국어 클라이언트: "无极剑圣使用了闪现" ----
+const ZH_ENEMIES = [
+  { slot: 'RED_1', championId: 'MasterYi', name: '无极剑圣', level: 6, spellD: 'SummonerFlash', spellF: 'SummonerSmite' },
+  { slot: 'RED_2', championId: 'Warwick', name: '祖安怒兽', level: 6, spellD: 'SummonerBarrier', spellF: 'SummonerFlash' },
+  { slot: 'RED_3', championId: 'Leona', name: '曙光女神', level: 6, spellD: 'SummonerFlash', spellF: 'SummonerDot' },
+  { slot: 'RED_4', championId: 'Fizz', name: '潮汐海灵', level: 6, spellD: 'SummonerFlash', spellF: 'SummonerDot' },
+  { slot: 'RED_5', championId: 'Sivir', name: '战争女神', level: 5, spellD: 'SummonerBarrier', spellF: 'SummonerFlash' }
+]
+
+/** 읽힌 줄 하나를 그대로 돌려주는 가짜 인식기. target 글자만 빨갛게(red=false 면 파랗게) 칠한 그림과 함께 넣는다. */
+async function readZh(line, target, { red = true, time = 205 } = {}) {
+  const { readCaptured, NotificationGate } = loadChatOcr()
+  const cell = 12
+  const img = { width: line.length * cell, height: 20, data: Buffer.alloc(line.length * cell * 20 * 4) }
+  const start = line.lastIndexOf(target)
+  for (let y = 0; y < 20; y++)
+    for (let x = start * cell; x < (start + target.length) * cell; x++) img.data.set(red ? [51, 51, 255, 255] : [255, 180, 20, 255], (y * img.width + x) * 4)
+  const asked = new Set()
+  const api = {
+    ocrImage: async (_d, width, _h, langs) => {
+      if (width !== img.width) return [] // 시각 칸만 따로 읽는 것
+      langs.forEach((l) => asked.add(l))
+      return [{ lang: langs[0], lines: [{ text: line, words: [{ text: line, x: 0, y: 0, w: img.width, h: 20 }] }] }]
+    }
+  }
+  const gate = new NotificationGate()
+  gate.beginFrame(100, ZH_ENEMIES)
+  gate.beginFrame(time, ZH_ENEMIES)
+  const commands = await readCaptured(api, img, img, { gameTime: time, enemies: ZH_ENEMIES }, gate)
+  assert.deepEqual([...asked], ['zh-Hans-CN'])
+  return commands
+}
+
+test('중국판: 피즈 점멸·점화와 다른 적의 스펠 알림을 읽는다', async () => {
+  const who = '[03:22]sender(痛苦之拥):'
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了闪现', '潮汐海灵'), [['RED_4', 'D', 3]])
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了引燃', '潮汐海灵'), [['RED_4', 'F', 3]])
+  assert.deepEqual(await readZh(who + '潮汐海灵已使用闪现', '潮汐海灵'), [['RED_4', 'D', 3]])
+  assert.deepEqual(await readZh(who + '祖安怒兽使用了屏障', '祖安怒兽'), [['RED_2', 'D', 3]])
+})
+
+test('중국판: 배경이 비쳐 글자가 틀리게 읽혀도 가장 가까운 적으로 본다', async () => {
+  const who = '03:22sender(痛苦之拥):'
+  // 실제 게임 화면에서 이렇게 읽혔다
+  for (const name of ['无剑圣', '无极0」圣', '无极剑蟲', '及剑圣']) assert.deepEqual(await readZh(who + name + '使用了闪现', name), [['RED_1', 'D', 3]], name)
+  for (const name of ['祖安繆兽', '袒安怒0']) assert.deepEqual(await readZh(who + name + '使用了闪现', name), [['RED_2', 'F', 3]], name)
+  assert.deepEqual(await readZh(who + '无剑圣用了.闪现', '无剑圣'), [['RED_1', 'D', 3]])
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了丙现', '潮汐海灵'), [['RED_4', 'D', 3]])
+  // 두 적과 똑같이 가까우면(曙光女神·战争女神) 넘긴다
+  assert.deepEqual(await readZh(who + '口口女神使用了闪现', '口口女神'), [])
+})
+
+test('중국판: 궁은 R 이나 궁 이름으로 알아보고, 사용이 아닌 줄은 받지 않는다', async () => {
+  const who = '03:22sender(痛苦之拥):'
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了R-巨鲨强袭', '潮汐海灵'), [['RED_4', 'R', 3]])
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了巨鲨强袭', '潮汐海灵'), [['RED_4', 'R', 3]])
+  assert.deepEqual(await readZh(who + '战争女神使用了R', '战争女神'), []) // 5레벨은 궁이 없다
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了', '潮汐海灵'), []) // 무엇을 썼는지 안 읽힘
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了闪现', '潮汐海灵', { red: false }), []) // 파란 이름은 아군
+  assert.deepEqual(await readZh(who + '潮汐海灵使用了闪现', '潮汐海灵', { time: 215 }), []) // 6초 넘은 알림
+  assert.deepEqual(await readZh('03:22sender(潮汐海灵):购买了控制守卫', '潮汐海灵'), [])
+  assert.deepEqual(await readZh('03:22sender(潮汐海灵)击杀了战争女神', '战争女神'), [])
+})
+
+test('중국판: 모든 챔피언의 모든 스펠과 궁 알림을 읽는다', async () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/champion-names-zh.json'), 'utf8'))
+  const { readCaptured, NotificationGate } = loadChatOcr()
+  const labels = {
+    SummonerFlash: '闪现', SummonerTeleport: '传送', SummonerDot: '引燃', SummonerExhaust: '虚弱', SummonerHeal: '治疗术',
+    SummonerHaste: '幽灵疾步', SummonerBoost: '净化', SummonerBarrier: '屏障', SummonerSmite: '惩戒'
+  }
+  const spells = Object.keys(labels)
+  const ids = Object.keys(catalog)
+  assert.equal(ids.length, 173)
+  const ultSource = fs.readFileSync(path.join(__dirname, '../src/main/overlay/ultNamesZh.ts'), 'utf8')
+  const ults = JSON.parse(ultSource.slice(ultSource.indexOf('= {') + 2))
+  const read = async (body, name, enemies) => {
+    const line = '03:22sender(痛苦之拥):' + body
+    const img = { width: line.length * 6, height: 8, data: Buffer.alloc(line.length * 6 * 8 * 4) }
+    const start = (line.indexOf(':', 6) + 1) * 6 // 보낸 사람 뒤부터가 적 이름
+    for (let y = 0; y < 8; y++) for (let x = start; x < start + name.length * 6; x++) img.data.set([51, 51, 255, 255], (y * img.width + x) * 4)
+    const api = { ocrImage: async (_d, w, _h, langs) => (w === img.width ? [{ lang: langs[0], lines: [{ text: line, words: [{ text: line, x: 0, y: 0, w: img.width, h: 8 }] }] }] : []) }
+    const gate = new NotificationGate()
+    gate.beginFrame(100, enemies)
+    gate.beginFrame(205, enemies)
+    return readCaptured(api, img, img, { gameTime: 205, enemies }, gate, 'color')
+  }
+  const failed = []
+  for (const [i, id] of ids.entries())
+    for (const form of [0, 1]) {
+      // 나머지 네 적은 목록에서 이어지는 챔피언들
+      const team = [0, 1, 2, 3, 4].map((k) => ids[(i + k) % ids.length])
+      const name = catalog[id][form]
+      for (const [n, spell] of spells.entries()) {
+        const other = spells[(n + 1) % spells.length]
+        const enemies = team.map((c, k) => ({ slot: 'RED_' + (k + 1), championId: c, name: catalog[c][form], level: 18, spellD: spell, spellF: other }))
+        const got = JSON.stringify(await read(name + '使用了' + labels[spell], name, enemies))
+        if (got !== '[["RED_1","D",3]]') failed.push([id, name, spell, got])
+      }
+      const enemies = team.map((c, k) => ({ slot: 'RED_' + (k + 1), championId: c, name: catalog[c][form], level: 18, spellD: 'SummonerFlash', spellF: 'SummonerDot' }))
+      for (const tail of ['R', ults[id]]) {
+        const got = JSON.stringify(await read(name + '使用了' + tail, name, enemies))
+        if (got !== '[["RED_1","R",3]]') failed.push([id, name, tail, got])
+      }
+    }
+  // 궁 체크를 하지 않는 챔피언(timer.ts 의 EXCLUDED_ULTIMATES: 충전·변신·토글 궁)의 궁만 빠진다
+  const spellsFailed = failed.filter(([, , kind]) => spells.includes(kind))
+  assert.deepEqual(spellsFailed, [])
+  assert.deepEqual(
+    [...new Set(failed.map(([id]) => id))].sort(),
+    ['Anivia', 'Belveth', 'Corki', 'Elise', 'Jayce', 'Karma', 'Kassadin', 'KogMaw', 'Nidalee', 'Quinn', 'Samira', 'Shyvana', 'Teemo', 'Udyr']
+  )
+})
