@@ -102,11 +102,21 @@ export function championNameToDdragon(display: string): string {
   return display.replace(/[^A-Za-z0-9]/g, '')
 }
 
-function rawChampionToDdragon(raw: string): string {
-  const prefix = 'game_character_displayname_'
-  if (!raw.startsWith(prefix)) return ''
-  const name = raw.slice(prefix.length)
-  return DISPLAY_TO_DDRAGON[name] ?? name
+const KNOWN_IDS = new Map(Object.keys(GAME.champions).map((id) => [id.toLowerCase(), id]))
+
+/**
+ * 게임이 주는 내부 이름에서 챔피언 id 를 뽑는다. 게임 언어와 무관하다.
+ * 대부분 'game_character_displayname_Ashe' 이지만 세라핀은 'Character_Seraphine_Name' 으로 온다.
+ * 모양이 또 달라져도 빠지지 않도록, 아는 모양이 아니면 '_' 로 나눈 조각 가운데 챔피언 id 를 찾는다.
+ */
+export function rawChampionToDdragon(raw: string): string {
+  const name = /^game_character_displayname_(.+)$/i.exec(raw)?.[1]
+  if (name) return DISPLAY_TO_DDRAGON[name] ?? KNOWN_IDS.get(name.toLowerCase()) ?? name
+  for (const part of raw.split('_')) {
+    const id = KNOWN_IDS.get(part.toLowerCase())
+    if (id) return id
+  }
+  return ''
 }
 
 // ---- 소환사 주문 이름 → id ----
