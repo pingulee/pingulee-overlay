@@ -201,6 +201,9 @@ test('중국판: 배경이 비쳐 글자가 틀리게 읽혀도 가장 가까운
   for (const name of ['祖安繆兽', '袒安怒0']) assert.deepEqual(await readZh(who + name + '使用了闪现', name), [['RED_2', 'F', 3]], name)
   assert.deepEqual(await readZh(who + '无剑圣用了.闪现', '无剑圣'), [['RED_1', 'D', 3]])
   assert.deepEqual(await readZh(who + '潮汐海灵使用了丙现', '潮汐海灵'), [['RED_4', 'D', 3]])
+  // 보낸 사람의 쌍점이 안 읽혀도 빨간 이름만 본다. 빨간 글자가 앞에 더 있으면 이름 일부만 맞은 것이라 넘긴다
+  assert.deepEqual(await readZh('03:22sender潮汐海灵使用了闪现', '潮汐海灵'), [['RED_4', 'D', 3]])
+  assert.deepEqual(await readZh('03:22sender口口口海灵使用了闪现', '口口口海灵'), [])
   // 두 적과 똑같이 가까우면(曙光女神·战争女神) 넘긴다
   assert.deepEqual(await readZh(who + '口口女神使用了闪现', '口口女神'), [])
 })
@@ -217,12 +220,14 @@ test('중국판: 궁은 R 이나 궁 이름으로 알아보고, 사용이 아닌
   assert.deepEqual(await readZh('03:22sender(潮汐海灵)击杀了战争女神', '战争女神'), [])
 })
 
-test('중국판: 모든 챔피언의 모든 스펠과 궁 알림을 읽는다', async () => {
+test('중국판·대만판: 모든 챔피언의 모든 스펠과 궁 알림을 읽는다', async () => {
   const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/champion-names-zh.json'), 'utf8'))
   const { readCaptured, NotificationGate } = loadChatOcr()
+  // [간체(중국), 번체(대만)]
   const labels = {
-    SummonerFlash: '闪现', SummonerTeleport: '传送', SummonerDot: '引燃', SummonerExhaust: '虚弱', SummonerHeal: '治疗术',
-    SummonerHaste: '幽灵疾步', SummonerBoost: '净化', SummonerBarrier: '屏障', SummonerSmite: '惩戒'
+    SummonerFlash: ['闪现', '閃現'], SummonerTeleport: ['传送', '傳送'], SummonerDot: ['引燃', '點燃'],
+    SummonerExhaust: ['虚弱', '虛弱'], SummonerHeal: ['治疗术', '治療'], SummonerHaste: ['幽灵疾步', '鬼步'],
+    SummonerBoost: ['净化', '淨化'], SummonerBarrier: ['屏障', '光盾'], SummonerSmite: ['惩戒', '重擊']
   }
   const spells = Object.keys(labels)
   const ids = Object.keys(catalog)
@@ -242,18 +247,20 @@ test('중국판: 모든 챔피언의 모든 스펠과 궁 알림을 읽는다', 
   }
   const failed = []
   for (const [i, id] of ids.entries())
-    for (const form of [0, 1]) {
+    // 간체 별칭·본명, 번체 본명·별칭
+    for (const form of [0, 1, 2, 3]) {
+      const tw = form >= 2 ? 1 : 0
       // 나머지 네 적은 목록에서 이어지는 챔피언들
       const team = [0, 1, 2, 3, 4].map((k) => ids[(i + k) % ids.length])
       const name = catalog[id][form]
       for (const [n, spell] of spells.entries()) {
         const other = spells[(n + 1) % spells.length]
         const enemies = team.map((c, k) => ({ slot: 'RED_' + (k + 1), championId: c, name: catalog[c][form], level: 18, spellD: spell, spellF: other }))
-        const got = JSON.stringify(await read(name + '使用了' + labels[spell], name, enemies))
+        const got = JSON.stringify(await read(name + '使用了' + labels[spell][tw], name, enemies))
         if (got !== '[["RED_1","D",3]]') failed.push([id, name, spell, got])
       }
       const enemies = team.map((c, k) => ({ slot: 'RED_' + (k + 1), championId: c, name: catalog[c][form], level: 18, spellD: 'SummonerFlash', spellF: 'SummonerDot' }))
-      for (const tail of ['R', ults[id]]) {
+      for (const tail of ['R', ults[id][tw]]) {
         const got = JSON.stringify(await read(name + '使用了' + tail, name, enemies))
         if (got !== '[["RED_1","R",3]]') failed.push([id, name, tail, got])
       }

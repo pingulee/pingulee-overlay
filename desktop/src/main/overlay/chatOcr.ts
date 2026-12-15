@@ -18,6 +18,7 @@ import { canonicalSpellId } from './livedata'
 import { rAvailable } from './timer'
 import { ULT_NAMES } from './ultNames'
 import { ULT_NAMES_ZH } from './ultNamesZh'
+import { simplified } from './hanzi'
 import { native } from '../native'
 
 type Img = { width: number; height: number; data: Buffer }
@@ -42,7 +43,8 @@ const SPELL_PREFIX: Record<string, string[]> = {
   SummonerSmite: ['강', '원시', '풀려', '쇄도', '惩戒', '懲戒', '重击', '重擊']
 }
 
-const compact = (text: string): string => text.normalize('NFKC').replace(/\s+/g, '')
+/** 빈칸을 없애고 한자는 간체로 맞춘다(번체·간체가 섞여 읽혀도 같은 이름으로 보려고) */
+const compact = (text: string): string => simplified(text.normalize('NFKC').replace(/\s+/g, ''))
 
 function notificationTail(text: string, name: string): string | null {
   text = compact(text)
@@ -68,6 +70,24 @@ const ZH_USED = /(?:已经|已)?(?:(?:使|陋|吏)用了?|施放了|用了|使(?
 
 const isChinese = (name: string): boolean => /[㐀-鿿]/.test(name)
 
+// 중국어 글자 인식이 한 글자를 둘로 쪼개거나 닮은 글자로 읽는 것(번체 화면에서 흔하다). 간체로 맞춘 뒤의 모양이다.
+const ZH_FIX: [RegExp, string][] = [
+  [/岂几/g, '凯'],
+  [/自月|蛆/g, '朗'],
+  [/[釒钅金][兒儿兑]|鋭/g, '锐'],
+  [/扌立/g, '拉'],
+  [/扌[乇七]/g, '托'],
+  [/亻尹/g, '伊'],
+  [/阝可/g, '阿'],
+  [/耳阝/g, '耶'],
+  [/犭牙/g, '犽'],
+  [/氵[兒儿]/g, '淣'],
+  [/[沉汎泛]/g, '泛']
+]
+/** 이름을 견줄 때만 쓰는 모양. 점·따옴표 같은 부스러기도 뗀다 */
+const zhKey = (text: string): string =>
+  ZH_FIX.reduce((t, [from, to]) => t.replace(from, to), text).replace(/[^0-9A-Za-z㐀-鿿]/g, '')
+
 /** 글자 단위 편집 거리(한자는 자모로 풀 수 없다) */
 function editDistance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j)
@@ -90,7 +110,7 @@ function chineseKinds(tail: string, dId: string | null, fId: string | null, cham
   const labels: [Kind, string[]][] = [
     ['D', SPELL_PREFIX[dId ?? ''] || []],
     ['F', SPELL_PREFIX[fId ?? ''] || []],
-    ['R', [compact(ULT_NAMES_ZH[championId] || ''), '大招', '终极技能', '終極技能']]
+    ['R', [...(ULT_NAMES_ZH[championId] || []).map(compact), '大招', '终极技能']]
   ]
   const exact = new Set<Kind>()
   const near = new Set<Kind>()
@@ -106,6 +126,7 @@ function chineseKinds(tail: string, dId: string | null, fId: string | null, cham
 /**
  * '使用了' 앞의 빨간 적 이름을 찾는다. 배경이 비쳐 '无极剑圣'이 '无剑圣'·'无极0」圣'처럼 읽히므로
  * 지금 적 다섯 명 가운데 가장 가까운 이름을 받되, 절반 넘게 다르거나 두 이름이 똑같이 가까우면 넘긴다.
+ * 이름 앞에 빨간 글자가 더 남아 있으면 이름의 뒷부분만 맞은 것이므로 받지 않는다('特朗德'의 끝 글자만 보고 다른 적으로 보는 실수).
  */
 function chineseTarget(words: Word[], enemies: Enemy[], img: Img): [string, Set<string>] {
   const text = words.map((w) => compact(w.text)).join('')
@@ -113,20 +134,26 @@ function chineseTarget(words: Word[], enemies: Enemy[], img: Img): [string, Set<
   for (const marker of text.matchAll(new RegExp(ZH_USED, 'g'))) {
     const at = marker.index!
     // 보낸 사람('이름(챔피언):') 뒤부터가 적 이름이다
-    const from = Math.max(...[':', ')', ']'].map((c) => text.lastIndexOf(c, at - 1))) + 1
+    const before = text.slice(0, at)
+    const sender = Math.max(before.lastIndexOf(')'), before.search(/:(?!.*:)(?!\d)/)) // 시각(03:22)의 쌍점은 빼고 본다
+    const from = Math.max(sender, before.lastIndexOf(']')) + 1
+    // 쌍점이 읽혔으면 거기부터 '使用了'까지가 통째로 이름이다. 안 읽혔을 때만 앞쪽을 훑는다.
+    const whole = sender >= 0 && from === sender + 1 && at - from <= 12
     const found: { name: string; distance: number; start: number }[] = []
     for (const name of names) {
       let best: { distance: number; start: number } | null = null
-      for (let start = Math.max(from, at - name.length - 2); start < at; start++) {
-        const distance = editDistance(text.slice(start, at), name)
+      for (let start = whole ? from : Math.max(from, at - name.length - 2); start < at; start++) {
+        const distance = editDistance(zhKey(text.slice(start, at)), zhKey(name))
         if (!best || distance < best.distance) best = { distance, start }
+        if (whole) break
       }
-      if (best && best.distance <= Math.floor(name.length / 2)) found.push({ name, ...best })
+      if (best && best.distance <= Math.floor(zhKey(name).length / 2)) found.push({ name, ...best })
     }
     found.sort((a, b) => a.distance - b.distance)
     const first = found[0]
     if (!first || found[1]?.distance === first.distance) continue
     if (!redSpan(words, first.start, at, img)) continue
+    if (!whole && first.start > 0 && redSpan(words, first.start - 1, first.start, img)) continue
     return [first.name + text.slice(at), new Set([first.name])]
   }
   return ['', new Set()]
